@@ -12,6 +12,22 @@ The optional browser check uses Playwright. Run `npm ci`, `npx playwright instal
 
 For a quick save test, `node --test tests/saves.test.cjs` needs only an event. For a build without student records, see [Packaging and deployment](DEPLOYMENT.md). The rehearsal ZIP contains a blank workbook.
 
+## Short development loop
+
+| From the repo root | What you get |
+| --- | --- |
+| `node tools/find.cjs applyChanges` | Literal, case-insensitive matches grouped by likely definitions, usage and tests. Counts show truncation. |
+| `node tools/find.cjs src/core/17-saving.js:93` | Up to 17 numbered lines. For long lines or omitted matches, open the original. |
+| `node tools/find.cjs --files` | A source inventory. Use `git grep` for docs, vendor code and fixtures. |
+| `node tools/dev.cjs --plan` | Checks selected from the merge base with local `origin/main`, including tracked, staged and untracked work. Fetch main first if stale. |
+| `node tools/dev.cjs` | Run that plan with short output. Empty or uncertain diffs default to the full check. |
+| `node tools/dev.cjs src/core/17-saving.js` | Check only the named paths during an edit. Other changes are outside this run. |
+| `node tools/dev.cjs --full` | Run `npm run check` with a compact result. Detected packaging work also runs packaging checks. |
+
+Save and model tests load current source directly. The built HTML test runs after a build. Failures include a bounded excerpt and a local temporary log. Keep raw logs private. Browser and packaging verification remain separate.
+
+In pull requests, only isolated README or Claude guide edits, the two local tools and selected source-only tests can use shorter CI. The workflow checks the merged diff against its first parent. Product changes, unknown paths, missing bases, deletions, manual runs and main keep full validation.
+
 ## Scope
 
 This public development copy contains the scheduling core, web UI, Apps Script source, schema, starter and offline packaging tools. Contact and update destinations are blank or placeholders. The private project retains the historical test corpus, work queue, district setup, desktop tools and live release process. Historical references in code comments may point to omitted files.

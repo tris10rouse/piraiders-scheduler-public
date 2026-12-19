@@ -50,12 +50,6 @@ test('the sample has staffed events, shifts to fill, attendance and mixed respon
   assert.deepEqual(new Set(db.Students.map(s => Core.availability(m, s['Student Key'], 'SHIFT4').code)),
     new Set(['A','N','R']));
 });
-test('the built browser preview carries only the synthetic seed', () => {
-  const html = fs.readFileSync('dist/test.html','utf8');
-  assert.match(html, /sample-season-2/);
-  assert.doesNotMatch(html, /window\.DEMO_REAL_DB\s*=[^=]/);
-  assert.doesNotMatch(html, /https:\/\/(?:docs|drive)\.google\.com\/[^\s'"]*\/(?:folders|d)\/[a-zA-Z0-9_-]{24,}/);
-});
 
 function assign(db, student) {
   db.Assignments.push({

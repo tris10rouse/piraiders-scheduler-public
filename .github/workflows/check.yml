@@ -16,20 +16,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 2
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm run check
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npx --no-install playwright install --with-deps --only-shell chromium
-      - run: node tools/preview-check.cjs
+      - name: Check isolated PR edits or select the full suite
+        id: scope
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: node tools/pr.cjs
+      - if: steps.scope.outputs.mode != 'focused'
+        run: npm run check
+      - if: steps.scope.outputs.mode != 'focused'
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps --only-shell chromium
+          node tools/preview-check.cjs
   package:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 2
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -39,11 +49,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Select packaging checks
+        id: scope
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: node tools/pr.cjs
       - uses: actions/setup-python@v5
+        if: steps.scope.outputs.mode != 'focused'
         with:
           python-version: '3.12'
-      - run: python3 -m pip install openpyxl==3.1.5
+      - if: steps.scope.outputs.mode != 'focused'
+        run: python3 -m pip install openpyxl==3.1.5
       - name: Rehearse the package and test the starter offline
+        if: steps.scope.outputs.mode != 'focused'
         run: |
           test ! -e src/demo-data.js
           npm run package

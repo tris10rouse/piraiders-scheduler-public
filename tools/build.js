@@ -33,7 +33,10 @@ const seasonHtml = '<style>\n' + seasonFiles('.css').join('\n') + '\n</style>\n<
 if (seasonHtml.indexOf('<?') >= 0) throw new Error('"<?" would break Apps Script templates (SeasonReview.html)');
 const seasonSrcJs = 'window.SEASON_SRC = ' + JSON.stringify(seasonHtml).replace(/<\//g, '<\\/') + ';';
 // The page gets core.js without its server-only parts (the one-time Overview import): less to load every time.
-const clientCore = () => { const c = coreSrc.replace(/\/\*SERVER-ONLY[\s\S]*?\/\*END SERVER-ONLY\*\//g, '').replace(LAZY_RE, ''); if (/importOverview\s*\(/.test(c)) throw new Error('server-only code left in the page'); if (/seasonPart/.test(c)) throw new Error('Season in review\'s rules left in the page'); return stripChecked(c, 'core.js (page)'); };
+const pageSource = coreSrc.replace(/\/\*SERVER-ONLY[\s\S]*?\/\*END SERVER-ONLY\*\//g, '').replace(LAZY_RE, '');
+if (/importOverview\s*\(/.test(pageSource)) throw new Error('server-only code left in the page');
+if (/seasonPart/.test(pageSource)) throw new Error('Season in review\'s rules left in the page');
+const clientCore = stripChecked(pageSource, 'core.js (page)');
 for (const js of [app, coreSrc, src('demo-server.js')]) if (js.indexOf('<?') >= 0) throw new Error('"<?" would break Apps Script templates');
 // R-163: What's new, the newest 30 versions' "For you:" lines from docs/CHANGELOG.md (tools/whats_new.js stops the build if the newest has none).
 const WN = require('./whats_new.js'), whatsNewJs = stripChecked(WN.whatsNewJs(WN.fromRepo(require(path.join(root, 'src/core')))), 'whats-new.js');
@@ -41,7 +44,7 @@ fs.mkdirSync(path.join(root, 'dist/gas'), { recursive: true });
 if (!process.argv.includes('--app-only')) {
   const demoIcs = 'window.DEMO_ICS = ' + JSON.stringify(fs.readFileSync(path.join(root, 'tests/fixtures/wylie-varsity.ics'), 'utf8')) + ';' +
     ' window.DEMO_DISTRICT_ICS = ' + JSON.stringify(fs.readFileSync(path.join(root, 'tests/fixtures/wylie-district-dates.ics'), 'utf8')) + ';';  // 2.50.0 (R-70): a made-up District Dates calendar
-  const artifact = shell.replace('/*SCRIPTS*/', () => [tag(clientCore()), tag(whatsNewJs), tag(src('demo-data.js')), tag(demoIcs), tag(seasonSrcJs), tag(src('year-sim.js')), tag(src('demo-server.js')), tag(app), tag('App.start();')].join('\n'));
+  const artifact = shell.replace('/*SCRIPTS*/', () => [tag(clientCore), tag(whatsNewJs), tag(src('demo-data.js')), tag(demoIcs), tag(seasonSrcJs), tag(src('year-sim.js')), tag(src('demo-server.js')), tag(app), tag('App.start();')].join('\n'));
   // R-146: the preview carries the tab icon in its page (the real app's comes from appPage_: Google ignores a link inside its pages).
   const tabIcon = (/TAB_ICON_PNG_ = '([A-Za-z0-9+/=]+)'/.exec(fs.readFileSync(path.join(root, 'gas/TabIcon.gs'), 'utf8')) || [])[1];
   if (!tabIcon) throw new Error('gas/TabIcon.gs has no icon: run node tools/make_icon.js');
@@ -59,7 +62,7 @@ const gasHtml = '<!DOCTYPE html>\n<html lang="en">\n<head>\n<base target="_top">
 // Q-041 (5c part 2): the code carries its version and check value (Core.codeSum of exactly the script's text), so the page can tell a copy
 // kept on this computer is this version's and undamaged; the server sends the page with this script left empty (gas/Code.gs pageCodeSplit_).
 function prCodeTag() {
-  const t = tag([clientCore(), whatsNewJs, app, 'App.start();'].join('\n;\n')), body = t.slice('<script>'.length, t.length - '</script>'.length);
+  const t = tag([clientCore, whatsNewJs, app, 'App.start();'].join('\n;\n')), body = t.slice('<script>'.length, t.length - '</script>'.length);
   if (body.indexOf('</script>') >= 0) throw new Error('the app code has a </script> in it');
   const C = require(path.join(root, 'src/core'));
   return '<script type="text/x-pr" id="prCode" data-v="' + C.VERSION + '" data-sum="' + C.codeSum(body) + '">' + body + '</script>';

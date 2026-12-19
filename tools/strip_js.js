@@ -18,10 +18,9 @@ function fail(msg, s, i) {
   throw new Error('strip_js: ' + msg + ' at line ' + line);
 }
 
-/** Returns { code, tokens } : code without comments or indentation; tokens = the code's tokens in order (for the build's check). */
-function strip(s, opt) {
-  opt = opt || {};
-  const out = [], tokens = [], braces = [], parens = [];  // braces: one counter per open ${ … } of a template; parens: is this ( an if/for/while/with head
+// Build one output per scan. The page build never needs the separate token array.
+function scan(s, tokensOnly) {
+  const out = [], braces = [], parens = [];  // braces: one counter per open ${ … } of a template; parens: is this ( an if/for/while/with head
   let i = 0, pend = '', prev = null;        // pend: '' | ' ' | '\n' (what whitespace stood between two tokens)
   const regexOk = () => {
     if (!prev) return true;
@@ -31,9 +30,9 @@ function strip(s, opt) {
     return !(prev.v === ']' || prev.v === '++' || prev.v === '--');
   };
   const emit = (t, v) => {
-    if (out.length && pend) out.push(pend);
+    if (!tokensOnly && out.length && pend) out.push(pend);
     pend = '';
-    out.push(v); tokens.push(v); prev = { t: t, v: v };
+    out.push(v); prev = { t: t, v: v };
   };
   // A template's text from i (just after ` or after the } closing a ${…}); returns the index after it, pushing a ${ when one opens.
   const templ = (start) => {
@@ -58,7 +57,7 @@ function strip(s, opt) {
     if (c === '/' && d === '*') {
       const j = s.indexOf('*/', i + 2); if (j < 0) fail('unclosed comment', s, i);
       const body = s.slice(i, j + 2);
-      if (Array.prototype.some.call(body, isNl)) pend = '\n'; else if (!pend) pend = ' ';
+      if (/[\n\r\u2028\u2029]/.test(body)) pend = '\n'; else if (!pend) pend = ' ';
       i = j + 2; continue;
     }
     if (c === '"' || c === "'") {
@@ -111,10 +110,7 @@ function strip(s, opt) {
   }
   if (braces.length) fail('unclosed ${ in a template literal', s, s.length);
   // Whitespace between two tokens became one space, or one line break when it held one (so a b, a + +b and ASI stay as they were).
-  return { code: out.join(''), tokens: tokens };
+  return tokensOnly ? out : out.join('');
 }
 
-/** The tokens alone (whitespace and comments dropped), for the build's check that stripping changed nothing else. */
-function tokens(s) { return strip(s).tokens; }
-
-module.exports = { strip: s => strip(s).code, tokens: tokens };
+module.exports = { strip: s => scan(s, false), tokens: s => scan(s, true) };

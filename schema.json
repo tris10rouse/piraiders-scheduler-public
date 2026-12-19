@@ -1,0 +1,4319 @@
+{
+ "schemaVersion": "2.272.0",
+ "notes": "Single source of truth for sheet layout. Used by tools/build_workbook.py (through tools/reference_db.js), gas/Db.gs (generated SCHEMA constant) and the app. Column order is the sheet order. 'key' lists the column(s) that identify a row. 'client': false keeps a column on the server only (contact data). 'year': true means rows belong to one school year.",
+ "tables": [
+  {
+   "name": "Settings",
+   "key": [
+    "Setting"
+   ],
+   "doc": "One value per row. The app reads and writes these by name.",
+   "columns": [
+    {
+     "name": "Setting",
+     "type": "text"
+    },
+    {
+     "name": "Value",
+     "type": "text"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "School Years",
+   "key": [
+    "School Year"
+   ],
+   "doc": "One row per school year. Exactly one row is Active. Rollover closes the active year, archives a copy, and activates the next.",
+   "columns": [
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Season Start Year",
+     "type": "int"
+    },
+    {
+     "name": "First Day",
+     "type": "date"
+    },
+    {
+     "name": "Last Day",
+     "type": "date"
+    },
+    {
+     "name": "Status",
+     "type": "enum",
+     "options": [
+      "Planning",
+      "Active",
+      "Closed"
+     ]
+    },
+    {
+     "name": "Archive URL",
+     "type": "text"
+    },
+    {
+     "name": "Closed At",
+     "type": "datetime"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "Students",
+   "key": [
+    "Student Key"
+   ],
+   "doc": "Permanent roster across years. Grade and program year are calculated from Graduation Year and First Season Year. First Name is the legal first name for district forms (blank uses Scheduling Name). Phone, personal email and district ID never leave the Sheet; field trip exports read the ID on the server.",
+   "columns": [
+    {
+     "name": "Student Key",
+     "type": "text"
+    },
+    {
+     "name": "Scheduling Name",
+     "type": "text"
+    },
+    {
+     "name": "First Name",
+     "type": "text"
+    },
+    {
+     "name": "Last Name",
+     "type": "text"
+    },
+    {
+     "name": "School",
+     "type": "enum",
+     "list": "Schools"
+    },
+    {
+     "name": "Graduation Year",
+     "type": "int"
+    },
+    {
+     "name": "First Season Year",
+     "type": "int"
+    },
+    {
+     "name": "Status",
+     "type": "enum",
+     "options": [
+      "Active",
+      "Incoming",
+      "Inactive",
+      "Graduated"
+     ]
+    },
+    {
+     "name": "Student Email",
+     "type": "text"
+    },
+    {
+     "name": "Doubles OK",
+     "type": "enum",
+     "options": [
+      "Ask",
+      "Yes",
+      "No"
+     ]
+    },
+    {
+     "name": "Monthly Hours Cap",
+     "type": "number"
+    },
+    {
+     "name": "District Student ID",
+     "type": "text",
+     "client": false
+    },
+    {
+     "name": "Phone",
+     "type": "text",
+     "client": false
+    },
+    {
+     "name": "Personal Email",
+     "type": "text",
+     "client": false
+    },
+    {
+     "name": "Agreement Signed",
+     "type": "date",
+     "doc": "2.14.0: independent filming: the camera checkout agreement, signed."
+    },
+    {
+     "name": "Clock-in Tested",
+     "type": "date",
+     "doc": "2.14.0: independent filming: the time clock tested."
+    },
+    {
+     "name": "Training Cleared",
+     "type": "date",
+     "doc": "2.14.0: independent filming: training done and cleared to film."
+    },
+    {
+     "name": "Can Drive",
+     "type": "bool",
+     "doc": "2.15.0; no longer used since 2.37.0 (R-47, decision 1064): signing up for a game is the commitment to get there. Kept so nothing is deleted."
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    },
+    {
+     "name": "Updated At",
+     "type": "datetime"
+    },
+    {
+     "name": "Employee Number",
+     "type": "text",
+     "client": false,
+     "doc": "2.27.0 (R-21): the district employee number from Skyward, saved the first time the student is matched on Hours › Import. Private like the district ID: never sent to the page."
+    },
+    {
+     "name": "Skyward Name",
+     "type": "text",
+     "doc": "2.27.0 (R-21): the name Skyward uses (Last, First Middle), as last matched."
+    },
+    {
+     "name": "Agreement Done",
+     "type": "enum",
+     "options": [
+      "",
+      "Yes",
+      "No"
+     ],
+     "doc": "2.37.0 (R-47, decision 1052): Independent › Students › Agreement signed. Blank = follow the date (or an agreement copy); Yes = done; No = not done, whatever the date says."
+    },
+    {
+     "name": "Clock-in Done",
+     "type": "enum",
+     "options": [
+      "",
+      "Yes",
+      "No"
+     ],
+     "doc": "2.37.0 (R-47, decision 1052): Independent › Students › Clock-in tested. Blank = follow the date; Yes = done; No = not done, whatever the date says."
+    },
+    {
+     "name": "Training Done",
+     "type": "enum",
+     "options": [
+      "",
+      "Yes",
+      "No"
+     ],
+     "doc": "2.37.0 (R-47, decision 1052): Independent › Students › Training done. Blank = follow the date (or a marked training's attendance); Yes = done; No = not done, whatever the date says."
+    },
+    {
+     "name": "Agreement File ID",
+     "type": "text",
+     "doc": "2.37.0 (R-47, decisions 1054–1059): the Drive file of the signed agreement, in PiRaiders › Independent agreements (private). Remove only clears this; the file stays."
+    },
+    {
+     "name": "Agreement File Name",
+     "type": "text",
+     "doc": "2.37.0: that file's name, as shown on Independent › Students."
+    },
+    {
+     "name": "Agreement Paper",
+     "type": "bool",
+     "doc": "2.37.0 (decision 1054): Paper copy on file."
+    }
+   ]
+  },
+  {
+   "name": "Skills",
+   "key": [
+    "Student Key",
+    "Role Group"
+   ],
+   "doc": "Your skill choices per position (role group). Level: Unavailable (you closed the position for them), Open (you opened it), or a level: Novice, Intermediate, Advanced. Blank or no row = the app decides from Skill Rules and experience. The app raises levels automatically from what students actually did (Work Log, attendance, crews); a level here is a floor it never goes below. Tick Pinned to make a level exact (the app then never changes it).",
+   "columns": [
+    {
+     "name": "Student Key",
+     "type": "text"
+    },
+    {
+     "name": "Role Group",
+     "type": "text"
+    },
+    {
+     "name": "Level",
+     "type": "enum",
+     "options": [
+      "Unavailable",
+      "Open",
+      "Novice",
+      "Intermediate",
+      "Advanced"
+     ]
+    },
+    {
+     "name": "Pinned",
+     "type": "bool"
+    },
+    {
+     "name": "Source",
+     "type": "text"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    },
+    {
+     "name": "Updated At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Skill Rules",
+   "key": [
+    "Role Group"
+   ],
+   "doc": "How skills advance, per role group. Unlocked By: Start (anyone), Camera Intermediate, or Camera rotation (has worked every camera in Settings › Camera Rotation Roles). Unlocked From Year: program year that unlocks it anyway. Shadows First: shadow shifts suggested before a first live shift. Intermediate/Advanced Hours: credited hours to reach that level (shadow hours count at the Shadow Weight setting toward Intermediate only). Shadow Priority: 0 = don't suggest shadowing, 3 = suggest first. Training Counts: training and scrimmage days count toward this group. Shadow From Roles: live hours in these roles also count as shadowing this group.",
+   "columns": [
+    {
+     "name": "Role Group",
+     "type": "text"
+    },
+    {
+     "name": "Unlocked By",
+     "type": "enum",
+     "options": [
+      "Start",
+      "Camera Intermediate",
+      "Camera rotation"
+     ]
+    },
+    {
+     "name": "Unlocked From Year",
+     "type": "int"
+    },
+    {
+     "name": "Shadows First",
+     "type": "int"
+    },
+    {
+     "name": "Intermediate Hours",
+     "type": "number",
+     "was": [
+      "Ready Hours"
+     ]
+    },
+    {
+     "name": "Advanced Hours",
+     "type": "number",
+     "was": [
+      "Lead Hours"
+     ]
+    },
+    {
+     "name": "Shadow Priority",
+     "type": "int"
+    },
+    {
+     "name": "Training Counts",
+     "type": "bool"
+    },
+    {
+     "name": "Shadow From Roles",
+     "type": "text"
+    },
+    {
+     "name": "Seniors Open",
+     "type": "enum",
+     "options": [
+      "Same",
+      "Camera Intermediate",
+      "End of year"
+     ]
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "Roles",
+   "key": [
+    "Role Key"
+   ],
+   "doc": "Production positions. Display Order sets row order; Fill Order sets the order auto-fill works in.",
+   "columns": [
+    {
+     "name": "Role Key",
+     "type": "text"
+    },
+    {
+     "name": "Role Name",
+     "type": "text"
+    },
+    {
+     "name": "Short Name",
+     "type": "text"
+    },
+    {
+     "name": "Role Group",
+     "type": "text"
+    },
+    {
+     "name": "Display Order",
+     "type": "int"
+    },
+    {
+     "name": "Fill Order",
+     "type": "int"
+    },
+    {
+     "name": "Lead Role",
+     "type": "bool"
+    },
+    {
+     "name": "Active",
+     "type": "bool"
+    },
+    {
+     "name": "Description",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "Event Types",
+   "key": [
+    "Event Type"
+   ],
+   "doc": "Rules that used to live in formulas: work-time padding, broadcast timing, staffing mode and which availability form a shift uses.",
+   "columns": [
+    {
+     "name": "Event Type",
+     "type": "text"
+    },
+    {
+     "name": "Staffing Mode",
+     "type": "enum",
+     "options": [
+      "Roles",
+      "Everyone",
+      "Independent",
+      "Unstaffed"
+     ],
+     "doc": "2.67.0 (R-88, decision 1877); called Unstaffed since 2.244.0 (Q-093, was Board only; the layout update renames it, and the old value still reads): Unstaffed = events with nothing but board work (graphics or videos loaded on a scoreboard, like the drumline button): no shifts, no crew, never on a crew screen."
+    },
+    {
+     "name": "Default Timing",
+     "type": "enum",
+     "options": [
+      "Standard",
+      "Event times"
+     ]
+    },
+    {
+     "name": "Work Before (min)",
+     "type": "int"
+    },
+    {
+     "name": "Work After (min)",
+     "type": "int"
+    },
+    {
+     "name": "Broadcast Lead (min)",
+     "type": "int"
+    },
+    {
+     "name": "Broadcast Tail (min)",
+     "type": "int"
+    },
+    {
+     "name": "Broadcast Fixed End",
+     "type": "time"
+    },
+    {
+     "name": "Broadcast By Default",
+     "type": "bool"
+    },
+    {
+     "name": "Availability Form",
+     "type": "enum",
+     "options": [
+      "Auto",
+      "Games",
+      "Extra Dates"
+     ]
+    },
+    {
+     "name": "Low Stakes",
+     "type": "enum",
+     "options": [
+      "No",
+      "Yes"
+     ]
+    },
+    {
+     "name": "Backups Wanted",
+     "type": "number",
+     "doc": "Spare Yes answers you want beyond the crew's positions before a shift stops saying No backup (2.9.1). Blank = Setup › Preferences › Backups wanted."
+    },
+    {
+     "name": "Has Opponent",
+     "type": "bool",
+     "doc": "2.12.0: the Data check asks for an opponent on these events (Events › Opponent). Blank = Football only."
+    },
+    {
+     "name": "Games To Cover",
+     "type": "int",
+     "doc": "2.14.0: independent filming: how many games to offer (blank: 3)."
+    },
+    {
+     "name": "Cover Per",
+     "type": "enum",
+     "options": [
+      "School",
+      "Total"
+     ],
+     "doc": "2.14.0: Games To Cover per school, or in total (Track and field: 1 in total)."
+    },
+    {
+     "name": "Crosstown Game",
+     "type": "bool",
+     "doc": "2.14.0: always offer the game between your two schools."
+    },
+    {
+     "name": "Usual Start",
+     "type": "time",
+     "doc": "2.21.0 (decision 623): the time New event, quick add and Add on dates start this type at. Blank = 7:00 PM for New event (the old default)."
+    },
+    {
+     "name": "Usual Length (min)",
+     "type": "int",
+     "doc": "2.21.0 (decisions 623, 624): how long this type usually runs; a game with no end time lasts this long. Blank = 2 hours for a sport, 3 h 30 for New event."
+    },
+    {
+     "name": "Rolls Over",
+     "type": "enum",
+     "options": [
+      "",
+      "Same date",
+      "Date to be set",
+      "No"
+     ],
+     "doc": "2.40.0 (R-52, decision 1177): whether the year-end rollover copies this type's events. Blank = Date to be set for a type with no opponent that isn't run as Independent (Training, Awards, General Sport, Other), No for games and Scrimmage. 2.75.0 (R-95, 1983): Same date = copied to the same calendar date. 2.81.0 (your Change on 1996): Date to be set = copied with no date (Yes, the same weekday, is gone)."
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "Crew Templates",
+   "key": [
+    "Event Type",
+    "Role Key"
+   ],
+   "doc": "Which roles each event type needs. A shift can override this list in Shifts > Roles Override.",
+   "columns": [
+    {
+     "name": "Event Type",
+     "type": "text"
+    },
+    {
+     "name": "Role Key",
+     "type": "text"
+    },
+    {
+     "name": "Included",
+     "type": "bool"
+    }
+   ]
+  },
+  {
+   "name": "Events",
+   "key": [
+    "Event Key"
+   ],
+   "year": true,
+   "doc": "One row per event. Status, broadcast times and channel are calculated by the app; overrides win when filled.",
+   "columns": [
+    {
+     "name": "Event Key",
+     "type": "text"
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Event Date",
+     "type": "date"
+    },
+    {
+     "name": "Event Name",
+     "type": "text"
+    },
+    {
+     "name": "Event Type",
+     "type": "text"
+    },
+    {
+     "name": "Home School",
+     "type": "enum",
+     "list": "Schools"
+    },
+    {
+     "name": "Away School",
+     "type": "text"
+    },
+    {
+     "name": "Venue",
+     "type": "enum",
+     "ref": "Venues"
+    },
+    {
+     "name": "Event Start",
+     "type": "time"
+    },
+    {
+     "name": "Event End",
+     "type": "time"
+    },
+    {
+     "name": "Broadcast Needed",
+     "type": "bool"
+    },
+    {
+     "name": "Broadcast Channel",
+     "type": "text"
+    },
+    {
+     "name": "Broadcast Start Override",
+     "type": "time"
+    },
+    {
+     "name": "Broadcast End Override",
+     "type": "time"
+    },
+    {
+     "name": "Broadcast Description",
+     "type": "text"
+    },
+    {
+     "name": "Cancelled",
+     "type": "bool"
+    },
+    {
+     "name": "Tentative",
+     "type": "bool"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    },
+    {
+     "name": "Checks Hidden",
+     "type": "text",
+     "doc": "2.12.0: problems you marked This is fine on this event (Events › Grid › Problems). Written by the app."
+    },
+    {
+     "name": "Calendar ID",
+     "type": "text",
+     "doc": "2.13.1: the game's id on a team calendar link (Independent › Setup › Calendar links), so a later check finds it after a move. Written by the app."
+    },
+    {
+     "name": "Offered",
+     "type": "bool",
+     "doc": "2.14.0: an independent game you offer for sign-up (Events › Independent › Pick games). Only offered games go on the sign-up sheet and the Calendar."
+    },
+    {
+     "name": "Footage Folder ID",
+     "type": "text",
+     "doc": "2.14.0: the Drive folder the app made for this game's footage (Independent › Setup › Sign-up sheet › Footage folder). Written by the app."
+    },
+    {
+     "name": "Import Note",
+     "type": "text",
+     "doc": "2.14.0: a problem the import's check screen found that you imported anyway (Events › Grid › Problems shows it until you mark it This is fine). Written by the app."
+    },
+    {
+     "name": "Footage Count",
+     "type": "int",
+     "doc": "2.15.0: files in the game's footage folder, counted by the app a day after the offload (it never opens footage)."
+    },
+    {
+     "name": "Footage Checked At",
+     "type": "datetime",
+     "doc": "2.15.0: when the app last counted them."
+    },
+    {
+     "name": "School Day",
+     "type": "enum",
+     "options": [
+      "",
+      "Yes",
+      "No"
+     ],
+     "doc": "2.16.0 (decision 487): blank = the app decides (a school day, and the call time before the last bell); Yes or No = you decided (Independent › Games › Grid › School day)."
+    },
+    {
+     "name": "Independent Training",
+     "type": "bool",
+     "doc": "2.37.0 (R-47, decision 1060): this event is the independent filming training: everyone marked Present or Late on it counts as Training done (Independent › Students)."
+    },
+    {
+     "name": "Rolls Over",
+     "type": "enum",
+     "options": [
+      "",
+      "Same date",
+      "Date to be set",
+      "No"
+     ],
+     "doc": "2.40.0 (R-52, decision 1177): blank = its type's Rolls Over; Yes or No = this event. 2.75.0 (R-95, 1983): Same date = copied to the same calendar date. 2.81.0 (your Change on 1996): Date to be set = copied with no date (Yes, the same weekday, is gone: an old Yes reads as Date to be set)."
+    },
+    {
+     "name": "Big Game",
+     "type": "bool",
+     "doc": "2.42.0 (R-30, decision 1249): a big game: Auto-fill picks only Intermediate or better for every seat and the learning seat is off (Events › the event's details and the Grid). Crew events only."
+    },
+    {
+     "name": "Trains Positions",
+     "type": "text",
+     "doc": "2.43.0 (R-61, decision 1248): an advanced training day: the positions (Skill Rules › Role Group, comma-separated) its hours count toward, split evenly, toward Novice and Intermediate. Blank: the usual (Skill Rules › Training Counts). Training days (Everyone mode) only."
+    },
+    {
+     "name": "Board",
+     "type": "text",
+     "doc": "2.67.0 (R-88, 1877): the board this event loads graphics on (Boards › Board Key). Any event can have board work."
+    },
+    {
+     "name": "Board Loaded",
+     "type": "bool",
+     "doc": "2.67.0 (R-88, 1869): ticked when everything is loaded on the board. It also counts as loaded when every button (Event Files, Kind Board) is ticked On Board."
+    },
+    {
+     "name": "Highlights",
+     "type": "enum",
+     "options": [
+      "",
+      "Pulled",
+      "Exported",
+      "No highlights"
+     ],
+     "doc": "2.170.0 (R-161 part 1b, decision 3195): the summer highlights pass's mark on a home varsity football game: Pulled, Exported, or No highlights (done with none). Blank = to do. Uploaded is never stored: a linked Highlights file on the game is Uploaded."
+    },
+    {
+     "name": "Created At",
+     "type": "datetime"
+    },
+    {
+     "name": "Updated At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Shifts",
+   "key": [
+    "Shift Key"
+   ],
+   "year": true,
+   "doc": "Work blocks inside an event. Timing: Standard uses the event type padding, Event times uses the event's own start/end, Custom uses the two custom columns.",
+   "columns": [
+    {
+     "name": "Shift Key",
+     "type": "text"
+    },
+    {
+     "name": "Event Key",
+     "type": "text"
+    },
+    {
+     "name": "Shift Name",
+     "type": "text"
+    },
+    {
+     "name": "Timing",
+     "type": "enum",
+     "options": [
+      "Standard",
+      "Event times",
+      "Custom"
+     ]
+    },
+    {
+     "name": "Custom Start",
+     "type": "datetime"
+    },
+    {
+     "name": "Custom End",
+     "type": "datetime"
+    },
+    {
+     "name": "Availability Form",
+     "type": "enum",
+     "options": [
+      "",
+      "Games",
+      "Extra Dates"
+     ]
+    },
+    {
+     "name": "Field Trip Needed",
+     "type": "bool"
+    },
+    {
+     "name": "Cancelled",
+     "type": "bool"
+    },
+    {
+     "name": "Roles Override",
+     "type": "text"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    },
+    {
+     "name": "Created At",
+     "type": "datetime"
+    },
+    {
+     "name": "Updated At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Assignments",
+   "key": [
+    "Assignment Key"
+   ],
+   "year": true,
+   "doc": "Who works which role on which shift. Shadow Role (optional) = the role this person also watches and learns during the shift, usually a camera assistant. Removed rows stay as history. Name columns are written by the app for readability.",
+   "columns": [
+    {
+     "name": "Assignment Key",
+     "type": "text"
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Shift Key",
+     "type": "text"
+    },
+    {
+     "name": "Role Key",
+     "type": "text"
+    },
+    {
+     "name": "Student Key",
+     "type": "text"
+    },
+    {
+     "name": "Shadow Role",
+     "type": "text"
+    },
+    {
+     "name": "Status",
+     "type": "enum",
+     "options": [
+      "Scheduled",
+      "Removed"
+     ]
+    },
+    {
+     "name": "Locked",
+     "type": "bool"
+    },
+    {
+     "name": "Source",
+     "type": "enum",
+     "options": [
+      "Manual",
+      "Auto-fill",
+      "Copied",
+      "Migrated",
+      "Rollover",
+      "Imported"
+     ]
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    },
+    {
+     "name": "Created At",
+     "type": "datetime"
+    },
+    {
+     "name": "Updated At",
+     "type": "datetime"
+    },
+    {
+     "name": "Student Name",
+     "type": "text"
+    },
+    {
+     "name": "Role Name",
+     "type": "text"
+    },
+    {
+     "name": "Shift Label",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "Attendance",
+   "key": [
+    "Shift Key",
+    "Student Key"
+   ],
+   "year": true,
+   "doc": "What actually happened. Credited hours feed the hours report; blank means use scheduled hours.",
+   "columns": [
+    {
+     "name": "Shift Key",
+     "type": "text"
+    },
+    {
+     "name": "Student Key",
+     "type": "text"
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Status",
+     "type": "enum",
+     "options": [
+      "Present",
+      "Late",
+      "Left early",
+      "Absent",
+      "Excused"
+     ]
+    },
+    {
+     "name": "Check In",
+     "type": "datetime"
+    },
+    {
+     "name": "Check Out",
+     "type": "datetime"
+    },
+    {
+     "name": "Hours Credited",
+     "type": "number"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    },
+    {
+     "name": "Recorded At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Skyward Hours",
+   "was": [
+    "Clocked Hours"
+   ],
+   "key": [
+    "Student Key",
+    "Week Start"
+   ],
+   "doc": "2.27.0 (R-21; named Clocked Hours in 2.27.0, renamed in 2.27.1): one row per student per week from Skyward's Timesheet Weeks report (Hours › Import). Weeks run Sunday to Saturday. Written by the app; a later import updates a week and keeps the old total in Was.",
+   "columns": [
+    {
+     "name": "Student Key",
+     "type": "text"
+    },
+    {
+     "name": "Week Start",
+     "type": "date"
+    },
+    {
+     "name": "Week End",
+     "type": "date"
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Status",
+     "type": "text",
+     "doc": "As Skyward says: Approved, Unsubmitted…"
+    },
+    {
+     "name": "Manual Edits",
+     "type": "bool",
+     "doc": "Skyward's Manual Edits: the timesheet was fixed by hand."
+    },
+    {
+     "name": "Total In",
+     "type": "number",
+     "doc": "Hours clocked in."
+    },
+    {
+     "name": "Total",
+     "type": "number"
+    },
+    {
+     "name": "Time Off",
+     "type": "number"
+    },
+    {
+     "name": "Holiday",
+     "type": "number"
+    },
+    {
+     "name": "Was",
+     "type": "text",
+     "doc": "The earlier Total In when a later import changed it (h:mm)."
+    },
+    {
+     "name": "First Imported At",
+     "type": "datetime"
+    },
+    {
+     "name": "Updated At",
+     "type": "datetime"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "Work Log",
+   "key": [
+    "Shift Key",
+    "Student Key",
+    "Role Key",
+    "Kind"
+   ],
+   "year": true,
+   "doc": "What people actually did when it differed from the plan: switched roles halfway, covered someone who left, or shadowed a role. If a student has Worked rows for a shift, those rows replace their planned role for skill credit. Hours blank = split the credited hours evenly.",
+   "columns": [
+    {
+     "name": "Shift Key",
+     "type": "text"
+    },
+    {
+     "name": "Student Key",
+     "type": "text"
+    },
+    {
+     "name": "Role Key",
+     "type": "text"
+    },
+    {
+     "name": "Kind",
+     "type": "enum",
+     "options": [
+      "Worked",
+      "Shadow"
+     ]
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Hours",
+     "type": "number"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    },
+    {
+     "name": "Recorded At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Availability",
+   "key": [
+    "Student Key",
+    "Shift Key"
+   ],
+   "year": true,
+   "doc": "Form answers, one row per student and shift. Double = they asked to work both shifts that day. Written by Sync forms; do not edit by hand (use Availability Overrides).",
+   "columns": [
+    {
+     "name": "Student Key",
+     "type": "text"
+    },
+    {
+     "name": "Shift Key",
+     "type": "text"
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Answer",
+     "type": "enum",
+     "options": [
+      "Available",
+      "Not Available"
+     ]
+    },
+    {
+     "name": "Double",
+     "type": "bool"
+    },
+    {
+     "name": "Source Form",
+     "type": "text"
+    },
+    {
+     "name": "Response At",
+     "type": "datetime"
+    },
+    {
+     "name": "Email",
+     "type": "text"
+    },
+    {
+     "name": "Synced At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Availability Overrides",
+   "key": [
+    "Override Key"
+   ],
+   "year": true,
+   "doc": "Answers you record yourself (a text, an email, a hallway conversation). Active overrides win over the form.",
+   "columns": [
+    {
+     "name": "Override Key",
+     "type": "text"
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Student Key",
+     "type": "text"
+    },
+    {
+     "name": "Shift Key",
+     "type": "text"
+    },
+    {
+     "name": "Answer",
+     "type": "enum",
+     "options": [
+      "Not Available",
+      "Available"
+     ]
+    },
+    {
+     "name": "Channel",
+     "type": "enum",
+     "options": [
+      "Text",
+      "Email",
+      "In person",
+      "ParentSquare",
+      "Other"
+     ]
+    },
+    {
+     "name": "Note",
+     "type": "text"
+    },
+    {
+     "name": "Status",
+     "type": "enum",
+     "options": [
+      "Active",
+      "Resolved"
+     ]
+    },
+    {
+     "name": "Recorded At",
+     "type": "datetime"
+    },
+    {
+     "name": "Resolved At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Availability Reviews",
+   "key": [
+    "Student Key",
+    "Shift Key"
+   ],
+   "year": true,
+   "doc": "Decisions on conflicts: 'Keep anyway' or 'Confirmed'. A review only holds while the answer it reviewed is unchanged.",
+   "columns": [
+    {
+     "name": "Student Key",
+     "type": "text"
+    },
+    {
+     "name": "Shift Key",
+     "type": "text"
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Reviewed Answer",
+     "type": "text"
+    },
+    {
+     "name": "Decision",
+     "type": "enum",
+     "options": [
+      "Reviewed",
+      "Keep anyway",
+      "Confirmed"
+     ]
+    },
+    {
+     "name": "Reviewed At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Self Reports",
+   "key": [
+    "Student Key",
+    "School Year",
+    "Topic"
+   ],
+   "year": true,
+   "doc": "Answers from the skills check-in form. Topic is a role group (Answer = comfort, Interest = want more / either way / prefer not), Doubles, or Notes. Written by Sync forms.",
+   "columns": [
+    {
+     "name": "Student Key",
+     "type": "text"
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Topic",
+     "type": "text"
+    },
+    {
+     "name": "Answer",
+     "type": "text"
+    },
+    {
+     "name": "Interest",
+     "type": "text"
+    },
+    {
+     "name": "Response At",
+     "type": "datetime"
+    },
+    {
+     "name": "Email",
+     "type": "text"
+    },
+    {
+     "name": "Synced At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Forms",
+   "key": [
+    "School Year",
+    "Form Group"
+   ],
+   "year": true,
+   "doc": "The Google Forms the app built or linked: the Crew form (2.31.0; earlier years: Games, Extra Dates and the skills check-in), and the hiring forms (application, reference check, interview sign-up, offer reply). One row per school year and form. State Testing: read, but never sent to students.",
+   "columns": [
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Form Group",
+     "type": "enum",
+     "options": [
+      "Crew",
+      "Games",
+      "Extra Dates",
+      "Skills Check-in",
+      "Hiring Application",
+      "Reference Check",
+      "Interview Sign-up",
+      "Offer Reply"
+     ]
+    },
+    {
+     "name": "Form ID",
+     "type": "text"
+    },
+    {
+     "name": "Edit URL",
+     "type": "text"
+    },
+    {
+     "name": "Responder URL",
+     "type": "text"
+    },
+    {
+     "name": "State",
+     "type": "enum",
+     "options": [
+      "Building",
+      "Testing",
+      "Linked",
+      "Closed"
+     ]
+    },
+    {
+     "name": "Last Synced At",
+     "type": "datetime"
+    },
+    {
+     "name": "Workbook ID",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "Form Map",
+   "key": [
+    "Form ID",
+    "Question ID"
+   ],
+   "year": true,
+   "doc": "Which form question asks about which shift. Written by Build forms.",
+   "columns": [
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Form Group",
+     "type": "text"
+    },
+    {
+     "name": "Form ID",
+     "type": "text"
+    },
+    {
+     "name": "Question ID",
+     "type": "text"
+    },
+    {
+     "name": "Shift Key",
+     "type": "text"
+    },
+    {
+     "name": "Question Title",
+     "type": "text"
+    },
+    {
+     "name": "Work Start",
+     "type": "datetime"
+    },
+    {
+     "name": "Work End",
+     "type": "datetime"
+    },
+    {
+     "name": "Event Key",
+     "type": "text"
+    },
+    {
+     "name": "Added At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Publications",
+   "key": [
+    "Publication Key"
+   ],
+   "year": true,
+   "doc": "Snapshots of what you shared. The app compares the live schedule against the latest Published snapshot for change notices. Kind BoxCast (2.11.0) remembers which broadcasts went into a BoxCast export.",
+   "columns": [
+    {
+     "name": "Publication Key",
+     "type": "text"
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Month",
+     "type": "text"
+    },
+    {
+     "name": "Kind",
+     "type": "enum",
+     "options": [
+      "Published",
+      "Test",
+      "BoxCast"
+     ]
+    },
+    {
+     "name": "Version",
+     "type": "int"
+    },
+    {
+     "name": "Recorded At",
+     "type": "datetime"
+    },
+    {
+     "name": "Snapshot",
+     "type": "json"
+    },
+    {
+     "name": "Hash",
+     "type": "text"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "Messages",
+   "key": [
+    "Message Key"
+   ],
+   "year": true,
+   "doc": "Messages you wrote around the schedule: the note above and below the table in Export › ParentSquare post (shared by Copy table and Email it to the team), change notices and emails to selected students. One row per copy, send or saved draft, so you can reuse the text.",
+   "columns": [
+    {
+     "name": "Message Key",
+     "type": "text"
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Month",
+     "type": "text"
+    },
+    {
+     "name": "Purpose",
+     "type": "enum",
+     "options": [
+      "Schedule post",
+      "Change notice",
+      "Student schedules",
+      "Students",
+      "Welcome",
+      "Reminder",
+      "New games",
+      "Open shift",
+      "Attendance office",
+      "Board buttons",
+      "Ask for filmers",
+      "Filmer reminder"
+     ]
+    },
+    {
+     "name": "Subject",
+     "type": "text"
+    },
+    {
+     "name": "Intro",
+     "type": "text"
+    },
+    {
+     "name": "Closing",
+     "type": "text"
+    },
+    {
+     "name": "Action",
+     "type": "enum",
+     "options": [
+      "Draft",
+      "Copied",
+      "Emailed"
+     ]
+    },
+    {
+     "name": "Recipients",
+     "type": "text"
+    },
+    {
+     "name": "Sent At",
+     "type": "datetime"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    },
+    {
+     "name": "Updated At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Notice States",
+   "key": [
+    "School Year",
+    "Notice ID"
+   ],
+   "year": true,
+   "doc": "Skill notices you marked read (they stay in People › Skill notices but stop counting in the red badge) or removed (hidden for good). Delete a row to bring a notice back as new.",
+   "columns": [
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Notice ID",
+     "type": "text"
+    },
+    {
+     "name": "Student Key",
+     "type": "text"
+    },
+    {
+     "name": "State",
+     "type": "enum",
+     "options": [
+      "Read",
+      "Removed"
+     ]
+    },
+    {
+     "name": "Text",
+     "type": "text"
+    },
+    {
+     "name": "Updated At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Applicants",
+   "key": [
+    "Applicant Key"
+   ],
+   "year": true,
+   "doc": "Hiring › Applicants: one row per application, read from the hiring application form (Hiring › Overview › Sync). School Year is the year the hiring happens in; Hiring For is the year they would work. Personal Email and the response edit link stay on the server. Part 2 (2.7.0): the offer, the reply from the offer reply form (phone and student ID stay on the server), the not-selected letter and the onboarding ticks.",
+   "columns": [
+    {
+     "name": "Applicant Key",
+     "type": "text"
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Hiring For",
+     "type": "text"
+    },
+    {
+     "name": "Response ID",
+     "type": "text"
+    },
+    {
+     "name": "Applied At",
+     "type": "datetime"
+    },
+    {
+     "name": "First Name",
+     "type": "text"
+    },
+    {
+     "name": "Last Name",
+     "type": "text"
+    },
+    {
+     "name": "School Email",
+     "type": "text"
+    },
+    {
+     "name": "Personal Email",
+     "type": "text",
+     "client": false
+    },
+    {
+     "name": "School",
+     "type": "text"
+    },
+    {
+     "name": "Graduation Year",
+     "type": "int"
+    },
+    {
+     "name": "Has Work Experience",
+     "type": "text"
+    },
+    {
+     "name": "Work Experience",
+     "type": "text"
+    },
+    {
+     "name": "Activities",
+     "type": "text"
+    },
+    {
+     "name": "Availability",
+     "type": "text"
+    },
+    {
+     "name": "Transportation",
+     "type": "text"
+    },
+    {
+     "name": "Film Classes",
+     "type": "text"
+    },
+    {
+     "name": "Video Experience",
+     "type": "text"
+    },
+    {
+     "name": "Software",
+     "type": "text"
+    },
+    {
+     "name": "Fast Paced",
+     "type": "text"
+    },
+    {
+     "name": "Motivation",
+     "type": "text"
+    },
+    {
+     "name": "Portfolio",
+     "type": "text"
+    },
+    {
+     "name": "Other Answers",
+     "type": "text"
+    },
+    {
+     "name": "Ref 1 Name",
+     "type": "text"
+    },
+    {
+     "name": "Ref 1 Relationship",
+     "type": "text"
+    },
+    {
+     "name": "Ref 1 Email",
+     "type": "text"
+    },
+    {
+     "name": "Ref 2 Name",
+     "type": "text"
+    },
+    {
+     "name": "Ref 2 Relationship",
+     "type": "text"
+    },
+    {
+     "name": "Ref 2 Email",
+     "type": "text"
+    },
+    {
+     "name": "Stage",
+     "type": "enum",
+     "options": [
+      "Applied",
+      "Needs fix",
+      "Eligible",
+      "Invited",
+      "Booked",
+      "Interviewed",
+      "Offer",
+      "Waitlist",
+      "Accepted",
+      "Declined",
+      "On roster",
+      "Not selected",
+      "Withdrew"
+     ]
+    },
+    {
+     "name": "Stage Reason",
+     "type": "text"
+    },
+    {
+     "name": "Stage At",
+     "type": "datetime"
+    },
+    {
+     "name": "Rule Check",
+     "type": "text"
+    },
+    {
+     "name": "Fix Requested At",
+     "type": "datetime"
+    },
+    {
+     "name": "Fix Due",
+     "type": "date"
+    },
+    {
+     "name": "Invited At",
+     "type": "datetime"
+    },
+    {
+     "name": "Offer Sent At",
+     "type": "datetime"
+    },
+    {
+     "name": "Reply By",
+     "type": "date"
+    },
+    {
+     "name": "Reply",
+     "type": "enum",
+     "options": [
+      "Accepted",
+      "Declined"
+     ]
+    },
+    {
+     "name": "Replied At",
+     "type": "datetime"
+    },
+    {
+     "name": "Preferred Name",
+     "type": "text"
+    },
+    {
+     "name": "Phone",
+     "type": "text",
+     "client": false
+    },
+    {
+     "name": "District Student ID",
+     "type": "text",
+     "client": false
+    },
+    {
+     "name": "Letter Sent At",
+     "type": "datetime"
+    },
+    {
+     "name": "Next Steps Sent At",
+     "type": "datetime"
+    },
+    {
+     "name": "Student Key",
+     "type": "text"
+    },
+    {
+     "name": "PCF Filed At",
+     "type": "datetime"
+    },
+    {
+     "name": "PCF File",
+     "type": "text"
+    },
+    {
+     "name": "HR Online At",
+     "type": "datetime"
+    },
+    {
+     "name": "HR In Person At",
+     "type": "datetime"
+    },
+    {
+     "name": "ParentSquare At",
+     "type": "datetime"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    },
+    {
+     "name": "Response Edit URL",
+     "type": "text",
+     "client": false
+    },
+    {
+     "name": "Updated At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Hiring Scores",
+   "key": [
+    "Applicant Key",
+    "Criterion"
+   ],
+   "year": true,
+   "doc": "Your 0–5 rating of an applicant on one criterion (Hiring › Applicants › Scorecard). A score here wins over the one the app works out (Grade, References).",
+   "columns": [
+    {
+     "name": "Applicant Key",
+     "type": "text"
+    },
+    {
+     "name": "Criterion",
+     "type": "text"
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Score",
+     "type": "number"
+    },
+    {
+     "name": "Note",
+     "type": "text"
+    },
+    {
+     "name": "Updated At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Hiring Criteria",
+   "key": [
+    "Criterion"
+   ],
+   "doc": "What you rate applicants on (Hiring › Setup › Scorecard). Final score = weighted average of the scored criteria. Source: Manual (you rate it), Grade (worked out from next year's grade) or References (worked out from the reference forms). Rated: when you can rate it (from the application, at the interview, from the references); interview criteria open once the interview starts. Questions: the interview kit, one per line.",
+   "columns": [
+    {
+     "name": "Criterion",
+     "type": "text"
+    },
+    {
+     "name": "Order",
+     "type": "int"
+    },
+    {
+     "name": "Weight",
+     "type": "number"
+    },
+    {
+     "name": "Source",
+     "type": "enum",
+     "options": [
+      "Manual",
+      "Grade",
+      "References"
+     ]
+    },
+    {
+     "name": "Rated",
+     "type": "enum",
+     "options": [
+      "From the application",
+      "At the interview",
+      "From the references"
+     ]
+    },
+    {
+     "name": "Score 1 Means",
+     "type": "text"
+    },
+    {
+     "name": "Score 5 Means",
+     "type": "text"
+    },
+    {
+     "name": "Active",
+     "type": "bool"
+    },
+    {
+     "name": "Questions",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "References",
+   "key": [
+    "Reference Key"
+   ],
+   "year": true,
+   "doc": "One row per reference of an applicant (Hiring › References). Status and dates drive the follow-up timer; the ratings come from the reference check form.",
+   "columns": [
+    {
+     "name": "Reference Key",
+     "type": "text"
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Applicant Key",
+     "type": "text"
+    },
+    {
+     "name": "Slot",
+     "type": "int"
+    },
+    {
+     "name": "Name",
+     "type": "text"
+    },
+    {
+     "name": "Relationship",
+     "type": "text"
+    },
+    {
+     "name": "Email",
+     "type": "text"
+    },
+    {
+     "name": "Code",
+     "type": "text"
+    },
+    {
+     "name": "Status",
+     "type": "enum",
+     "options": [
+      "Not sent",
+      "Requested",
+      "Replied",
+      "Declined",
+      "Replaced"
+     ]
+    },
+    {
+     "name": "Requested At",
+     "type": "datetime"
+    },
+    {
+     "name": "Reminded At",
+     "type": "datetime"
+    },
+    {
+     "name": "Student Asked At",
+     "type": "datetime"
+    },
+    {
+     "name": "Replied At",
+     "type": "datetime"
+    },
+    {
+     "name": "Reliability",
+     "type": "number"
+    },
+    {
+     "name": "Work Ethic",
+     "type": "number"
+    },
+    {
+     "name": "Teamwork",
+     "type": "number"
+    },
+    {
+     "name": "Comment",
+     "type": "text"
+    },
+    {
+     "name": "Form Link",
+     "type": "text"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    },
+    {
+     "name": "Updated At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Interview Slots",
+   "key": [
+    "Slot Key"
+   ],
+   "year": true,
+   "doc": "Interview times you offer (Hiring › Interviews). Students pick a time and the room they prefer on the interview sign-up form. Room is where it happens; Room Confirmed is ticked once you have checked the room is free (then the room’s staff get a heads-up). Changing a booked slot updates the calendar invites.",
+   "columns": [
+    {
+     "name": "Slot Key",
+     "type": "text"
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Date",
+     "type": "date"
+    },
+    {
+     "name": "Start",
+     "type": "time"
+    },
+    {
+     "name": "End",
+     "type": "time"
+    },
+    {
+     "name": "Label",
+     "type": "text"
+    },
+    {
+     "name": "School",
+     "type": "text"
+    },
+    {
+     "name": "Room",
+     "type": "text"
+    },
+    {
+     "name": "Room Preference",
+     "type": "text"
+    },
+    {
+     "name": "Room Confirmed",
+     "type": "bool"
+    },
+    {
+     "name": "Status",
+     "type": "enum",
+     "options": [
+      "Open",
+      "Booked",
+      "Held",
+      "Cancelled"
+     ]
+    },
+    {
+     "name": "Applicant Key",
+     "type": "text"
+    },
+    {
+     "name": "Booked At",
+     "type": "datetime"
+    },
+    {
+     "name": "Calendar Event ID",
+     "type": "text"
+    },
+    {
+     "name": "Invite Sent",
+     "type": "text"
+    },
+    {
+     "name": "Reminder Sent At",
+     "type": "datetime"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    },
+    {
+     "name": "Updated At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Room Holds",
+   "key": [
+    "School Year",
+    "Date",
+    "Room"
+   ],
+   "year": true,
+   "doc": "One calendar invite per day and room to the staff who look after that room (Hiring › Setup › Staff contacts), so they know you are interviewing there. No student names.",
+   "columns": [
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Date",
+     "type": "date"
+    },
+    {
+     "name": "Room",
+     "type": "text"
+    },
+    {
+     "name": "Start",
+     "type": "time"
+    },
+    {
+     "name": "End",
+     "type": "time"
+    },
+    {
+     "name": "Guests",
+     "type": "text"
+    },
+    {
+     "name": "Calendar Event ID",
+     "type": "text"
+    },
+    {
+     "name": "Updated At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Hiring Contacts",
+   "key": [
+    "Contact Key"
+   ],
+   "doc": "Staff you work with during hiring (Hiring › Setup › Staff contacts): APs, AV teachers, librarians. Room heads-up: they get a calendar invite when you interview in their room. Flyer: they are on the flyer email.",
+   "columns": [
+    {
+     "name": "Contact Key",
+     "type": "text"
+    },
+    {
+     "name": "Name",
+     "type": "text"
+    },
+    {
+     "name": "Role",
+     "type": "enum",
+     "options": [
+      "AP",
+      "AV teacher",
+      "Librarian",
+      "Counselor",
+      "Other"
+     ]
+    },
+    {
+     "name": "School",
+     "type": "text"
+    },
+    {
+     "name": "Room",
+     "type": "text"
+    },
+    {
+     "name": "Email",
+     "type": "text"
+    },
+    {
+     "name": "Room Heads-up",
+     "type": "bool"
+    },
+    {
+     "name": "Flyer",
+     "type": "bool"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "Hiring Checklist",
+   "key": [
+    "Task Key"
+   ],
+   "year": true,
+   "doc": "Hiring › Overview › Checklist: the manual steps of a hiring season, with due dates. Steps the app can see (form open, invites sent) tick themselves.",
+   "columns": [
+    {
+     "name": "Task Key",
+     "type": "text"
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Phase",
+     "type": "text"
+    },
+    {
+     "name": "Task",
+     "type": "text"
+    },
+    {
+     "name": "Due Date",
+     "type": "date"
+    },
+    {
+     "name": "Done",
+     "type": "bool"
+    },
+    {
+     "name": "Done At",
+     "type": "datetime"
+    },
+    {
+     "name": "Auto",
+     "type": "text"
+    },
+    {
+     "name": "Order",
+     "type": "int"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "Field Trips",
+   "key": [
+    "Shift Key",
+    "School"
+   ],
+   "year": true,
+   "doc": "One district field trip request per shift and school. Export marks rows Exported with a fingerprint; if the crew, times or venue change afterwards the app flags the request as changed. Submitted and Approved are yours to set.",
+   "columns": [
+    {
+     "name": "Shift Key",
+     "type": "text",
+     "doc": "The shift's key; 2.15.0: for an independent game during the school day, the game's Event Key."
+    },
+    {
+     "name": "School",
+     "type": "enum",
+     "list": "Schools"
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Status",
+     "type": "enum",
+     "options": [
+      "To do",
+      "Exported",
+      "Submitted",
+      "Approved",
+      "Not needed"
+     ]
+    },
+    {
+     "name": "Exported At",
+     "type": "datetime"
+    },
+    {
+     "name": "Export Hash",
+     "type": "text"
+    },
+    {
+     "name": "Submitted At",
+     "type": "datetime"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    },
+    {
+     "name": "Updated At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Venues",
+   "key": [
+    "Venue"
+   ],
+   "doc": "Places events happen. Home School decides whether a field trip is On Campus (the student's own school) or a Day trip; the address and Form Name fill the district form.",
+   "columns": [
+    {
+     "name": "Venue",
+     "type": "text"
+    },
+    {
+     "name": "Form Name",
+     "type": "text"
+    },
+    {
+     "name": "Home School",
+     "type": "enum",
+     "list": "Schools"
+    },
+    {
+     "name": "Street Address",
+     "type": "text"
+    },
+    {
+     "name": "City",
+     "type": "text"
+    },
+    {
+     "name": "State",
+     "type": "text"
+    },
+    {
+     "name": "ZIP",
+     "type": "text"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "Schedule Links",
+   "key": [
+    "Link Key"
+   ],
+   "doc": "Independent › Setup › Calendar links (2.13.0): one row per team. Schedule URL is the page students check (Rank One, MaxPreps); Calendar URL is the team's calendar feed (.ics), which the app reads to find new and changed games.",
+   "columns": [
+    {
+     "name": "Link Key",
+     "type": "text"
+    },
+    {
+     "name": "Event Type",
+     "type": "text"
+    },
+    {
+     "name": "School",
+     "type": "enum",
+     "list": "Schools"
+    },
+    {
+     "name": "Schedule URL",
+     "type": "text"
+    },
+    {
+     "name": "Calendar URL",
+     "type": "text"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "Contacts",
+   "key": [
+    "Contact Key"
+   ],
+   "doc": "2.40.0 (R-52, decisions 1167–1176, 1195): the people you go to for dates and files (Home › Contacts since 2.48.0; its Coaches filter shows the sports). Staff and outside organizers, never students. Event Type (+ School, blank = both schools) covers every game of that type; Events lists event names (\"; \" between), so next year's event with the same name has them too. Dates / Files: what you ask them for. Check Each Year: the new-year To-do asks you to check them; Checked For is the school year you last did.",
+   "columns": [
+    {
+     "name": "Contact Key",
+     "type": "text"
+    },
+    {
+     "name": "Name",
+     "type": "text"
+    },
+    {
+     "name": "Title",
+     "type": "text"
+    },
+    {
+     "name": "School",
+     "type": "text"
+    },
+    {
+     "name": "Email",
+     "type": "text"
+    },
+    {
+     "name": "Work Phone",
+     "type": "text",
+     "doc": "A work phone (never Phone: that column name stays on the server for students)."
+    },
+    {
+     "name": "Event Type",
+     "type": "text"
+    },
+    {
+     "name": "Events",
+     "type": "text"
+    },
+    {
+     "name": "Sponsor",
+     "type": "text",
+     "doc": "2.46.0 (R-56, 1331): the sponsor or organization this person works for (its name in Setup › Sponsors). A sponsor contact covers no events."
+    },
+    {
+     "name": "Dates",
+     "type": "bool"
+    },
+    {
+     "name": "Files",
+     "type": "bool"
+    },
+    {
+     "name": "Check Each Year",
+     "type": "bool"
+    },
+    {
+     "name": "Checked For",
+     "type": "text"
+    },
+    {
+     "name": "Active",
+     "type": "bool"
+    },
+    {
+     "name": "Source",
+     "type": "text",
+     "doc": "Where a contact came from (the coaches file names its page)."
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    },
+    {
+     "name": "Updated At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Sponsors",
+   "key": [
+    "Sponsor Key"
+   ],
+   "doc": "2.46.0 (R-56, decisions 1328–1348): your sponsors and the organizations that send a picture or a read (Crews › Setup › Sponsors). Every year, not per year. Their ads are Media rows in Event Files (Sponsor Key). School blank = both schools. Event Types blank = every game type. Season From / To are month-day (MM-DD), blank = the whole school year. Plays On: Every game that fits, or Games I pick.",
+   "columns": [
+    {
+     "name": "Sponsor Key",
+     "type": "text"
+    },
+    {
+     "name": "Name",
+     "type": "text"
+    },
+    {
+     "name": "Kind",
+     "type": "enum",
+     "options": [
+      "Sponsor",
+      "Organization"
+     ]
+    },
+    {
+     "name": "School",
+     "type": "text"
+    },
+    {
+     "name": "Active",
+     "type": "bool"
+    },
+    {
+     "name": "Event Types",
+     "type": "text",
+     "doc": "\"; \" between. Blank = every game type."
+    },
+    {
+     "name": "Season From",
+     "type": "text",
+     "doc": "MM-DD, blank = the first day of the school year."
+    },
+    {
+     "name": "Season To",
+     "type": "text",
+     "doc": "MM-DD, blank = the last day."
+    },
+    {
+     "name": "When",
+     "type": "text",
+     "doc": "When its ads play (Halftime, End of 1st Q). A new ad starts with it."
+    },
+    {
+     "name": "Plays On",
+     "type": "enum",
+     "options": [
+      "Every game that fits",
+      "Games I pick"
+     ]
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    },
+    {
+     "name": "Logo Drive ID",
+     "type": "text",
+     "doc": "2.272.0 (Q-175): the sponsor's logo on its card and page, a picture in your Drive (its file id). Blank = none."
+    },
+    {
+     "name": "Logo Link",
+     "type": "text",
+     "doc": "2.272.0 (Q-175): or an https link to a picture, used when Logo Drive ID is blank."
+    },
+    {
+     "name": "Updated At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Boards",
+   "key": [
+    "Board Key"
+   ],
+   "doc": "2.67.0 (R-88, decisions 1867, 1878): the scoreboards and playback machines you load graphics and videos on (Home › Settings › Places › Boards). Every year, not per year. Venue = where it is; its season buttons play at events there.",
+   "columns": [
+    {
+     "name": "Board Key",
+     "type": "text"
+    },
+    {
+     "name": "Name",
+     "type": "text"
+    },
+    {
+     "name": "Kind",
+     "type": "enum",
+     "options": [
+      "Board",
+      "Daktronics Playback",
+      "NDI Playback Engine",
+      "Switcher",
+      "Replay"
+     ],
+     "doc": "Q-073 part 3 (2.228.0): Board = a scoreboard (its key names its courier list). The other four are playback systems (machines): Daktronics Playback and NDI Playback Engine have a courier (Pair…, Serves); Switcher and Replay are loaded by hand. An old Playback machine row became NDI Playback Engine when its paired machine runs the Engine, else Daktronics Playback; its key stays."
+    },
+    {
+     "name": "Venue",
+     "type": "text"
+    },
+    {
+     "name": "School",
+     "type": "text"
+    },
+    {
+     "name": "Active",
+     "type": "bool"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    },
+    {
+     "name": "Who Pushes It",
+     "type": "text",
+     "doc": "R-96: the Contact Key (People › Contacts) of who pushes this board's buttons: the button email goes to them. Staff, never a student."
+    },
+    {
+     "name": "How-to Video",
+     "type": "text",
+     "doc": "R-96: a link to your video on using this board (where the iPad is, charging it, pressing a button), in the button email."
+    },
+    {
+     "name": "Picture Size",
+     "type": "text",
+     "doc": "R-94 part 1 (decision 3488): the board's size in pixels, width x height (1920x1080). Blank = only the file checks run. Playback machines aren't asked."
+    },
+    {
+     "name": "Serves",
+     "type": "text",
+     "doc": "Q-039 (Courier, decision D): a playback system's boards (Daktronics Playback or NDI Playback Engine; Playback machine before 2.228.0), their Board Keys with \"; \" between (the courier copies those boards' files). Blank on a Board, and on a machine that serves none yet."
+    },
+    {
+     "name": "Updated At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Board Buttons",
+   "key": [
+    "Button Key"
+   ],
+   "doc": "2.67.0 (R-88, decision 1878): season buttons: a graphic or video loaded once on a board and played at every event that fits (like a sponsor's Every game that fits). Event Types blank = every event at the board's venue; Season From / To are month-day (MM-DD), blank = the whole school year. Loaded For = the school year it was loaded.",
+   "columns": [
+    {
+     "name": "Button Key",
+     "type": "text"
+    },
+    {
+     "name": "Board Key",
+     "type": "text"
+    },
+    {
+     "name": "Label",
+     "type": "text",
+     "doc": "The label on the board's button."
+    },
+    {
+     "name": "Name",
+     "type": "text",
+     "doc": "The file's name."
+    },
+    {
+     "name": "File It Plays",
+     "type": "text",
+     "doc": "Q-055 (Courier, decision M): the exact file name the Daktronics button plays on the board's machine (\"WEHS Volleyball Hype.mp4\"); the courier saves the file under it. Typed here or in the courier (its button list comes back, newest wins). Blank = the steady name of a hype video, else Name."
+    },
+    {
+     "name": "Link",
+     "type": "text"
+    },
+    {
+     "name": "Drive ID",
+     "type": "text"
+    },
+    {
+     "name": "Event Types",
+     "type": "text",
+     "doc": "\"; \" between. Blank = every event at the board."
+    },
+    {
+     "name": "School",
+     "type": "text"
+    },
+    {
+     "name": "Season From",
+     "type": "text",
+     "doc": "MM-DD, blank = the first day of the school year."
+    },
+    {
+     "name": "Season To",
+     "type": "text",
+     "doc": "MM-DD, blank = the last day."
+    },
+    {
+     "name": "Contact Key",
+     "type": "text",
+     "doc": "Who plays it (Contacts): the person with the board's iPad or laptop."
+    },
+    {
+     "name": "Active",
+     "type": "bool"
+    },
+    {
+     "name": "Loaded For",
+     "type": "text",
+     "doc": "The school year it was loaded on the board (2026-2027); the To-do asks again next year."
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    },
+    {
+     "name": "Picture Info",
+     "type": "text",
+     "doc": "R-94 part 1: written by the app from Google Drive's own file information: the file's width, height and type ({\"w\":1920,\"h\":1080,\"mime\":\"image/jpeg\"}), for the board check. Blank = not read yet."
+    },
+    {
+     "name": "Updated At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Schools",
+   "key": [
+    "School Key"
+   ],
+   "doc": "2.110.0 (R-125 part 1, decisions 2693–2701): every school you play or are, its mascot and its Daktronics Shorthand (the scoreboard's logo code), for Events › Schools and Print for the scoreboard. Every year, not per year. Starts with your 21 schools. Also Called: other spellings a schedule uses (\"; \" between); a game's opponent matches a school only by its whole name or one of these. Active off = kept but left off the print. Logo Drive ID and Logo Link come with the logos (part 2).",
+   "columns": [
+    {
+     "name": "School Key",
+     "type": "text"
+    },
+    {
+     "name": "School",
+     "type": "text",
+     "doc": "As you spell it."
+    },
+    {
+     "name": "Mascot",
+     "type": "text"
+    },
+    {
+     "name": "Shorthand",
+     "type": "text",
+     "doc": "The Daktronics logo code, as you type it (HEB, WEHS). The app never makes one up."
+    },
+    {
+     "name": "Also Called",
+     "type": "text",
+     "doc": "Other spellings, \"; \" between (Flower Mound; Pearce)."
+    },
+    {
+     "name": "Logo Drive ID",
+     "type": "text"
+    },
+    {
+     "name": "Logo Link",
+     "type": "text"
+    },
+    {
+     "name": "Logo Source",
+     "type": "text",
+     "doc": "R-172: the page a logo found online came from (blank for your own)."
+    },
+    {
+     "name": "Logo Found",
+     "type": "datetime",
+     "doc": "R-172: when the logo finder found it."
+    },
+    {
+     "name": "Logo Check",
+     "type": "text",
+     "doc": "R-172: what the logo finder knows (set by the app: linked, Low quality, waiting for your check, No logo found, and the logo before it for Undo). Do not edit."
+    },
+    {
+     "name": "Girls Logo",
+     "type": "text",
+     "doc": "R-158 part 3b: the logo for this school's girls' games (a Drive file id or an https image link; blank = its main logo on every game)."
+    },
+    {
+     "name": "Primary Colour",
+     "type": "text",
+     "doc": "Q-023 part 1: the school's main colour, #RRGGBB (#C8102E); blank = none. Shown on Library › Schools and the scoreboard print."
+    },
+    {
+     "name": "Secondary Colour",
+     "type": "text",
+     "doc": "Q-023 part 1: the school's second colour, #RRGGBB; blank = none."
+    },
+    {
+     "name": "Active",
+     "type": "bool",
+     "doc": "Off: kept on the list, left off the print."
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    },
+    {
+     "name": "Updated At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Scratch Pad",
+   "key": [
+    "Note Key"
+   ],
+   "doc": "R-165 part 1 (decisions 2908–2922): your notes from Extras › Scratch pad, ✎ Note and the key N. One row per note. Every year, not per year: the roll-over neither copies nor clears them. A note is on at most one event (a game or a training day) and one student, or on nothing (Loose). Tags: free words, lower case, a space between. Only you see them: never in an email, a report, a print, the preview, a Claude call or the Change Log’s words.",
+   "columns": [
+    {
+     "name": "Note Key",
+     "type": "text"
+    },
+    {
+     "name": "Text",
+     "type": "text",
+     "doc": "The note, as you wrote it."
+    },
+    {
+     "name": "Tags",
+     "type": "text",
+     "doc": "Lower case, a space between (improvement gear)."
+    },
+    {
+     "name": "Event Key",
+     "type": "text",
+     "doc": "The game or training day it is on; blank = none."
+    },
+    {
+     "name": "Student Key",
+     "type": "text",
+     "doc": "The student it is on; blank = none."
+    },
+    {
+     "name": "School Year",
+     "type": "text",
+     "doc": "The school year it was written in."
+    },
+    {
+     "name": "Written At",
+     "type": "datetime"
+    },
+    {
+     "name": "Changed At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Training Sessions",
+   "key": [
+    "Session Key"
+   ],
+   "doc": "R-166 part 1 (decisions 2935–2950): Extras › Training. One row per training session (a topic you teach: \"Replay and graphics\"), per school year. Event Keys: the events it is on (training days, scrimmages, games), a comma between; the roll-over copies this year’s sessions into next year with Event Keys cleared.",
+   "columns": [
+    {
+     "name": "Session Key",
+     "type": "text"
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Order",
+     "type": "number",
+     "doc": "1 = first."
+    },
+    {
+     "name": "Name",
+     "type": "text"
+    },
+    {
+     "name": "Event Keys",
+     "type": "text",
+     "doc": "The events it is on, a comma between; blank = none yet."
+    },
+    {
+     "name": "Tags",
+     "type": "text",
+     "doc": "Lower case, a space between (replay graphics); scratch pad notes with these tags show on the session."
+    },
+    {
+     "name": "Changed At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Training Items",
+   "key": [
+    "Item Key"
+   ],
+   "doc": "R-166 part 1: a session’s agenda rows, materials and (part 2) slides, one row each, in Order within its Kind. Leads (who leads an agenda row) never goes to Claude.",
+   "columns": [
+    {
+     "name": "Item Key",
+     "type": "text"
+    },
+    {
+     "name": "Session Key",
+     "type": "text"
+    },
+    {
+     "name": "Kind",
+     "type": "enum",
+     "options": [
+      "Agenda",
+      "Material",
+      "Slide"
+     ]
+    },
+    {
+     "name": "Order",
+     "type": "number"
+    },
+    {
+     "name": "Time",
+     "type": "text",
+     "doc": "Agenda: a clock time like 9:00; blank = none."
+    },
+    {
+     "name": "Minutes",
+     "type": "number",
+     "doc": "Agenda: how long."
+    },
+    {
+     "name": "Title",
+     "type": "text"
+    },
+    {
+     "name": "Body",
+     "type": "text",
+     "doc": "Slide: its points, one a line."
+    },
+    {
+     "name": "Leads",
+     "type": "text",
+     "doc": "Agenda: who leads it. Never sent to Claude."
+    },
+    {
+     "name": "Link",
+     "type": "text",
+     "doc": "Material: a Google Drive link."
+    },
+    {
+     "name": "Picture",
+     "type": "text",
+     "doc": "Slide: a Drive picture link."
+    },
+    {
+     "name": "Notes",
+     "type": "text",
+     "doc": "Agenda or slide: your notes (a slide’s speaker notes)."
+    },
+    {
+     "name": "Layout",
+     "type": "text",
+     "doc": "Slide: Title, Points or Picture."
+    }
+   ]
+  },
+  {
+   "name": "Imports",
+   "key": [
+    "Source ID"
+   ],
+   "doc": "Events › Grid › Import a file… (2.13.0): one row per file from PiRaiders Imports, or calendar link check, that you imported. Source ID is the Drive file ID, or CAL- and the date for a calendar check. Kind Skyward (2.27.0): a Timesheet Weeks report read on Hours › Import; Source ID SKY- and the minute. 2.78.0 (R-98, 2018): every import leaves a row: Contacts, Sponsors, Inventory, Students, Settings, Data and Media, Source ID a prefix (CON-, SPO-, INV-, STU-, SET-, DAT-, MED-) and the file's Drive ID (one row per kind and file, the latest import).",
+   "columns": [
+    {
+     "name": "Source ID",
+     "type": "text"
+    },
+    {
+     "name": "Kind",
+     "type": "enum",
+     "options": [
+      "File",
+      "Calendar",
+      "Skyward",
+      "Contacts",
+      "Sponsors",
+      "Inventory",
+      "Students",
+      "Settings",
+      "Data",
+      "Media"
+     ]
+    },
+    {
+     "name": "Name",
+     "type": "text"
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Imported At",
+     "type": "datetime"
+    },
+    {
+     "name": "Added",
+     "type": "number"
+    },
+    {
+     "name": "Updated",
+     "type": "number"
+    },
+    {
+     "name": "Left Out",
+     "type": "number"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "Signups",
+   "key": [
+    "Signup Key"
+   ],
+   "doc": "2.14.0: who signed up to film each independent game, from the sign-up sheet's Sign up column (read every hour and on Update). A substitute starts a new row; the old one gets an end. Written by the app.",
+   "columns": [
+    {
+     "name": "Signup Key",
+     "type": "text"
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Event Key",
+     "type": "text"
+    },
+    {
+     "name": "Student Key",
+     "type": "text"
+    },
+    {
+     "name": "Name",
+     "type": "text",
+     "doc": "As written on the sheet."
+    },
+    {
+     "name": "From",
+     "type": "datetime"
+    },
+    {
+     "name": "To",
+     "type": "datetime",
+     "doc": "Blank while it is the current sign-up."
+    },
+    {
+     "name": "Game At",
+     "type": "text",
+     "doc": "The date and start the student signed up for (YYYY-MM-DDTHH:MM). A later change asks you to tell them."
+    },
+    {
+     "name": "Replaces",
+     "type": "text",
+     "doc": "The Signup Key of the student this one took over from (a substitute)."
+    },
+    {
+     "name": "Confirmed",
+     "type": "bool",
+     "doc": "You confirmed the substitute."
+    },
+    {
+     "name": "Leaving Class",
+     "type": "text",
+     "doc": "2.16.0 (decision 489): what the student picked in Leaving class? on the sign-up sheet for a school-day game. Only \"Yes, field trip me\" puts them on Export › Field trips; blank leaves them off."
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "Equipment",
+   "key": [
+    "Record Key"
+   ],
+   "doc": "2.15.0: one row per answer to the equipment form (checkout, SD card offload, return, and the completion report). Read every hour with the answer sync. Written by the app.",
+   "columns": [
+    {
+     "name": "Record Key",
+     "type": "text"
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Response ID",
+     "type": "text",
+     "doc": "The form response it came from."
+    },
+    {
+     "name": "Submitted At",
+     "type": "datetime"
+    },
+    {
+     "name": "Student Key",
+     "type": "text",
+     "doc": "Matched by the signed-in school email."
+    },
+    {
+     "name": "Email",
+     "type": "text",
+     "doc": "Only when the email matches none of your students."
+    },
+    {
+     "name": "Action",
+     "type": "text",
+     "doc": "Checkout, Offload or Return."
+    },
+    {
+     "name": "Games",
+     "type": "text",
+     "doc": "Event keys, comma-separated."
+    },
+    {
+     "name": "Kit",
+     "type": "text"
+    },
+    {
+     "name": "Card",
+     "type": "text"
+    },
+    {
+     "name": "Staff",
+     "type": "text",
+     "doc": "Who gave the kit or took it back."
+    },
+    {
+     "name": "Inventory",
+     "type": "text",
+     "doc": "What the student ticked."
+    },
+    {
+     "name": "Missing",
+     "type": "text",
+     "doc": "Kit items not ticked."
+    },
+    {
+     "name": "Notes",
+     "type": "text",
+     "doc": "Missing or damaged, offload problems."
+    },
+    {
+     "name": "Works",
+     "type": "text",
+     "doc": "2.51.0 (R-71): Yes, or No when the student said something is damaged or not working."
+    },
+    {
+     "name": "Damaged",
+     "type": "text",
+     "doc": "2.51.0: the kit items the student ticked as damaged or not working."
+    },
+    {
+     "name": "Outcome",
+     "type": "text",
+     "doc": "Fully offloaded / Placed in Unidentified Footage / Not completely offloaded / Nothing recorded."
+    },
+    {
+     "name": "Formatted",
+     "type": "text",
+     "doc": "Yes or No."
+    },
+    {
+     "name": "Card Back",
+     "type": "text",
+     "doc": "Yes or No."
+    },
+    {
+     "name": "Keeping Kit",
+     "type": "text",
+     "doc": "Yes or No."
+    },
+    {
+     "name": "Clock In",
+     "type": "text",
+     "doc": "HH:MM"
+    },
+    {
+     "name": "Clock Out",
+     "type": "text",
+     "doc": "HH:MM"
+    },
+    {
+     "name": "Where",
+     "type": "text",
+     "doc": "Control room or Another computer."
+    },
+    {
+     "name": "Locker Locked",
+     "type": "text",
+     "doc": "Yes or No."
+    },
+    {
+     "name": "Locked By",
+     "type": "text"
+    },
+    {
+     "name": "Report",
+     "type": "text",
+     "doc": "Anything to report."
+    }
+   ]
+  },
+  {
+   "name": "Inventory",
+   "key": [
+    "Item Key"
+   ],
+   "doc": "2.51.0 (R-71, decisions 1465–1485): your gear, one row per piece you look for or repair on its own (Inventory › Items). Every year, not per year. Use: Crew (ready for crew events, never checked out), Independent (in a kit the equipment form offers) or Shared. Kit = a kit on the equipment form (Settings › Equipment Kits). Status is yours; \"out\" comes from the equipment form and Lend.",
+   "columns": [
+    {
+     "name": "Item Key",
+     "type": "text"
+    },
+    {
+     "name": "Name",
+     "type": "text"
+    },
+    {
+     "name": "Type",
+     "type": "text"
+    },
+    {
+     "name": "Use",
+     "type": "enum",
+     "options": [
+      "Crew",
+      "Independent",
+      "Shared"
+     ]
+    },
+    {
+     "name": "Kit",
+     "type": "text",
+     "doc": "A kit on the equipment form (Independent), blank for crew and shared gear."
+    },
+    {
+     "name": "Tag",
+     "type": "text",
+     "doc": "The short label on the piece (MC1-BAT). Unique."
+    },
+    {
+     "name": "Make and Model",
+     "type": "text"
+    },
+    {
+     "name": "Serial Number",
+     "type": "text"
+    },
+    {
+     "name": "District Tag",
+     "type": "text"
+    },
+    {
+     "name": "Where",
+     "type": "text",
+     "doc": "Where it lives (Control room, Equipment locker)."
+    },
+    {
+     "name": "Bought",
+     "type": "date"
+    },
+    {
+     "name": "Cost",
+     "type": "number"
+    },
+    {
+     "name": "Warranty Until",
+     "type": "date",
+     "doc": "2.72.0 (R-74 rung 9, 1544): the last day of its warranty."
+    },
+    {
+     "name": "Count",
+     "type": "int",
+     "doc": "Blank = 1. More than one for bulk things (cables)."
+    },
+    {
+     "name": "Status",
+     "type": "enum",
+     "options": [
+      "In service",
+      "In repair",
+      "Missing",
+      "Retired"
+     ]
+    },
+    {
+     "name": "Last Counted",
+     "type": "date"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    },
+    {
+     "name": "Updated At",
+     "type": "datetime"
+    }
+   ]
+  },
+  {
+   "name": "Item Log",
+   "key": [
+    "Log Key"
+   ],
+   "doc": "2.51.0 (R-71): what happened to an item that the equipment form doesn’t say: notes, problems you report, It’s fine, missing and found, lent and back. One row each, every year.",
+   "columns": [
+    {
+     "name": "Log Key",
+     "type": "text"
+    },
+    {
+     "name": "Item Key",
+     "type": "text"
+    },
+    {
+     "name": "At",
+     "type": "datetime"
+    },
+    {
+     "name": "Kind",
+     "type": "enum",
+     "options": [
+      "Note",
+      "Problem",
+      "Fine",
+      "Missing",
+      "Found",
+      "Lent",
+      "Back",
+      "Retired",
+      "Added",
+      "Photo",
+      "Receipt"
+     ]
+    },
+    {
+     "name": "Text",
+     "type": "text"
+    },
+    {
+     "name": "Who",
+     "type": "text",
+     "doc": "Lent: a student key or a name."
+    },
+    {
+     "name": "Due",
+     "type": "date",
+     "doc": "Lent: when it should be back."
+    },
+    {
+     "name": "Ref",
+     "type": "text",
+     "doc": "The equipment answer (Record Key) or log row it answers. 2.71.0: QR:<answer id> for a report from a label's QR code; on a Photo, the repair it was added on."
+    },
+    {
+     "name": "File ID",
+     "type": "text",
+     "doc": "2.71.0 (R-74 rung 4, 1541): a Photo's Drive file (PiRaiders › Inventory › the item's tag; only you can open it). 2.80.0 (R-105): a Receipt's file (PiRaiders › Inventory › Receipts)."
+    }
+   ]
+  },
+  {
+   "name": "Repairs",
+   "key": [
+    "Repair Key"
+   ],
+   "doc": "2.51.0 (R-71): one row per repair (Inventory › Repairs). The item is In repair while Back is blank.",
+   "columns": [
+    {
+     "name": "Repair Key",
+     "type": "text"
+    },
+    {
+     "name": "Item Key",
+     "type": "text"
+    },
+    {
+     "name": "Opened",
+     "type": "date"
+    },
+    {
+     "name": "Problem",
+     "type": "text"
+    },
+    {
+     "name": "Problem Kind",
+     "type": "text",
+     "doc": "2.70.0 (R-74, 1538): the problem from the item's Type list (Inventory › Setup › Usual problems), or Other."
+    },
+    {
+     "name": "Sent To",
+     "type": "text"
+    },
+    {
+     "name": "Ticket",
+     "type": "text",
+     "doc": "2.70.0 (R-74, 1539): the tech's ticket number (Ticket # on screen)."
+    },
+    {
+     "name": "Diagnosed",
+     "type": "date",
+     "doc": "2.72.0 (R-74 rung 5, 1540): the day you knew what was wrong."
+    },
+    {
+     "name": "Sent Out",
+     "type": "date",
+     "doc": "2.72.0 (R-74 rung 5, 1540): the day it went to the tech or shop; the To-do asks after Inventory Out Days (21)."
+    },
+    {
+     "name": "Cost",
+     "type": "number"
+    },
+    {
+     "name": "Back",
+     "type": "date"
+    },
+    {
+     "name": "Tested",
+     "type": "date",
+     "doc": "2.72.0 (R-74 rung 5, 1540): the day it was tested and works, after it came back."
+    },
+    {
+     "name": "Result",
+     "type": "enum",
+     "options": [
+      "Fixed",
+      "Replaced",
+      "Retired",
+      "Couldn’t fix"
+     ]
+    },
+    {
+     "name": "Ref",
+     "type": "text",
+     "doc": "The equipment answer or log row it started from."
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "Campuses",
+   "key": [
+    "School"
+   ],
+   "doc": "Each school's name and campus number as the district field trip form lists them.",
+   "columns": [
+    {
+     "name": "School",
+     "type": "enum",
+     "list": "Schools"
+    },
+    {
+     "name": "Campus Name",
+     "type": "text"
+    },
+    {
+     "name": "Campus ID",
+     "type": "text"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "Bell Schedule",
+   "key": [
+    "School",
+    "Period"
+   ],
+   "doc": "Class periods per school (from your Field Tripper tab). Field trip requests use it like v1: leave at the start of the period the work starts in, back at the start of the next period after work ends (or the end of the day); periods missed skip Lunch. Without rows, release = work start minus the lead setting.",
+   "columns": [
+    {
+     "name": "School",
+     "type": "enum",
+     "list": "Schools"
+    },
+    {
+     "name": "Period",
+     "type": "text"
+    },
+    {
+     "name": "Start",
+     "type": "time"
+    },
+    {
+     "name": "End",
+     "type": "time"
+    }
+   ]
+  },
+  {
+   "name": "Prep Tasks",
+   "key": [
+    "Task Key"
+   ],
+   "year": true,
+   "doc": "Pre-event checklist items such as rosters and graphics packages. Created from Task Templates.",
+   "columns": [
+    {
+     "name": "Task Key",
+     "type": "text"
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Event Key",
+     "type": "text"
+    },
+    {
+     "name": "Task",
+     "type": "text"
+    },
+    {
+     "name": "Due Date",
+     "type": "date"
+    },
+    {
+     "name": "Owner",
+     "type": "text"
+    },
+    {
+     "name": "Done",
+     "type": "bool"
+    },
+    {
+     "name": "Done At",
+     "type": "datetime"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "Event Files",
+   "key": [
+    "File Key"
+   ],
+   "year": true,
+   "doc": "2.38.0 (R-34, decisions 1069–1093): files on events: the run of show, the script and other files. One row per file per event; the same file on several events is one row on each. Remove takes the row away; the file itself stays in Drive. 2.39.0 (R-35): Media and Rundown kinds, their settings, and Made by the app files (the run of show PDF and the ad copy PDF). 2.46.0 (R-56): a sponsor's ad also has one row with no Event Key: the ad on its sponsor, before (and after) it is on games.",
+   "columns": [
+    {
+     "name": "File Key",
+     "type": "text"
+    },
+    {
+     "name": "School Year",
+     "type": "text",
+     "doc": "The event's school year."
+    },
+    {
+     "name": "Event Key",
+     "type": "text",
+     "doc": "The event. The same file on several events is one row on each (Add to other events…)."
+    },
+    {
+     "name": "Kind",
+     "type": "enum",
+     "options": [
+      "Run of show",
+      "Script",
+      "Media",
+      "Rundown",
+      "Board",
+      "BoxCast picture",
+      "Highlights",
+      "Other"
+     ],
+     "doc": "R-161 part 1a (2.163.0): Highlights = a football game's highlight clip or folder in PiRaiders › <year> › Highlights, linked by its name (the Footage block on the game's Files). R-86 (2.156.0): BoxCast picture = a matchup picture the app drew for Files › BoxCast import (Data: what it was drawn from). 2.39.0 (R-35): Media = anything the TriCaster plays (decision 1113); Rundown = the file the PiRaiders run of show skill writes (1122). 2.67.0 (R-88): Board = a graphic or video loaded on a scoreboard button (Button, On Board)."
+    },
+    {
+     "name": "Name",
+     "type": "text",
+     "doc": "The name shown in the app; starts as the file's title."
+    },
+    {
+     "name": "Link",
+     "type": "text",
+     "doc": "The https link Open goes to (a Google Doc, a Drive file, or any web page)."
+    },
+    {
+     "name": "Drive ID",
+     "type": "text",
+     "doc": "Set for a Drive file or Google Doc. A file you attached is in PiRaiders › <school year> › Event files."
+    },
+    {
+     "name": "Crew Can See",
+     "type": "bool",
+     "doc": "Ticked: the link goes under the shift in each crew member's schedule email, and the Drive file is shared with the crew (view only) when you say so and when you send Student schedules (your Change on 1078)."
+    },
+    {
+     "name": "Added At",
+     "type": "datetime"
+    },
+    {
+     "name": "Plays As",
+     "type": "enum",
+     "options": [
+      "Video",
+      "Graphic",
+      "Read"
+     ],
+     "doc": "2.39.0 (R-35, decision 1114): Media only. 2.46.0 (R-56, 1333): Read = ad copy the PA reads, with no file."
+    },
+    {
+     "name": "Length",
+     "type": "text",
+     "doc": "2.39.0: Media only. How long it plays, like :30 or 1:15."
+    },
+    {
+     "name": "When",
+     "type": "text",
+     "doc": "2.39.0: Media only. When it plays, like End of 1st Q or Halftime after the visiting band."
+    },
+    {
+     "name": "Ad Copy",
+     "type": "text",
+     "doc": "2.39.0 (decisions 1128–1130): the words the PA reads. Printed in Courier New 12 pt, double-spaced."
+    },
+    {
+     "name": "Sponsor",
+     "type": "text",
+     "doc": "2.39.0: Media only, optional. 2.46.0 (R-56): the sponsor's name as Setup › Sponsors spells it (kept in step when you rename it)."
+    },
+    {
+     "name": "Sponsor Key",
+     "type": "text",
+     "doc": "2.46.0 (R-56, 1332): the sponsor in Setup › Sponsors (SP0001). Set on every row of the ad."
+    },
+    {
+     "name": "Ad Key",
+     "type": "text",
+     "doc": "2.46.0 (R-56): ties the rows of one ad together (the File Key of its first row), so a Read with no file is one ad on several games."
+    },
+    {
+     "name": "Approved",
+     "type": "date",
+     "doc": "2.46.0 (R-56, 1334): the day you approved the ad. Blank = not approved yet."
+    },
+    {
+     "name": "On TriCaster",
+     "type": "bool",
+     "doc": "2.39.0 (decision 1124): already loaded on the TriCaster, so Next game doesn't copy it. The app ticks it once the first event it was copied for is over (2.39.1)."
+    },
+    {
+     "name": "TriCaster Auto",
+     "type": "datetime",
+     "doc": "2.39.0: when the app ticked On TriCaster by itself. Once set, the app never ticks it again, so your untick stands."
+    },
+    {
+     "name": "Version",
+     "type": "number",
+     "doc": "2.39.0: Rundown only: v1, v2… (a newer school sheet makes the next version, decision 1108)."
+    },
+    {
+     "name": "Data",
+     "type": "text",
+     "doc": "2.39.0: Rundown only: the rundown's rows, as the app read them from the file."
+    },
+    {
+     "name": "Checks Cleared",
+     "type": "text",
+     "doc": "2.39.0: Rundown only: the checks you ticked as fine as drafted (their ids)."
+    },
+    {
+     "name": "Button",
+     "type": "text",
+     "doc": "2.67.0 (R-88, 1869): a Board file: the label on the board's button."
+    },
+    {
+     "name": "On Board",
+     "type": "bool",
+     "doc": "2.67.0 (R-88, 1869): a Board file: loaded on the board."
+    },
+    {
+     "name": "Event Types",
+     "type": "text",
+     "doc": "R-125 part 4b: a file on every game that fits (a row with no Event Key): the types of game, separated by ; (blank = any type)."
+    },
+    {
+     "name": "School",
+     "type": "text",
+     "doc": "R-125 part 4b: a file on every game that fits: that school's home games only (blank = both schools)."
+    },
+    {
+     "name": "Season From",
+     "type": "text",
+     "doc": "R-125 part 4b: a file on every game that fits: the first day of its season, MM-DD (blank = the start of the school year)."
+    },
+    {
+     "name": "Season To",
+     "type": "text",
+     "doc": "R-125 part 4b: a file on every game that fits: the last day of its season, MM-DD (blank = the end of the school year)."
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    },
+    {
+     "name": "Picture Info",
+     "type": "text",
+     "doc": "R-94 part 1: written by the app from Google Drive's own file information for a board button's file: its width, height and type ({\"w\":1920,\"h\":1080,\"mime\":\"image/jpeg\"}), for the board check. Blank = not read yet."
+    }
+   ]
+  },
+  {
+   "name": "Task Templates",
+   "key": [
+    "Template Key"
+   ],
+   "doc": "Default prep tasks per event type. 'Days Before' sets the due date; 'Show From' (2.99.0) how many days before that date it shows on Today (blank = as now).",
+   "columns": [
+    {
+     "name": "Template Key",
+     "type": "text"
+    },
+    {
+     "name": "Event Type",
+     "type": "text"
+    },
+    {
+     "name": "Task",
+     "type": "text"
+    },
+    {
+     "name": "Days Before",
+     "type": "int"
+    },
+    {
+     "name": "Show From",
+     "type": "int"
+    },
+    {
+     "name": "Owner Role",
+     "type": "text"
+    },
+    {
+     "name": "Active",
+     "type": "bool"
+    }
+   ]
+  },
+  {
+   "name": "To-do Tasks",
+   "key": [
+    "Task Key"
+   ],
+   "doc": "Setup › To-do (2.11.0): your recurring and one-off tasks. Repeats: Every month (Day = 1–31 or Last), Every few weeks (Every = 1–4, Day = a weekday, counted from Starts), Weeks after shifts (Day = a weekday), Every semester (Days Before the semester's first broadcast), Once a year (Day = MM-DD), One time (Day = a date). Auto names what the app checks to tick it by itself.",
+   "columns": [
+    {
+     "name": "Task Key",
+     "type": "text"
+    },
+    {
+     "name": "Task",
+     "type": "text"
+    },
+    {
+     "name": "Repeats",
+     "type": "enum",
+     "options": [
+      "Every month",
+      "Every few weeks",
+      "Weeks after shifts",
+      "Every semester",
+      "Once a year",
+      "One time"
+     ]
+    },
+    {
+     "name": "Every",
+     "type": "int"
+    },
+    {
+     "name": "Day",
+     "type": "text"
+    },
+    {
+     "name": "Days Before",
+     "type": "int"
+    },
+    {
+     "name": "Starts",
+     "type": "date"
+    },
+    {
+     "name": "Group",
+     "type": "text"
+    },
+    {
+     "name": "Go",
+     "type": "text"
+    },
+    {
+     "name": "Auto",
+     "type": "text"
+    },
+    {
+     "name": "Active",
+     "type": "bool"
+    },
+    {
+     "name": "Order",
+     "type": "int"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "To-do Log",
+   "key": [
+    "School Year",
+    "Item",
+    "Due Date"
+   ],
+   "year": true,
+   "doc": "Home › To-do (2.11.0): one row per item you ticked or skipped. Item is a To-do Tasks key, ATT-<shift> (attendance) or TRIP-<shift> (field trip forms). Items the app ticks by itself need no row.",
+   "columns": [
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Item",
+     "type": "text"
+    },
+    {
+     "name": "Due Date",
+     "type": "date"
+    },
+    {
+     "name": "State",
+     "type": "enum",
+     "options": [
+      "Done",
+      "Skipped"
+     ]
+    },
+    {
+     "name": "Done At",
+     "type": "datetime"
+    },
+    {
+     "name": "Notes",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "Change Log",
+   "key": [
+    "Change ID"
+   ],
+   "doc": "Every save the app makes, field by field. Use it to see who changed what and to undo across sessions.",
+   "columns": [
+    {
+     "name": "Change ID",
+     "type": "text"
+    },
+    {
+     "name": "Batch ID",
+     "type": "text"
+    },
+    {
+     "name": "Timestamp",
+     "type": "datetime"
+    },
+    {
+     "name": "User",
+     "type": "text"
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Action",
+     "type": "text"
+    },
+    {
+     "name": "Table",
+     "type": "text"
+    },
+    {
+     "name": "Record Key",
+     "type": "text"
+    },
+    {
+     "name": "Summary",
+     "type": "text"
+    },
+    {
+     "name": "Before",
+     "type": "json"
+    },
+    {
+     "name": "After",
+     "type": "json"
+    }
+   ]
+  },
+  {
+   "name": "AI Log",
+   "key": [
+    "Call ID"
+   ],
+   "doc": "One row per call the app makes to Claude (Home › Settings › AI): when, what for, which model, tokens and cost. Never the files or what Claude wrote. The app writes it; it only grows.",
+   "columns": [
+    {
+     "name": "Call ID",
+     "type": "text"
+    },
+    {
+     "name": "When",
+     "type": "datetime"
+    },
+    {
+     "name": "Feature",
+     "type": "text"
+    },
+    {
+     "name": "Model",
+     "type": "text"
+    },
+    {
+     "name": "Event Key",
+     "type": "text"
+    },
+    {
+     "name": "Seconds",
+     "type": "number"
+    },
+    {
+     "name": "Input Tokens",
+     "type": "number"
+    },
+    {
+     "name": "Output Tokens",
+     "type": "number"
+    },
+    {
+     "name": "Cache Read Tokens",
+     "type": "number"
+    },
+    {
+     "name": "Cache Write Tokens",
+     "type": "number"
+    },
+    {
+     "name": "Cost",
+     "type": "number"
+    },
+    {
+     "name": "Result",
+     "type": "text"
+    },
+    {
+     "name": "Note",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "Engine Reports",
+   "key": [
+    "Bytes SHA-256"
+   ],
+   "doc": "One row per answer the Broadcast Engine on the stadium PC, or a courier on a board machine, wrote (Library › Engine): ready, couldn’t prepare, an update to load, copied to the drive, couldn’t copy, no space, a button list, still here, or set aside and why; each heartbeat keeps one row per machine. Ids, numbers and codes only: no names, no file names, no paths. The app writes it; it keeps at most 10,000 rows.",
+   "columns": [
+    {
+     "name": "Received",
+     "type": "datetime"
+    },
+    {
+     "name": "Installation",
+     "type": "text"
+    },
+    {
+     "name": "Report Epoch",
+     "type": "int"
+    },
+    {
+     "name": "Report Sequence",
+     "type": "number"
+    },
+    {
+     "name": "Message ID",
+     "type": "text"
+    },
+    {
+     "name": "Bytes SHA-256",
+     "type": "text"
+    },
+    {
+     "name": "Kind",
+     "type": "text"
+    },
+    {
+     "name": "Selection ID",
+     "type": "text"
+    },
+    {
+     "name": "Generation",
+     "type": "text"
+    },
+    {
+     "name": "Failure Code",
+     "type": "text"
+    },
+    {
+     "name": "Detail",
+     "type": "text"
+    },
+    {
+     "name": "Result",
+     "type": "text"
+    },
+    {
+     "name": "Observed At",
+     "type": "text"
+    },
+    {
+     "name": "Board Key",
+     "type": "text"
+    },
+    {
+     "name": "File Key",
+     "type": "text"
+    },
+    {
+     "name": "Version",
+     "type": "int"
+    },
+    {
+     "name": "Job",
+     "type": "text"
+    },
+    {
+     "name": "List Sequence",
+     "type": "number"
+    }
+   ]
+  },
+  {
+   "name": "Lists",
+   "key": [
+    "#"
+   ],
+   "doc": "Dropdown choices. Each column is one list; add values under the header. Keep the # column numbered 1, 2, 3...",
+   "columns": [
+    {
+     "name": "#",
+     "type": "int"
+    },
+    {
+     "name": "Schools",
+     "type": "text"
+    },
+    {
+     "name": "Broadcast Channels",
+     "type": "text"
+    },
+    {
+     "name": "BoxCast Sources",
+     "type": "text"
+    },
+    {
+     "name": "BoxCast Types",
+     "type": "text"
+    },
+    {
+     "name": "BoxCast Resolutions",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "Drop-offs",
+   "key": [
+    "Drop Key"
+   ],
+   "doc": "R-155 (decisions 3160–3173): what students put in the PiRaiders Drop Off folder, one row per folder or file the app found there (names, sizes and dates only; the app never opens, moves or renames a student’s file). A sure one is placed on its game by itself; the rest wait in To place. Written by the app every hour and by Look now.",
+   "columns": [
+    {
+     "name": "Drop Key",
+     "type": "text"
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Drive ID",
+     "type": "text",
+     "doc": "The folder or file in the Drop Off folder."
+    },
+    {
+     "name": "Kind",
+     "type": "enum",
+     "options": [
+      "Folder",
+      "File"
+     ]
+    },
+    {
+     "name": "Name",
+     "type": "text",
+     "doc": "Its name in Drive."
+    },
+    {
+     "name": "Path",
+     "type": "text",
+     "doc": "The folder it was in (WHS File Drop Off, Unidentified Footage Folder…)."
+    },
+    {
+     "name": "Student Key",
+     "type": "text",
+     "doc": "Who uploaded it, when that is a student on file (matched on the server; the address is never kept)."
+    },
+    {
+     "name": "Uploaded At",
+     "type": "datetime"
+    },
+    {
+     "name": "Seen At",
+     "type": "datetime",
+     "doc": "When the app first saw it."
+    },
+    {
+     "name": "Files",
+     "type": "int",
+     "doc": "Files in it (subfolders too), counted by name, never opened."
+    },
+    {
+     "name": "Bytes",
+     "type": "number"
+    },
+    {
+     "name": "Event Key",
+     "type": "text",
+     "doc": "The game it is placed on; blank while it waits in To place."
+    },
+    {
+     "name": "Placed By",
+     "type": "enum",
+     "options": [
+      "App",
+      "You"
+     ]
+    },
+    {
+     "name": "State",
+     "type": "enum",
+     "options": [
+      "Placed",
+      "To place",
+      "Not a game"
+     ]
+    },
+    {
+     "name": "Guess",
+     "type": "text",
+     "doc": "The game the app thinks it may be (an event key); you decide."
+    },
+    {
+     "name": "Why",
+     "type": "text",
+     "doc": "Why the app placed it, or why it waits for you."
+    }
+   ]
+  },
+  {
+   "name": "Skill Changes",
+   "key": [
+    "School Year",
+    "Student Key",
+    "Role Group",
+    "When"
+   ],
+   "year": true,
+   "doc": "R-173 part 2 (decisions 3271, 3272): one row each time a student's skill level on a position changes, written by the app when you save (Extras › Charts and numbers › Student growth counts them). The school year's first save writes a Starting level for each level then on the board; after that, a row for each level you set (Why: You) or the app raised from shifts worked (Why: Learned by working). Never filled in for the past.",
+   "columns": [
+    {
+     "name": "Student Key",
+     "type": "text"
+    },
+    {
+     "name": "Role Group",
+     "type": "text",
+     "doc": "The position, as on the skills board."
+    },
+    {
+     "name": "From",
+     "type": "enum",
+     "options": [
+      "Novice",
+      "Intermediate",
+      "Advanced"
+     ],
+     "doc": "Blank = no level before."
+    },
+    {
+     "name": "To",
+     "type": "enum",
+     "options": [
+      "Novice",
+      "Intermediate",
+      "Advanced"
+     ],
+     "doc": "Blank = no level now."
+    },
+    {
+     "name": "When",
+     "type": "datetime"
+    },
+    {
+     "name": "Why",
+     "type": "enum",
+     "options": [
+      "Starting level",
+      "You",
+      "Learned by working"
+     ]
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "name": "Season Awards",
+   "key": [
+    "School Year",
+    "Award"
+   ],
+   "year": true,
+   "doc": "R-22 part 1 (decisions 3471–3487): Extras › Season in review. One row per award you confirmed, renamed, moved or added for a school year. Nothing shows in the show until you confirm it (Confirmed At). Who is left out of the show and your own words are in the setting Season in review: <school year>.",
+   "columns": [
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "Award",
+     "type": "text",
+     "doc": "Which award: iron, always, stepped, utility, improved, rookie, lone, board (the eight the app suggests), or own-1, own-2… for your own."
+    },
+    {
+     "name": "Title",
+     "type": "text",
+     "doc": "The award's name as it shows; you can rename it."
+    },
+    {
+     "name": "Winners",
+     "type": "text",
+     "doc": "Student Keys, a | between (ties are co-winners)."
+    },
+    {
+     "name": "Line",
+     "type": "text",
+     "doc": "Your line why; blank = the app's."
+    },
+    {
+     "name": "Order",
+     "type": "number",
+     "doc": "1 = first in the show."
+    },
+    {
+     "name": "Confirmed At",
+     "type": "datetime",
+     "doc": "When you confirmed it; blank = not in the show."
+    }
+   ]
+  },
+  {
+   "name": "Hype Videos",
+   "key": [
+    "Project Key"
+   ],
+   "year": true,
+   "doc": "Q-024 part 1: Library › Hype videos. One row per program (a school and a sport, or a word such as Cheer) per school year: the hype video project's 15 steps. The year-end checklist carries the programs over with their steps blank.",
+   "columns": [
+    {
+     "name": "Project Key",
+     "type": "text"
+    },
+    {
+     "name": "School Year",
+     "type": "text"
+    },
+    {
+     "name": "School",
+     "type": "text",
+     "doc": "Your school (High, East)."
+    },
+    {
+     "name": "Sport",
+     "type": "text",
+     "doc": "An event type (Volleyball, Women's Basketball) or any word (Cheer). The first home game comes from the schedule when it's an event type."
+    },
+    {
+     "name": "First Game",
+     "type": "date",
+     "doc": "Blank = the program's first home game on the schedule. A date you type wins."
+    },
+    {
+     "name": "Steps",
+     "type": "text",
+     "doc": "The steps ticked, in order, each with the day: contacted:2026-12-01|form:2026-12-03. Ids: contacted, form, booked, song, filmed, preview, coachok, districtok, final, loaded, told, invoice, processed, po, paid; reused (Q-166) = no new video this year, last year's plays again."
+    },
+    {
+     "name": "Notes for Kody",
+     "type": "text",
+     "doc": "What the videographer should change, round by round."
+    },
+    {
+     "name": "Shoot Date",
+     "type": "date",
+     "doc": "Q-028 part 2: the day the video is filmed (typing it ticks Shoot booked). The song and access reminders count back from it."
+    },
+    {
+     "name": "Song",
+     "type": "text",
+     "doc": "Q-028 part 2: the song, as the coach named it or you typed it (Kody’s pick when the coach let him pick). Typing it ticks Song settled."
+    },
+    {
+     "name": "Form Answers",
+     "type": "text",
+     "doc": "Q-028 part 2: the coach form's answers for this program, read by the app every hour (JSON, oldest first; never who answered)."
+    },
+    {
+     "name": "Drop Files",
+     "type": "text",
+     "doc": "Q-029 part 3: the app's own copies of the final from Tang Drop Off (JSON: final = without the logo, in the Hype Videos folder; logo = with the logo, shared view-only with the coaches)."
+    },
+    {
+     "name": "Footage",
+     "type": "text",
+     "doc": "Q-029 part 3: last season's footage folders shared with the videographer as a viewer (JSON: the account, when, the folders; none = last season's games weren't filmed)."
+    },
+    {
+     "name": "Invoice",
+     "type": "text",
+     "doc": "Q-030 part 4: the videographer's invoice from Tang Drop Off › Invoices (JSON: the app's copy in the Tang Invoices folder, his file, the number, the amount, which folder it is in, when the processor was emailed)."
+    },
+    {
+     "name": "PO",
+     "type": "text",
+     "doc": "Q-030 part 4: the purchase order number, typed in the app or on the shared sheet by the invoice processor."
+    },
+    {
+     "name": "Preview Link",
+     "type": "text",
+     "doc": "Q-030 part 4: the preview's link, typed on the shared sheet by the videographer (the preview email uses it)."
+    },
+    {
+     "name": "Updated At",
+     "type": "datetime"
+    }
+   ]
+  }
+ ]
+}

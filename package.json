@@ -1,0 +1,16 @@
+{
+  "name": "piraiders-scheduler",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Build and test tools only (GitHub's runners). The app itself needs no npm packages.",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "playwright": "1.63.0"
+  },
+  "scripts": {
+    "build": "node tools/build.js",
+    "test": "node --test tests/*.test.cjs",
+    "check": "npm run build && npm test",
+    "package": "node tools/build.js --app-only && python3 -I tools/package.py"
+  }
+}

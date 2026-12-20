@@ -7,7 +7,7 @@ const path = require('node:path');
 const { parseArgs } = require('node:util');
 const root = path.resolve(__dirname, '..');
 
-function plan(cwd, explicit = []) {
+function plan(cwd, explicit = [], quick = false) {
   const git = (...args) => execFileSync('git', args, { cwd, encoding:'utf8', stdio:'pipe' });
   try {
     let base = 'HEAD', files = explicit;
@@ -17,7 +17,7 @@ function plan(cwd, explicit = []) {
       const newFiles = git('ls-files', '--others', '--exclude-standard', '-z');
       files = (tracked + newFiles).split('\0').filter(Boolean);
     }
-    const result = choose(files);
+    const result = choose(files, quick);
     if (result.mode !== 'full' && !files.every(f => fs.lstatSync(path.join(cwd, f), { throwIfNoEntry:false })?.isFile()))
       return { ...result, mode:'full', tests:[] };
     if (result.mode !== 'docs') return result;
@@ -28,8 +28,9 @@ function plan(cwd, explicit = []) {
   }
 }
 
-function choose(files) {
+function choose(files, quick = false) {
   const tests = new Set();
+  const client = new Set();
   let full = !files.length;
   let pack = false;
   for (const f of files) {
@@ -37,6 +38,9 @@ function choose(files) {
       pack = true;
     } else if (/^(README|AGENTS|CLAUDE)\.md$/.test(f)) {
       continue;
+    } else if (quick && /^src\/(?:view-[\w-]+|app-base)\.js$/.test(f) &&
+               require('./client.cjs').files.includes(f.slice(4))) {
+      client.add(f);
     } else if (/^tests\/(saves|preview|dev|find|strip)\.test\.cjs$/.test(f)) {
       tests.add(f);
     } else if (f === 'tools/dev.cjs' || f === 'tools/find.cjs') {
@@ -51,7 +55,8 @@ function choose(files) {
     }
   }
   return {
-    mode: full ? 'full' : tests.size ? 'tests' : pack ? 'package' : 'docs',
+    mode: full ? 'full' : tests.size || client.size ? 'tests' : pack ? 'package' : 'docs',
+    ...(!full && client.size ? { client: [...client].sort() } : {}),
     tests: full ? [] : [...tests].sort(),
     package: pack
   };
@@ -99,14 +104,30 @@ function run(args) {
 function main() {
   let args;
   try {
-    args = parseArgs({allowPositionals:true, options:{plan:{type:'boolean'}, full:{type:'boolean'}}});
-    if (args.values.full && args.positionals.length) throw new Error('paths with --full');
+    args = parseArgs({allowPositionals:true, options:{plan:{type:'boolean'}, full:{type:'boolean'}, quick:{type:'boolean'}}});
+    if (args.values.full && (args.values.quick || args.positionals.length)) throw new Error('invalid --full');
   } catch {
-    console.error('Usage: node tools/dev.cjs [--plan] [--full | repo-relative files...]');
+    console.error('Usage: node tools/dev.cjs [--plan] [--full | [--quick] repo-relative files...]');
     return 2;
   }
   const files = args.positionals.map(f => f.replaceAll('\\', '/').replace(/^\.\//, ''));
-  const selected = plan(root, files);
+  const selected = plan(root, files, args.values.quick);
+  if (selected.mode === 'tests' && selected.client) {
+    const label = 'client compile ' + selected.client.join(', ');
+    if (args.values.plan) console.log(label);
+    else {
+      for (const file of selected.client) {
+        try {
+          require('./client.cjs').checkClient(fs.readFileSync(path.join(root, file), 'utf8'), file.slice(4));
+        } catch (e) {
+          const location = e.stack?.split('\n')[0];
+          console.error('FAIL ' + file + ' ' + (location?.startsWith(file.slice(4) + ':') ? location + ' ' : '') + e.message.slice(0, 300));
+          return 1;
+        }
+      }
+      console.log('PASS ' + label);
+    }
+  }
   const steps = commands(args.values.full ? { ...selected, mode:'full' } : selected);
   for (const cmd of steps) {
     if (args.values.plan) console.log(cmd.join(' '));

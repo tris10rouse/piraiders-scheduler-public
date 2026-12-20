@@ -39,4 +39,20 @@ test('source lookup ranks current definitions, references and tests with bounded
   write('src/sample.js', 'function updated() {}');
   assert.match(lookup('UPDATED', root), /src\/sample.js:1/);
   assert.match(lookup('[.*]', root), /^No source matches/);
+  write('src/other.js', '  async function doThing(x) {}\nconst other = { run() {} };\n  updated(x) {');
+  assert.equal(lookup('--defs doThing updated compute updated', root),
+    'doThing src/other.js:1\nupdated src/other.js:3 src/sample.js:1\ncompute no definition found');
+  assert.throws(() => lookup('--defs', root));
+  assert.throws(() => lookup('--defs .*', root));
+  assert.throws(() => lookup('--defs ' + Array(13).fill('x').join(' '), root));
+  assert.equal(lookup('src/other.js:1:12', root), lookup('src/other.js:1', root));
+  write('src/core/00-a.js', '/* PiRaiders Core, part 00: a */\nfirst\n');
+  write('src/core/01-b.js', '/* PiRaiders Core, part 01: b */\nsecond');
+  assert.match(lookup('dist/core.js:1', root), /^src\/core\/00-a.js:2 /);
+  assert.match(lookup('dist/core.js:3:9', root), /^src\/core\/01-b.js:2 /);
+  assert.equal(lookup('dist/gas/Core.gs:4', root), lookup('dist/core.js:3', root));
+  assert.throws(() => lookup('dist/gas/Core.gs:1', root));
+  assert.throws(() => lookup('dist/core.js:4', root));
+  write('src/core/00-a.js', 'missing header');
+  assert.throws(() => lookup('dist/core.js:1', root));
 });

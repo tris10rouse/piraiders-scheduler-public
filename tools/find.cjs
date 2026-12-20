@@ -23,21 +23,58 @@ function snippet(line, at = 0) {
   return (from ? '…' : '') + line.slice(from, from + 180).trimEnd() + (line.length > from + 180 ? '…' : '');
 }
 
+// One pass for several symbols. Return locations only, with explicit ambiguity.
+function definitions(names, files, read) {
+  if (!names.length || names.length > 12 || names.some(s => !/^[a-z_$][\w$]*$/i.test(s)))
+    throw Error('Use --defs with 1 to 12 identifiers');
+  const hits = new Map(names.map(name => [name, []]));
+  const declaration = /^\s*(?:export\s+)?(?:async\s+)?(?:(?:function|class|var|let|const|def)\s+([a-z_$][\w$]*)|([a-z_$][\w$]*)\s*(?:\([^();{}]*\)\s*\{|:\s*(?:async\s+)?function\b))/i;
+  for (const file of files) {
+    if (file.startsWith('tests/') || !/\.(?:[cm]?js|gs|py)$/.test(file)) continue;
+    for (const [i, line] of read(file).entries()) {
+      const m = declaration.exec(line);
+      if (m) hits.get(m[1] || m[2])?.push(file + ':' + (i + 1));
+    }
+  }
+  return [...hits].map(([name, list]) => name + ' ' + (list.slice(0, 3).join(' ') || 'no definition found') +
+    (list.length > 3 ? ' +' + (list.length - 3) : '')).join('\n');
+}
+
+// Match src/core/glue.js without reading a stale dist/ or executing project code.
+// Each part loses one header line. Joining its body to the next adds one LF.
+function sourceLine(files, read, n) {
+  if (n < 1) throw Error('No source line for the generated header');
+  for (const file of files.filter(f => /^src\/core\/\d\d-[a-z0-9-]+\.js$/.test(f))) {
+    const lines = read(file);
+    if (!/^\/\* PiRaiders Core, part \d\d: .*\*\/$/.test(lines[0]) || lines.length < 2)
+      throw Error('Invalid Core header in ' + file);
+    if (n < lines.length) return [file, n + 1];
+    n -= lines.length - 1;
+  }
+  throw Error('Line outside current Core sources');
+}
+
 function lookup(query, cwd = root) {
-  if (!query || query.length > 120 || /[\x00-\x1f]/.test(query))
-    throw Error('Use node tools/find.cjs "words" | path:line | --files');
+  const batch = query?.startsWith('--defs ') || query === '--defs';
+  if (!query || query.length > (batch ? 512 : 120) || /[\x00-\x1f]/.test(query))
+    throw Error('Use node tools/find.cjs "words" | path:line | --files | --defs name ...');
   cwd = fs.realpathSync(cwd);
   const files = inventory(cwd);
   if (query === '--files') return files.join('\n');
-  const location = /^(.+):(\d+)$/.exec(query);
+  const location = /^([^:]+):(\d+)(?::\d+)?$/.exec(query);
   const read = file => fs.readFileSync(path.join(cwd, file), 'utf8').split(/\r?\n/);
+  if (batch) return definitions(query.split(/ +/).slice(1), files, read);
   if (location) {
-    const [, file, number] = location;
+    const generated = location[1] === 'dist/core.js' || location[1] === 'dist/gas/Core.gs';
+    const [file, n] = generated ?
+      sourceLine(files, read, Number(location[2]) - (location[1].endsWith('.gs') ? 1 : 0)) :
+      [location[1], Number(location[2])];
     if (!files.includes(file)) throw Error('Choose a repository path from --files');
-    const lines = read(file), n = Number(number);
+    const lines = read(file);
     if (n < 1 || n > lines.length) throw Error('Line outside file');
     const start = Math.max(0, n - 7);
-    return [file, ...lines.slice(start, n + 10).map((line, i) => (start + i + 1) + ' ' + snippet(line))].join('\n');
+    const title = generated ? file + ':' + n + ' (current source)' : file;
+    return [title, ...lines.slice(start, n + 10).map((line, i) => (start + i + 1) + ' ' + snippet(line))].join('\n');
   }
 
   const needle = query.toLowerCase();
@@ -52,7 +89,7 @@ function lookup(query, cwd = root) {
       const exact = !identifier || (!/[\w$]$/.test(prefix) && !/^[\w$]/.test(suffix));
       const definition = exact && identifier && (
         /\b(?:function|class|var|let|const|def)\s+$/i.test(prefix) ||
-        (/^\s*(?:async\s+)?$/.test(prefix) && /^\s*(?:\([^;{}]*\)\s*\{|:\s*(?:async\s+)?function\b)/.test(suffix)));
+        (/^\s*(?:async\s+)?$/.test(prefix) && /^\s*(?:\([^();{}]*\)\s*\{|:\s*(?:async\s+)?function\b)/.test(suffix)));
       const group = file.startsWith('tests/') ? 'tests' : definition ? 'definitions' : 'usage';
       const comment = /^\s*(?:\/\/|\/\*|\*|#)/.test(line);
       const score = (exact ? 0 : 4) + (comment ? 2 : 0) + (line.includes(query) ? 0 : 1);

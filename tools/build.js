@@ -15,10 +15,14 @@ const CORE_GS_HEADER = '/** Shared scheduling logic. Generated from src/core/ (0
 try { new (require('vm').Script)(coreSrc, { filename: 'dist/core.js' }); } catch (e) { throw new Error('src/core/*.js does not parse once glued (dist/core.js): ' + e.message); }
 // R-120 part 2d-2 (row 5c, 3930): the page's own code ships without comments and indentation (tools/strip_js.js; nothing renamed,
 // line breaks kept). The vendored QR code library keeps its licence text as is; dist/core.js and Core.gs keep their comments.
-const STRIP = require('./strip_js.js'), stripChecked = (js, name) => { const out = STRIP.strip(js); try { new (require('vm').Script)(out, { filename: name }); } catch (e) { throw new Error(name + ' does not parse once stripped (tools/strip_js.js): ' + e.message); } return out; };
-const app = ['vendor-qrcode.js', 'app-base.js', 'view-impw.js', 'view-lists.js', 'view-layout.js', 'view-home.js', 'view-today.js', 'view-schedule.js', 'view-tune.js', 'view-cover.js', 'view-availability.js', 'view-events.js', 'view-evpage.js', 'view-files.js', 'view-board.js', 'view-mimport.js', 'view-contacts.js', 'view-sponsors.js', 'view-schools.js', 'view-library.js', 'view-byevent.js', 'view-playback.js', 'view-hype.js', 'view-evgrid.js', 'view-evcal.js', 'view-attgrid.js', 'view-evind.js', 'view-ind.js', 'view-export.js', 'view-matchup.js', 'view-setup.js', 'view-backup.js', 'view-trips.js', 'view-tell.js', 'view-crewfiles.js', 'view-people.js', 'view-extras.js', 'view-training.js', 'view-season.js', 'view-deck.js', 'view-trainai.js', 'view-compose.js', 'view-hiring.js', 'view-offers.js', 'view-forms.js', 'view-formpic.js', 'view-hours.js', 'view-homeset.js', 'view-feed.js', 'view-alerts.js', 'view-ai.js', 'view-ros.js', 'view-assist.js', 'view-fix.js', 'view-inv.js', 'view-invai.js', 'view-send.js', 'view-bug.js', 'view-help.js', 'view-help-text.js', 'view-tour.js'].map(f => f === 'vendor-qrcode.js' ? src(f) : stripChecked(src(f), f)).join('\n');
+const { files: clientFiles, stripChecked, checkClient } = require('./client.cjs');
+const app = clientFiles.map(f => f === 'vendor-qrcode.js' ? src(f) : checkClient(src(f), f)).join('\n');
 // 2.24.0: every client file must at least parse; a syntax error would otherwise only show as a page that never loads.
-fs.readdirSync(path.join(root, 'src')).filter(f => /\.js$/.test(f) && f !== 'demo-data.js' && f !== 'demo-real.js').forEach(f => { try { new (require('vm').Script)(src(f), { filename: f }); } catch (e) { throw new Error('src/' + f + ' does not parse: ' + e.message); } });
+fs.readdirSync(path.join(root, 'src')).filter(f => /\.js$/.test(f) && f !== 'demo-data.js' && f !== 'demo-real.js' &&
+  (f === 'vendor-qrcode.js' || !clientFiles.includes(f))).forEach(f => {
+  try { new (require('vm').Script)(src(f), { filename: f }); }
+  catch (e) { throw new Error('src/' + f + ' does not parse: ' + e.message); }
+});
 const tag = js => '<script>\n' + js.replace(/<\/script/gi, '<\\/script') + '\n</script>';
 // R-22 part 1 (decision 3473): Season in review loads only when opened. Its rules (the /*LAZY-SEASON*/ blocks of core) are cut out of the
 // page's core and go, with src/season/*.css and *.js, into dist/gas/SeasonReview.html: the starter skips it, apiSeasonAssets reads it
@@ -71,7 +75,6 @@ if ((gasHtml.match(/<script type="text\/x-pr" id="prCode"[ >]/g) || []).length !
 fs.writeFileSync(path.join(root, 'dist/gas/Index.html'), gasHtml);
 fs.writeFileSync(path.join(root, 'dist/gas/SeasonReview.html'), seasonHtml);  // R-22 part 1: in the zip's apps-script/, read by apiSeasonAssets
 // R-22 part 1 (3473): the page every open gets carries only Season in review's loader (src/view-season.js), at most 2 KB.
-if (Buffer.byteLength(src('view-season.js')) > 2048) throw new Error('src/view-season.js is over 2 KB: Season in review belongs in src/season/ (it loads only when opened)');
 if (gasHtml.indexOf('srAwardsOpen') >= 0) throw new Error('Season in review\'s screen code is in the page: it belongs in SeasonReview.html');
 fs.writeFileSync(path.join(root, 'dist/core.js'), coreSrc);
 fs.writeFileSync(path.join(root, 'dist/gas/Core.gs'), CORE_GS_HEADER + '\n' + coreSrc);

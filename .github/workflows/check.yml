@@ -31,7 +31,12 @@ jobs:
       - if: steps.scope.outputs.mode != 'focused'
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
-          npx --no-install playwright install --with-deps --only-shell chromium
+          npx --no-install playwright install --only-shell chromium
+          # Hosted runners often have every library already. Probe the pinned
+          # browser before invoking apt. Both real preview tests must still pass.
+          if ! node -e 'require("playwright").chromium.launch().then(b => b.close()).catch(() => process.exit(1))'; then
+            npx --no-install playwright install-deps chromium
+          fi
           node tools/preview-check.cjs
   package:
     runs-on: ubuntu-latest

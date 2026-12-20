@@ -20,6 +20,17 @@ function plan(cwd, explicit = [], quick = false) {
     const result = choose(files, quick);
     if (result.mode !== 'full' && !files.every(f => fs.lstatSync(path.join(cwd, f), { throwIfNoEntry:false })?.isFile()))
       return { ...result, mode:'full', tests:[] };
+    if (result.mode === 'tests') {
+      // Pick up a module's own regression file as the test suite grows.
+      const tests = new Set(result.tests);
+      for (const file of files) {
+        const part = /^src\/core\/\d\d-([a-z0-9-]+)\.js$/.exec(file);
+        if (!part) continue;
+        const test = 'tests/' + part[1] + '.test.cjs';
+        if (fs.lstatSync(path.join(cwd, test), {throwIfNoEntry:false})?.isFile()) tests.add(test);
+      }
+      result.tests = [...tests].sort();
+    }
     if (result.mode !== 'docs') return result;
     if (explicit.length) base = git('merge-base', 'origin/main', 'HEAD').trim();
     return { ...result, base, files };

@@ -18,6 +18,19 @@ test('source tests need no generated files, even for a mixed core edit', () => {
   assert.ok(choose(['tools/package.py']).package);
 });
 
+test('a matching core regression joins the standard model tests when present', t => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'core-tests-'));
+  t.after(() => fs.rmSync(cwd, {recursive:true, force:true}));
+  fs.mkdirSync(path.join(cwd, 'src/core'), {recursive:true});
+  fs.mkdirSync(path.join(cwd, 'tests'));
+  const file = 'src/core/28-sponsors.js';
+  const regression = 'tests/sponsors.test.cjs';
+  fs.writeFileSync(path.join(cwd, file), '');
+  const existing = plan(cwd, [file], true).tests;
+  fs.writeFileSync(path.join(cwd, regression), '');
+  assert.deepEqual(plan(cwd, [file], true).tests, [...existing, regression]);
+});
+
 test('quick compiles known views, keeps core tests and falls back on unknown inputs', () => {
   const { files } = require('../tools/client.cjs');
   assert.equal(files.length, new Set(files).size);

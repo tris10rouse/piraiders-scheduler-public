@@ -48,7 +48,11 @@ fs.mkdirSync(path.join(root, 'dist/gas'), { recursive: true });
 if (!process.argv.includes('--app-only')) {
   const demoIcs = 'window.DEMO_ICS = ' + JSON.stringify(fs.readFileSync(path.join(root, 'tests/fixtures/wylie-varsity.ics'), 'utf8')) + ';' +
     ' window.DEMO_DISTRICT_ICS = ' + JSON.stringify(fs.readFileSync(path.join(root, 'tests/fixtures/wylie-district-dates.ics'), 'utf8')) + ';';  // 2.50.0 (R-70): a made-up District Dates calendar
-  const artifact = shell.replace('/*SCRIPTS*/', () => [tag(clientCore), tag(whatsNewJs), tag(src('demo-data.js')), tag(demoIcs), tag(seasonSrcJs), tag(src('year-sim.js')), tag(src('demo-server.js')), tag(app), tag('App.start();')].join('\n'));
+  const preview = (template, script, client) => template.replace('/*SCRIPTS*/', () => [
+    tag(clientCore), tag(whatsNewJs), script('demo-data.js'), tag(demoIcs), tag(seasonSrcJs),
+    script('year-sim.js'), script('demo-server.js'), client, tag('App.start();')
+  ].join('\n'));
+  const artifact = preview(shell, f => tag(src(f)), tag(app));
   // R-146: the preview carries the tab icon in its page (the real app's comes from appPage_: Google ignores a link inside its pages).
   const tabIcon = (/TAB_ICON_PNG_ = '([A-Za-z0-9+/=]+)'/.exec(fs.readFileSync(path.join(root, 'gas/TabIcon.gs'), 'utf8')) || [])[1];
   if (!tabIcon) throw new Error('gas/TabIcon.gs has no icon: run node tools/make_icon.js');
@@ -56,6 +60,12 @@ if (!process.argv.includes('--app-only')) {
   fs.writeFileSync(path.join(root, 'dist/artifact.html'), artifactIco);
   const wrap = a => '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>:root{color-scheme:light}body{margin:0;font:14px system-ui}[hidden]{display:none!important}</style></head><body>\n' + a + '\n</body></html>';
   fs.writeFileSync(path.join(root, 'dist/test.html'), wrap(artifact));
+  // Local development only. Refresh to load the latest views, CSS and mock server.
+  // Keep the generated Core, season and calendar inputs identical to the full preview.
+  const localShell = src('shell.html').replace('/*CSS*/', '@import url("../src/styles.css");');
+  const localScript = f => '<script src="../src/' + f + '"></script>';
+  const dev = preview(localShell, localScript, clientFiles.map(localScript).join('\n'));
+  fs.writeFileSync(path.join(root, 'dist/dev.html'), wrap(dev));
 }
 const gasHtml = '<!DOCTYPE html>\n<html lang="en">\n<head>\n<base target="_top">\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n' +
   shell.split('<header')[0] + '</head>\n<body>\n<header' + shell.split('<header')[1].replace('/*SCRIPTS*/', () => [

@@ -2549,10 +2549,16 @@
    * moves the file back). */
   var RETIRED_CHARS = 45000;
   function retiredValue(list) {
-    list = (list || []).slice(0, RETIRED_MAX).map(function (x) { return JSON.stringify(x).length > RETIRED_CHARS / 2 ? Object.assign({}, x, { back: [] }) : x; });
-    var v = JSON.stringify(list);
-    while (list.length && v.length > RETIRED_CHARS) { list = list.slice(0, -1); v = JSON.stringify(list); }
-    return list.length ? v : '';
+    // Keep the longest newest-first prefix that fits, counting brackets and commas.
+    var parts = [], used = 2;
+    for (var i = 0; list && i < list.length && i < RETIRED_MAX; i++) {
+      var record = JSON.stringify(list[i]);
+      if (record.length > RETIRED_CHARS / 2) record = JSON.stringify(Object.assign({}, list[i], { back: [] }));
+      used += record.length + (i ? 1 : 0);
+      if (used > RETIRED_CHARS) break;
+      parts.push(record);
+    }
+    return parts.length ? '[' + parts.join(',') + ']' : '';
   }
   /** The Drive ids retired (a map): an ad or material shows Retired, and a retired ad is never offered for games again. */
   function retiredIds(S) { var m = {}; retiredRead(S).forEach(function (x) { m[x.id] = x; }); return m; }
@@ -2574,14 +2580,27 @@
     var n = retiredToCheck(M.settings).length; if (!n) return null;
     return { id: 'retired-check', ws: 'crew', level: 'warn', title: 'Check what was retired (' + n + ')', sub: 'The app retired ' + (n === 1 ? 'an old file' : n + ' old files') + ' when something replaced ' + (n === 1 ? 'it' : 'them') + '. Restore any it got wrong.', due: dayOf(M.now) };
   }
-  /** Is a Drive file still used somewhere the Sheet knows (then it never retires): a school's logo or girls' logo, a training material, or an
-   * event file. o.skipAd: a sponsor ad's own rows (its played games keep the old file: that is what ran). */
-  function retireInUse(M, id, o) {
-    id = str(id); o = o || {}; if (!id) return false;
-    var db = (M && M.db) || {};
-    if ((db.Schools || []).some(function (r) { return str(r['Logo Drive ID']) === id || str(r['Girls Logo']).trim() === id; })) return true;
-    if ((db['Training Items'] || []).some(function (r) { return str(r.Kind) === 'Material' && driveFileId(r.Link) === id; })) return true;
-    return (db['Event Files'] || []).some(function (r) { return str(r['Drive ID']) === id && !(o.skipAd && str(r['Sponsor Key']) && fileKind(r.Kind) === 'Media'); });
+  /** Check only the proposed Drive ids, in one pass. Only the ad rows being superseded may be skipped. */
+  function retirementCandidates(M, ids, skip) {
+    var db = (M && M.db) || {}, pending = Object.create(null);
+    if (!ids.length) return pending;
+    ids.forEach(function (id) { if (id) pending[id] = true; });
+    (db.Schools || []).forEach(function (r) {
+      delete pending[str(r['Logo Drive ID'])];
+      delete pending[str(r['Girls Logo']).trim()];
+    });
+    (db['Training Items'] || []).forEach(function (r) {
+      if (str(r.Kind) === 'Material') delete pending[driveFileId(r.Link)];
+    });
+    (db['Event Files'] || []).forEach(function (r) {
+      var id = str(r['Drive ID']);
+      if (pending[id] && !(skip && skip(r))) delete pending[id];
+    });
+    return pending;
+  }
+  function retireInUse(M, id) {
+    id = str(id);
+    return !!id && !retirementCandidates(M, [id])[id];
   }
   /** A school's logo (slot '' or 'girls') changed from was to now (each { id } or { link } or null): what retires. M: after the change. */
   function logoRetireList(M, school, slot, was, now) {
@@ -2616,8 +2635,11 @@
       out.patches.push({ key: str(r['File Key']), fields: fields });
       if (wid) back.push({ t: 'Event Files', k: str(r['File Key']), set: { 'Drive ID': wid, Link: str(r.Link) }, now: { 'Drive ID': str(newId) } });
     });
-    // bug-check (2.228.0): never a file another game's media still uses
-    if (retireIdOk(wid) && wid !== str(newId) && !retireInUse(M, wid, { skipAd: true })) out.retire.push({ id: wid, name: ad.name, what: 'ad', label: ad.sponsorName, back: back });
+    var own = Object.create(null);
+    ad.rows.forEach(function (r) { own[str(r['File Key'])] = true; });
+    if (retireIdOk(wid) && wid !== str(newId) &&
+        retirementCandidates(M, [wid], function (r) { return own[str(r['File Key'])]; })[wid])
+      out.retire.push({ id: wid, name: ad.name, what: 'ad', label: ad.sponsorName, back: back });
     return out;
   }
   /** A new ad for a sponsor (Attach an ad…, Link an ad, Send to PiRaiders): its other ad files retire (any year, rule 1) and, this year, each
@@ -2637,9 +2659,10 @@
     });
     sponsorRetireAsk(M, sp.key, newId).forEach(function (c) { if (!byId[c.id] && !retired[c.id]) byId[c.id] = { id: c.id, name: c.name, what: 'ad', label: sp.name, back: [] }; });
     out.puts = adOnGameRows(M, newAd, evs, key, now);
-    var gone = {}; out.dels.forEach(function (k) { gone[k] = 1; });
-    var M2 = { db: Object.assign({}, M.db, { 'Event Files': (M.db['Event Files'] || []).filter(function (r) { return !gone[str(r['File Key'])]; }) }) };
-    out.retire = Object.keys(byId).map(function (id) { return byId[id]; }).filter(function (r) { return !retireInUse(M2, r.id, { skipAd: true }); });
+    var candidates = retirementCandidates(M, Object.keys(byId), function (r) {
+      return str(r['Sponsor Key']) === sp.key && fileKind(r.Kind) === 'Media';
+    });
+    out.retire = Object.keys(candidates).map(function (id) { return byId[id]; });
     return out;
   }
   /** Restore (Undo on the toast, or Restore in the list): the Sheet steps that connect a retired file where it stood. db: the Sheet now.

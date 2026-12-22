@@ -2,7 +2,7 @@
 /* 2.81.0: Rolls over Same date / Date to be set / No (1996); no prep Owner (1998). */
 /* 2.75.0 (R-95, 1983): Rolls over next year: Yes, same weekday / Yes, same date / No. */
 /* 2.72.0 (R-74 rung 8): the gear check panel (INV.gearPanel) under Attendance on a crew event that is over. */
-/* 2.67.0 (R-88): the Board view (Views.board, src/view-board.js), a Board part on every event’s details, a Board only event opens there. */
+/* 2.67.0 (R-88): a Board part on every event’s details (src/view-board.js); a Board only event opens in the Media Router. */
 /* Events tab: event details, shifts, prep checklist, field trip paperwork and attendance.
  * 2.52.0 (his Nov 3 notes): the boxes in four groups, Crew call and Crew done (crewBox, shCrew), dates and times save when you leave the box (data-hold), Grid · List · Calendar · Attendance, prepGo.
  * 2.47.0 (R-65, 1379): a game filmed on its own is a two-column card in the List: time and sign-up on a line under the name (.ev-ind).
@@ -512,7 +512,7 @@ Object.assign(Act, {
     const ev = App.M.eventByKey[el.dataset.event];
     if (!ev) { UI.setMode('sched'); App.ui.tab = 'events'; App.persistUI(); UI.render(); return; }
     UI.closePop();
-    if (ev.boardOnly) { UI.setMode('sched'); Object.assign(App.ui, { tab: 'board', boardKey: ev.key, boardGrid: false }); App.persistUI(); UI.render(); window.scrollTo(0, 0); return; }  // 2.67.0 (R-88): nothing but board work: Board (2.103.0: its own place)
+    if (ev.boardOnly) { UI.goTo(PBS.spec({ event: ev.key })); return; }  // 2.67.0 (R-88): nothing but board work: the Media Router (Q-172)
     const tab = ev.independent ? 'i-games' : 'events'; UI.setMode(UI.modeOf(tab));  // 2.16.0: an independent game opens in Independent › Games
     Object.assign(App.ui, { tab, eventKey: ev.key, eventScope: 'month', evView: 'list', evTab: el.dataset.etab || 'summary' });  // 2.12.0: the details live on List; 2.86.0 (2260): its page, at the tab for the work
     if (el.dataset.shift) App.ui.evShiftKey = el.dataset.shift;  // 2.95.0 (2399): Events › Attendance's lead opens the shift to record

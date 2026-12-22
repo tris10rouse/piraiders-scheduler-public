@@ -2044,7 +2044,7 @@
     return out;
   }
   /* ---- Q-172 step 2: what a playback system has to load (the Media Router's To load part): each scoreboard's sport sets and its coming games'
-   * own media. The ticks are Library › Board's own (Board Buttons › Loaded For, Event Files › On Board), so both screens always agree. */
+   * own media. The ticks are the same ones everywhere (Board Buttons › Loaded For, Event Files › On Board). */
   /** The systems that load a scoreboard: the Daktronics Playbacks that cover it; the NDI Playback Engines only when no Daktronics does; never a
    * Switcher or Replay. A system covers the scoreboards it Serves; one that serves none covers those at its own Venue (after one that says so). */
   function playbackLoaders(M, boardKey) {
@@ -2064,27 +2064,29 @@
   }
   /** boardWork cut to the media this system loads: what he dragged wins; with nothing dragged, every still and video for a Daktronics, what it can
    * play for an Engine. A slideshow is never loaded by hand. board is the row it is loaded for, picked on the event or not; other: how many
-   * pieces play elsewhere; own: how many pieces the game has, slideshows too. null when this system doesn't load the game. */
+   * pieces play elsewhere; own: how many pieces the game has, slideshows too. null when this system doesn't load the game. Q-172 step 5: key ''
+   * is no system: a game at a scoreboard no playback system loads (loaded by hand). */
   function playbackLoadWork(M, ev, key) {
-    var sys = M && M.boardByKey ? M.boardByKey[str(key)] : null, at = ev ? playbackLoadPlace(M, ev) : null;
-    if (!sys || !sys.active || !at || (at !== sys && playbackLoaders(M, at.key).indexOf(sys) < 0)) return null;
+    var sys = M && M.boardByKey ? M.boardByKey[str(key)] : null, at = ev ? playbackLoadPlace(M, ev) : null, hand = key === '';
+    if (!at || (hand ? at.kind !== 'Board' || playbackLoaders(M, at.key).length : !sys || !sys.active || (at !== sys && playbackLoaders(M, at.key).indexOf(sys) < 0))) return null;
     var w = boardWorkSized(M, ev), all = w.buttons.filter(function (b) { return !b.slideshow; }), here = all.filter(function (b) {
       var p = mediaPlaysOn(M, ev, b);
-      return p.picked ? p.keys.indexOf(sys.key) >= 0 : boardKindOf(sys.kind) === 'Daktronics Playback' || systemCanPlay(sys, p.kind);
+      return p.picked ? !hand && p.keys.indexOf(sys.key) >= 0 : hand || boardKindOf(sys.kind) === 'Daktronics Playback' || systemCanPlay(sys, p.kind);
     });
     var left = here.filter(function (b) { return !b.onBoard; }).length;
     return Object.assign({}, w, { board: at, buttons: here, dak: here.length, left: left, loaded: w.ticked || (here.length > 0 && !left), other: all.length - here.length, own: w.buttons.length,
       fix: here.filter(function (b) { return b.check.fix > 0; }).length });
   }
   /** A system's To load part, by scoreboard: [{ board, sets (boardSports' entries with home games to come), games: [{ ev, work, status }] (coming,
-   * with media of their own or board work and none yet), setOnly (coming games that only play the set) }]. B: boardSports(M), when the caller has it. */
+   * with media of their own or board work and none yet), setOnly (coming games that only play the set) }]. B: boardSports(M), when the caller has it.
+   * key '': the scoreboards no playback system loads. */
   function playbackLoad(M, key, B) {
-    var sys = M && M.boardByKey ? M.boardByKey[str(key)] : null, out = [], by = {}, today = dayOf(M && M.now); if (!sys || !sys.active || !boardHasCourier(sys)) return out;
+    var sys = M && M.boardByKey ? M.boardByKey[str(key)] : null, out = [], by = {}, today = dayOf(M && M.now), hand = key === ''; if (!hand && (!sys || !sys.active || !boardHasCourier(sys))) return out;
     var add = function (bd) { if (!by[bd.key]) { by[bd.key] = { board: bd, sets: [], games: [], setOnly: 0 }; out.push(by[bd.key]); } return by[bd.key]; };
-    M.boards.forEach(function (bd) { if (playbackLoaders(M, bd.key).indexOf(sys) >= 0) add(bd); });
+    M.boards.forEach(function (bd) { var L = playbackLoaders(M, bd.key); if (hand ? bd.active && bd.kind === 'Board' && !L.length : L.indexOf(sys) >= 0) add(bd); });
     var take = function (ev) {
       if (ev.cancelled || !isDate(ev.date) || ev.date < today) return;
-      var w = playbackLoadWork(M, ev, sys.key); if (!w) return;
+      var w = playbackLoadWork(M, ev, hand ? '' : sys.key); if (!w) return;
       if (!w.dak && !w.other && (!w.any || w.season.length || boardWork(M, ev).buttons.length)) { if (w.season.length) add(w.board).setOnly++; return; }
       add(w.board).games.push({ ev: ev, work: w, status: !w.dak && w.other ? { level: 'quiet', text: 'Plays on other systems', n: 0 } : libraryStatus(M, ev, 'board', w) });
     };
@@ -2148,6 +2150,29 @@
     var today = dayOf(M && M.now), all = (M && M.boardEvents || []).filter(function (ev) { return !ev.old; });
     var past = function (ev) { return isDate(ev.date) && ev.date < today; };
     return { coming: all.filter(function (ev) { return !past(ev); }), past: all.filter(past).reverse() };
+  }
+  /** Q-172 step 5: the scoreboards shown under a playback system with a courier: the ones it Serves (their logos go to it) and the ones it loads. */
+  function playbackScoreboards(M, key) {
+    var sys = M && M.boardByKey ? M.boardByKey[str(key)] : null; if (!sys || !sys.active || !boardHasCourier(sys)) return [];
+    var serves = boardServes(M, sys.key);
+    return M.boards.filter(function (b) { return b.active && b.kind === 'Board' && (serves.indexOf(b.key) >= 0 || playbackLoaders(M, b.key).indexOf(sys) >= 0); });
+  }
+  /** What the Media Router's venues don't reach: { systems (with a courier, at no venue), boards (scoreboards under no system with a courier) }. */
+  function playbackApart(M) {
+    var on = [], under = {}, couriers = (M && M.boards || []).filter(function (b) { return b.active && boardHasCourier(b); });
+    playbackVenues(M).forEach(function (v) { on = on.concat(v.systems); });
+    couriers.forEach(function (b) { playbackScoreboards(M, b.key).forEach(function (x) { under[x.key] = 1; }); });
+    return { systems: couriers.filter(function (b) { return on.indexOf(b) < 0; }), boards: (M && M.boards || []).filter(function (b) { return b.active && b.kind === 'Board' && !under[b.key]; }) };
+  }
+  /** Where a scoreboard's part is in the Media Router: { venue, sys } of the first system there that loads it (load) or has it at all; null: apart. */
+  function playbackWhere(M, boardKey, load) {
+    var hit = null;
+    playbackVenues(M).some(function (v) { return v.systems.some(function (b) {
+      var has = load ? playbackLoaders(M, boardKey).indexOf(b) >= 0 : playbackScoreboards(M, b.key).some(function (x) { return x.key === str(boardKey); });
+      if (has) hit = { venue: v.key, sys: b.key };
+      return has;
+    }); });
+    return hit;
   }
   /** Q-074: one system's health, by the rules today's machine rows use (Settings › General › Playback Systems): a Switcher or Replay is
    * loaded by hand; a system with a courier is not paired, silent for 2 hours (machineSilentRows), has a courier problem or a file waiting

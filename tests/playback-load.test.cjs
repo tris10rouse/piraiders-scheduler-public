@@ -158,3 +158,30 @@ test('Unstaffed events are listed at any venue, cancelled ones too, and load wit
   const x = C.playbackLoad(M, 'DAK')[0].games.find(g => g.ev.key === 'U1');
   assert.deepEqual([x.work.dak, x.work.own], [1,2]);  // the slideshow is edited there, never loaded
 });
+
+test('a scoreboard no playback system loads has its own To load, by hand', () => {
+  const M = build({ boards:[board('SB','Board'), board('TRI','Switcher')], sets:[set('Hype')], files:[file('Mine','G1'), file('Truck','G1',plays('TRI'))] });
+  const [g] = C.playbackLoad(M, '');
+  assert.deepEqual([g.board.key, keys(g.sets[0].set), g.games.map(x => [x.ev.key, keys(x.work.buttons), x.work.other])], ['SB', ['Hype'], [['G1', ['Mine'], 1]]]);
+  const p = C.playbackLoadMark(M, '', 'SB');
+  assert.equal(p.n, 2);
+  const after = mark(M, p);
+  assert.equal(C.playbackLoadMark(after, '', 'SB').n, 0);
+  assert.equal(after.db['Event Files'].find(f => f['File Key'] === 'Truck')['On Board'], undefined);
+  // once a Daktronics covers it, it is under that system only
+  assert.deepEqual(C.playbackLoad(build({ sets:[set('Hype')] }), ''), []);
+  assert.equal(C.playbackLoadWork(build(), build().eventByKey.G1, undefined), null);
+});
+
+test('every scoreboard and machine Board showed is somewhere in the Media Router', () => {
+  const none = { Venue:'' }, two = board('SB2','Board',{Venue:'Other Gym'});
+  let M = build({ boards:[board('SB','Board'), two, board('DAK','Daktronics Playback'), board('LOST','NDI Playback Engine',none), board('TRI','Switcher')] });
+  assert.deepEqual(keys(C.playbackScoreboards(M, 'DAK')), ['SB']);  // it Serves none, so its venue's
+  assert.deepEqual([keys(C.playbackApart(M).systems), keys(C.playbackApart(M).boards)], [['LOST'], ['SB2']]);
+  assert.deepEqual(C.playbackWhere(M, 'SB', true), { venue:'test arena', sys:'DAK' });
+  assert.equal(C.playbackWhere(M, 'SB2', true), null);
+  // an Engine beside a Daktronics gets the logos, but the sets are loaded on the Daktronics
+  M = build();
+  assert.deepEqual(keys(C.playbackScoreboards(M, 'NDI')), ['SB']);
+  assert.equal(C.playbackWhere(M, 'SB', true).sys, 'DAK');
+});

@@ -17,6 +17,8 @@ async function verify(browser, file) {
     assert.deepEqual(await page.evaluate(() => [App.M.students.length, App.M.events.length, App.M.shifts.length,
       App.M.assignments.length, App.M.now.slice(0,10), !!window.DEMO_REAL_DB]), [24,6,6,21,'2026-09-17',false]);
     assert.match(await page.innerText('body'), /Preview with sample data/i);
+    // Q-172: Library › Board is retired; an old link to it opens the Media Router on Sort by playback
+    assert.deepEqual(await page.evaluate(() => { UI.goTo({ tab: 'board' }); return [App.ui.tab, App.ui.byevSort, !!Views.board, !!document.querySelector('.pbs-page')]; }), ['e-byevent','playback',false,true]);
     assert.deepEqual(errors, []);
     console.log('Offline preview passed', file);
   } finally { await page.close(); }

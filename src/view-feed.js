@@ -200,7 +200,7 @@ Object.assign(Act, {
 });
 
 /* R-176 part 2 (contract 8.0, his decisions of Nov 14): what the Broadcast Engine last said of a button, as one tag beside its Loaded tick
- * on an event's Board tab and in Library › Board: "Engine ready: Senior Night (version 3) at Oct 9, 7:02 PM", "Couldn’t prepare: …" in red,
+ * on an event's Board tab and in the Media Router: "Engine ready: Senior Night (version 3) at Oct 9, 7:02 PM", "Couldn’t prepare: …" in red,
  * or "Engine has an update to load". The Engine's word never ticks or unticks Loaded. Asked of the server (Api.feedButtons) once a visit while
  * the feed is on, again after five minutes; kept in App.tmp only. The preview has no feed, so it never asks. */
 const ENG = {
@@ -256,7 +256,7 @@ const MACH = {
     App.tmp.machines = t; App.M.machines = t.machines || [];  // Q-055: the To-do's Daktronics buttons come and go with the answer
     const need = was !== rows(t); if (need && typeof NEEDS !== 'undefined') NEEDS._d = null;
     if (typeof LOGOS !== 'undefined') LOGOS.fill();
-    if ((need || $('[data-bd-boards]') || $('[data-feed]') || $('[data-bd-health]') || $('[data-bd-health-reading]') || $('[data-pbs-check]')) && !$('#overlay')) UI.render();  // Q-057: Library › Board › Health check (and its list row's first answer); Q-172: the Media Router's system panel
+    if ((need || $('[data-bd-boards]') || $('[data-feed]') || $('[data-pbs-check]')) && !$('#overlay')) UI.render();  // Q-057: the Health check in the Media Router (Q-172)
   },
   /** The paired machines, or null while the first answer is on its way. */
   list() { MACH.look(); const t = App.tmp.machines; return t ? t.machines || [] : null; },

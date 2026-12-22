@@ -72,7 +72,7 @@ Views.home = {
       case 'indimport': UI.goTo({ tab: 'i-games', ui: { evView: 'grid' } }); return Act.gImportCal();  // 2.16.0: Independent's games
       case 'independent': return go('home', {}, '[data-need-ws="ind"]||[data-needs-list]');  // 2.16.0: the Independent workspace (2.85.0: its rows on Today)
       case 'hours': return go('k-checks', {});  // 2.27.0 (R-21)
-      case 'board': return go('board', { boardKey: key, boardGrid: false }, '[data-board]');  // 2.103.0: Board is its own place  // 2.67.0 (R-88): the weekly email's On the board lines
+      case 'board': return UI.goTo(PBS.spec({ event: key }));  // Q-172: the Media Router  // 2.67.0 (R-88): the weekly email's On the board lines
       case 'hoursimport': return go('k-import', {});
       case 'inventory': if (key && C.invItems(M).some(it => it.key === key)) return INV.open(key); return go('home', {}, '[data-need-ws="inv"]||[data-needs-list]');  // 2.51.0 (R-71); 2.85.0: Inventory's rows on Today
       case 'gearcheck': return Act.invGearGo({ dataset: { event: key } });  // 2.72.0 (R-74 rung 8): the event's page, at its gear check
@@ -330,12 +330,12 @@ Object.assign(Act, {
       case 'training': UI.goTo({ tab: 'x-training' }); return TRAI.year();  // R-166 part 3 (2946): Draft next year's training / its review
       case 'offices': return UI.goTo({ tab: 'setup', ui: { setupView: 'trips' }, to: '[data-fid="of-East"]' });  // R-138 part 2 (3108): Settings › Crews › Field trip forms › Attendance offices
       case 'event': return Act.openEvent({ dataset: { event: arg, etab: el.dataset.etab || '' } });  // 2.86.0 (2260): at the tab for the work
-      case 'board': return UI.goTo({ tab: 'board', ui: { boardKey: arg || App.ui.boardKey || '', boardGrid: false }, to: '[data-board]' });  // R-180 bug-check: on the game, never the Grid  // 2.103.0: its own place  // 2.67.0 (R-88)
+      case 'board': return UI.goTo(PBS.spec({ event: arg }));  // Q-172: the game, in the Media Router  // 2.67.0 (R-88)
       case 'boardmail': return Act.bmOpen({ dataset: { event: arg } });  // R-96: the button email's window
-      case 'deckcheck': return UI.goTo({ tab: 'board', ui: { boardKey: arg || App.ui.boardKey || '', boardGrid: false }, to: '[data-board]' });  // R-176 part 3b: a deck the app drew again by itself, on its event's board
-      case 'boards': {  // R-180 part 1 (3869): the season item opens Library › Board on the sport whose set waits (Settings › Places when none)
+      case 'deckcheck': return UI.goTo(PBS.spec({ event: arg }));  // R-176 part 3b: a deck the app drew again by itself, on its event's board
+      case 'boards': {  // R-180 part 1 (3869): the season item opens the Media Router on the sport whose set waits (Settings › Places when none)
         const s = C.boardSports(M).sports.find(x => x.board.key === arg && x.left);
-        if (s) return UI.goTo({ tab: 'board', ui: { boardSport: s.id, boardKey: '', boardGrid: false }, to: '[data-bd-sport]' });
+        if (s) return UI.goTo(PBS.spec({ sport: s.id }));
         return UI.goTo({ tab: 'hm-settings', ui: { hmSet: 'playback' }, to: '[data-bd-season]' });  // Q-077
       }
       case 'hiring': if (arg === 'onboard') return UI.goTo({ tab: 'h-offers', ui: { mode: 'hire', oView: 'onboard' } }); return UI.goTo({ tab: 'h-season', ui: { mode: 'hire' }, to: (x => x ? '[data-fid="ht-' + cssv(x) + '"]||.h-check' : '.h-check')(arg) });  // 2.85.0: Hiring › Season's steps  // 2.55.0: New hires
@@ -351,7 +351,7 @@ Object.assign(Act, {
       case 'hypeproj': UI.goTo({ tab: 'e-hype', to: '[data-hp="' + cssv(arg) + '"]' }); return HYPEP.open(arg);  // Q-024: a program's window on Hype videos
       case 'hypekick': UI.goTo({ tab: 'e-hype', to: '[data-hp-wave]' }); return HYPEP.kickoff();  // Q-028: the kickoff wave's window
       case 'hypedrop': UI.goTo({ tab: 'e-hype' }); return Act.hypeDropOpen();  // Q-029: pick the program for the videos Tang Drop Off couldn't place
-      case 'logos': return UI.goTo({ tab: 'board', ui: { boardSport: 'logos:' + arg, boardKey: '', boardGrid: false }, to: '[data-bd-logos]' });  // Q-042 (row 4): the board's Logos part
+      case 'logos': return UI.goTo(PBS.spec({ logos: arg }));  // Q-042 (row 4): the board's Logos part
       case 'contacts': App.ui.ctFilter = arg === 'check' ? 'check' : 'active'; return UI.goTo({ tab: 'setup', ui: { setupView: 'contacts' }, to: '[data-ct-section]' });  // 2.40.0 (R-52)
       // 2.55.0 (R-78 part 2)
       case 'shift': return Views.home.goPlace('shift:' + arg);

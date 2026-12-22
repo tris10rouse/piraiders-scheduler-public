@@ -1553,7 +1553,7 @@ var DemoServer = (function () {
               return { parts: [{ name: Core.boardLogoZipName(M, Z) + '.zip', id: '', url: '', open: '', names: Z.files.map(function (f) { return f.file; }) }], files: Z.files.length, skipped: zs, notes: [], where: 'Event files › Media', demo: true, logos: true };
             }
             if (p.sport) {  // Q-014: a sport's set, as apiBoardZip
-              var sp = Core.boardSportById(M, p.sport); if (!sp) throw new Error('That sport isn’t on Library › Board any more. Save, then try again.');
+              var sp = Core.boardSportById(M, p.sport); if (!sp) throw new Error('That sport isn’t in the Media Router any more. Save, then try again.');
               var sl = Core.boardSetZipList(sp);
               if (!sl.files.length) throw new Error(sl.skipped.length ? 'Nothing to zip: ' + sl.skipped.map(function (s) { return s.name + ' is ' + s.why; }).join('; ') + '.' : 'There are no files on the set yet.');
               return { parts: [{ name: Core.boardSetZipName(sp) + '.zip', id: '', url: '', open: '', names: sl.files.map(function (f) { return f.name; }) }], files: sl.files.length, skipped: sl.skipped, where: 'Event files › Media', demo: true };
@@ -1703,7 +1703,7 @@ var DemoServer = (function () {
             p = p || {};
             var db = load().db, year = p.year || settings(db)['Active School Year'], M = Core.buildModel(db, { year: year, now: Core.nowIn('America/Chicago') });
             var sp = p.sport ? Core.boardSportById(M, p.sport) : null, ev = p.sport ? null : Object.prototype.hasOwnProperty.call(M.eventByKey, String(p.event || '')) ? M.eventByKey[String(p.event)] : null;  // Q-014: a sport's set
-            if (p.sport && !sp) throw new Error('That sport isn’t on Library › Board any more. Save, then try again.');
+            if (p.sport && !sp) throw new Error('That sport isn’t in the Media Router any more. Save, then try again.');
             if (!p.sport && !ev) throw new Error('That event isn’t in ' + year + '.');
             var mail = sp ? Core.boardSetEmail(M, sp, { to: p.to || '' }) : Core.buttonEmail(M, ev, { to: p.to || '', system: String(p.system || '') });
             if (p.test) return { sent: 0, demo: true, test: true, message: 'The preview doesn’t send email. In the app, Send me a test goes to you only.' };

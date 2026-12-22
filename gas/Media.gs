@@ -934,7 +934,7 @@ function apiButtonEmail(p) {
   var M = Core.buildModel(db, { year: year, now: dbNow_().slice(0, 16) });
   var ek = String(p.event || ''), has = function (o, k) { return Object.prototype.hasOwnProperty.call(o || {}, k); };
   var sp = p.sport ? Core.boardSportById(M, p.sport) : null, ev = p.sport ? null : has(M.eventByKey, ek) ? M.eventByKey[ek] : null;  // Q-014: a sport's set
-  if (p.sport && !sp) throw new Error('That sport isn’t on Library › Board any more. Save, then try again.');
+  if (p.sport && !sp) throw new Error('That sport isn’t in the Media Router any more. Save, then try again.');
   if (!p.sport && !ev) throw new Error('That event isn’t in ' + year + '.');
   var mail = sp ? Core.boardSetEmail(M, sp, { to: p.to || '' }) : Core.buttonEmail(M, ev, { to: p.to || '', system: String(p.system || '') });
   var tKey = sp ? sp.id : ev.key, tName = sp ? sp.sport + '’s set' : ev.name;

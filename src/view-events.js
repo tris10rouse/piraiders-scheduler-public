@@ -189,13 +189,14 @@ Views.events = {
     const ind = App.ui.mode === 'ind', v = App.ui.evView || (ind ? 'ind' : 'grid');  // 2.16.0: Independent › Games has Pick games first
     // R-158 part 1 (3070): on Crews' Events the views are the tab row (EVT_VIEWS); Independent › Games keeps its switch here
     if (ind) return this.indHead(v, extra, find, quiet);
+    const un = Views.events.unstaffed();
     return '<div class="page-head"><h1 class="page-title">' + (ind ? 'Games' : 'Events') + '</h1>' + (ind ? '<div class="seg" role="group" aria-label="View">' +
       [['ind', 'Pick games']].concat([['grid', 'Grid'], ['list', 'List'], ['cal', 'Calendar']]).map(([k, l]) => '<button class="' + (v === k ? 'on' : '') + '" data-act="evView" data-v="' + esc(k) + '" aria-pressed="' + (v === k) + '">' + l + '</button>').join('') + '</div>' : '') +
-      (extra || '') + '<span class="grow"></span>' + (find || '') +
+      (extra || '') + '<span class="grow"></span>' + (find || '') + un.btn +
       // B-10 (IN-9): Import games… (and Paste rows instead… inside it) on every Games view, not only the Grid's tool row
       (ind && v !== 'grid' && !App.readOnly() ? '<button class="btn sm ghost" data-act="gImport" data-fid="indImport">' + icon('drive', 'ico-sm') + 'Import games…</button>' : '') + (v === 'list' ? '<button class="btn sm ghost" data-act="jumpNow" title="The ' + (ind ? 'game' : 'event') + ' happening now, or the next one">' + icon('clock', 'ico-sm') + (ind ? 'Show the next game' : 'Show the next event') + '</button>' : '') + (  // 2.103.0 (R-121 part 2, 2582): Board left Events for a place of its own (Views.board.head)
         '<button class="btn' + (quiet ? '' : ' primary') + '" data-act="newEvent"' + (App.readOnly() ? ' disabled' : '') + '>' + icon('plus') + (ind ? 'New game' : 'New event') + '</button></div>') +
-      (ind ? Views.events.footageNote() : '');  // 2.95.3 (R-119 #9, 2456)
+      (ind ? Views.events.footageNote() : un.list);  // 2.95.3 (R-119 #9, 2456)
   },
   /** R-45 part 1b (3733): Independent › Games' one title row. Games, the view switch, then … and New game at the top right on all four
    * views (Import games… and, on List, Show the next game are under the …; the Grid keeps Import games… on its tool row); a view's own
@@ -233,6 +234,13 @@ Views.events = {
     const n = C.footageFolderNote(App.M.settings, !!IND.sheetId()); if (!n) return '';
     return '<div class="note warn row" data-fid="ind-footage-note" data-why="' + esc(n.why) + '"><span class="grow">' + esc(n.text) + '</span>' +
       '<button class="btn sm" data-act="go" data-tab="i-setup" data-ui-i-setup="sheet" data-to="[data-fid=&quot;suFolder&quot;]">Open the footage folder setting</button></div>';
+  },
+  /** Q-172: Events' way to the Unstaffed events (no crew, so never a row of its views): a button with how many are coming; pressed, their list under
+   * the title row (App.ui.evUnstaffed), each opened in the Media Router. '' when there are none and no event type for one. */
+  unstaffed() {
+    const on = !!App.ui.evUnstaffed, list = PBS.unstaffed({ events: true }); if (!list) return { btn: '', list: '' };
+    const n = C.playbackUnstaffed(App.M).coming.filter(e => !e.cancelled).length;
+    return { btn: '<button class="btn sm' + (on ? ' on' : ' ghost') + '" data-act="evUnstaffed" aria-expanded="' + on + '"' + (on ? ' aria-controls="unstaffedEvents"' : '') + ' data-fid="ev-unstaffed" title="Events with nothing but media to load on a playback system: no crew">Unstaffed events' + (n ? ' · ' + n : '') + '</button>', list: on ? list : '' };
   },
   after() {
     if (typeof BOARD !== 'undefined' && document.querySelector('[data-bd-thumb]')) BOARD.thumbs();  // R-158 part 1: the event page's Board and media tab
@@ -508,6 +516,7 @@ Object.assign(Act, {
     // On a phone the event sits below the whole list: bring it into view (as People does).
     const d = $('#main .split > div:last-child'); if (d && window.innerWidth < 900 && d.scrollIntoView) { d.style.scrollMarginTop = '64px'; d.scrollIntoView({ block: 'start' }); }  // clear of the sticky tabs
   },
+  evUnstaffed() { App.ui.evUnstaffed = !App.ui.evUnstaffed; App.persistUI(); UI.render(); const b = $('[data-fid="ev-unstaffed"]'); if (b) b.focus(); },
   openEvent(el) {
     const ev = App.M.eventByKey[el.dataset.event];
     if (!ev) { UI.setMode('sched'); App.ui.tab = 'events'; App.persistUI(); UI.render(); return; }

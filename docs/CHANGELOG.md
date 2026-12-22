@@ -1,3 +1,7 @@
+## [2.275.1] – 2026-12-22
+
+**For you:** Events has an Unstaffed events button on Grid, List, Calendar and Attendance. It lists the events with nothing but media to load, coming then past, and Open takes you to one in the Media Router. You can add a new one there too.
+
 ## [2.275.0] – 2026-12-22
 
 **For you:** A sponsor’s page now opens as a profile: its logo, contact and notes, then this year’s media with pictures, the games to come, where it plays next and when. Edit details holds the boxes. Add media… is on the Sponsors list, each card and each profile: paste a Drive link and the app works out whose it is from the file’s name, or asks. It then asks for the name, the words the PA reads, the games, where in the night it plays and which playback systems load it, filling in what the sponsor’s other ads already say. You choose whether it replaces the old ad, which then comes off those games’ playback systems too, and you see what it will do before you add it.

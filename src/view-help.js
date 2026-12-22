@@ -46,6 +46,7 @@ const HELP_TEXT = {
     when: 'When a schedule comes out (import it), when a game moves, and before each event to check its files and prep.',
     parts: [
       ['Grid, List, Calendar, Attendance', 'Four ways to see the same events. Grid is a table you change in place: click a cell, type, Enter keeps it and Esc puts it back. List opens one event’s page (Summary, Crew, Files and run of show, Board, Prep). Calendar shows the month; drag an event to move it. Attendance shows every crew shift’s marks, a row per student, and a cell sets one mark.'],
+      ['Unstaffed events', 'Events with nothing but media to load on a playback system have no crew, so they aren’t in the four views. This button lists them, coming then past; Open shows one in the Media Router with its media, name, date, venue, contacts and files. New unstaffed event adds one.'],
       ['Upcoming · ‹ month › · Whole year', 'Which events show. Events opens on Upcoming.'],
       ['Problems only', 'On the Grid: shows only events with a problem (a missing time, a venue the app doesn’t know). Fix all fixes the ones that have one sure fix.'],
       ['Paste a schedule…', 'On the Grid: paste rows copied from a schedule; you check them before anything is added.'],

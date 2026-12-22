@@ -1085,7 +1085,7 @@ Object.assign(Act, {
     UI.closeModal();
     const rows = C.newEventRows(M, { name, type, date, start: C.isTime(st) ? st : '', end: C.isTime(en) ? en : '', home: '', away: '', venue }, { event: ek, shift: 'none' }, App.now());
     Store.commit('Add ' + name, tx => tx.put('Events', Object.assign(rows.event, { Board: board, 'Board Loaded': false, 'Broadcast Needed': false })));  // never a shift: board work only
-    App.ui.pbsGame = ek; PBS.st().unfold = 'game:' + ek; App.rebuild(); App.persistUI(); UI.render();  // Q-172 step 4: it opens where he made it
+    App.rebuild(); UI.goTo(PBS.spec({ event: ek }));  // Q-172: it opens in the Media Router, made there or on Events
     UI.toast(name + ' created. Add its media, and add who sends you the graphics under Contacts.', '', 8000);
   }
 });

@@ -754,8 +754,7 @@ function boardUsedIds_(db) {
 }
 /** The event's board size, or an error in his words. */
 function boardFitSize_(db, ev) {
-  var bd = (db.Boards || []).filter(function (r) { return String(r['Board Key']) === String(ev.Board || ''); })[0];
-  var size = bd && String(bd.Kind || 'Board') === 'Board' ? Core.boardSize(bd) : null;
+  var size = Core.eventBoardSize(db, ev);  // Q-172 step 4: the board picked on the event, else its venue's, as the page
   if (!size) throw new Error('Set the board’s picture size first (Settings › General › Playback Systems).');
   return size;
 }

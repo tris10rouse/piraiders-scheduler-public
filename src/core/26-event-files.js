@@ -2064,7 +2064,7 @@
   }
   /** boardWork cut to the media this system loads: what he dragged wins; with nothing dragged, every still and video for a Daktronics, what it can
    * play for an Engine. A slideshow is never loaded by hand. board is the row it is loaded for, picked on the event or not; other: how many
-   * pieces play elsewhere. null when this system doesn't load the game. */
+   * pieces play elsewhere; own: how many pieces the game has, slideshows too. null when this system doesn't load the game. */
   function playbackLoadWork(M, ev, key) {
     var sys = M && M.boardByKey ? M.boardByKey[str(key)] : null, at = ev ? playbackLoadPlace(M, ev) : null;
     if (!sys || !sys.active || !at || (at !== sys && playbackLoaders(M, at.key).indexOf(sys) < 0)) return null;
@@ -2073,7 +2073,7 @@
       return p.picked ? p.keys.indexOf(sys.key) >= 0 : boardKindOf(sys.kind) === 'Daktronics Playback' || systemCanPlay(sys, p.kind);
     });
     var left = here.filter(function (b) { return !b.onBoard; }).length;
-    return Object.assign({}, w, { board: at, buttons: here, dak: here.length, left: left, loaded: w.ticked || (here.length > 0 && !left), other: all.length - here.length,
+    return Object.assign({}, w, { board: at, buttons: here, dak: here.length, left: left, loaded: w.ticked || (here.length > 0 && !left), other: all.length - here.length, own: w.buttons.length,
       fix: here.filter(function (b) { return b.check.fix > 0; }).length });
   }
   /** A system's To load part, by scoreboard: [{ board, sets (boardSports' entries with home games to come), games: [{ ev, work, status }] (coming,
@@ -2121,6 +2121,31 @@
    * change to it; none once its dates or school leave it no game to play at. */
   function boardSetSports(M, key, B) {
     return (B || boardSports(M)).all.filter(function (s) { return s.set.some(function (b) { return b.key === str(key); }); });
+  }
+  /** Q-172 step 4: the scoreboard whose picture size a game's own media is made for (Fit to the board…, Slides to pictures…): the one picked on the
+   * event, else its venue's. null when it is pinned to a Switcher or Replay, or no scoreboard is there. */
+  function boardFitPlace(M, ev) {
+    var own = ev && ev.boardKey && M && M.boardByKey ? M.boardByKey[ev.boardKey] : null;
+    if (own && own.kind === 'Board') return own;
+    return own && !boardHasCourier(own) ? null : schoolBoardOf(M, ev);
+  }
+  /** That scoreboard's size from the Sheet's own rows (the server checks a copy by the page's rule). db: { Boards }, row: an Events row. */
+  function eventBoardSize(db, row) {
+    var L = boardList(db || {}), by = {}; L.forEach(function (b) { by[b.key] = b; });
+    var bd = row ? boardFitPlace({ boards: L, boardByKey: by }, { boardKey: str(row.Board), venue: str(row.Venue) }) : null;
+    return bd ? boardSize(bd) : null;
+  }
+  /** boardWork with that scoreboard as its board, and each piece checked against it, so a game with no board picked can be fitted too. */
+  function boardWorkSized(M, ev) {
+    var w = boardWork(M, ev), bd = ev ? boardFitPlace(M, ev) : null; if (!bd || w.board === bd) return w;
+    var bs = w.buttons.map(function (b) { return b.slideshow ? b : Object.assign({}, b, { check: boardCheck(bd, b.files) }); });
+    return Object.assign({}, w, { board: bd, buttons: bs, fix: bs.filter(function (b) { return b.check.fix > 0; }).length });
+  }
+  /** This school year's Unstaffed events, cancelled ones too (they can be put back): { coming (by date), past (newest first) }. */
+  function playbackUnstaffed(M) {
+    var today = dayOf(M && M.now), all = (M && M.boardEvents || []).filter(function (ev) { return !ev.old; });
+    var past = function (ev) { return isDate(ev.date) && ev.date < today; };
+    return { coming: all.filter(function (ev) { return !past(ev); }), past: all.filter(past).reverse() };
   }
   /** Q-074: one system's health, by the rules today's machine rows use (Settings › General › Playback Systems): a Switcher or Replay is
    * loaded by hand; a system with a courier is not paired, silent for 2 hours (machineSilentRows), has a courier problem or a file waiting

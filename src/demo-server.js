@@ -1638,7 +1638,7 @@ var DemoServer = (function () {
             p = p || {}; var db = load().db, f = (db['Event Files'] || []).filter(function (r) { return r['File Key'] === p.file && r['Event Key'] === p.event && Core.fileKind(r.Kind) === 'Board'; })[0];
             if (!f) throw new Error('That media isn’t on the event any more. Save, then try again.');
             if (!/^\/9j\//.test(String(p.data || ''))) throw new Error('The picture the page made isn’t a JPG. Try again.');
-            var ev = (db.Events || []).filter(function (e) { return e['Event Key'] === p.event; })[0] || {}, bd = (db.Boards || []).filter(function (b) { return b['Board Key'] === ev.Board; })[0], size = bd ? Core.boardSize(bd) : null;
+            var ev = (db.Events || []).filter(function (e) { return e['Event Key'] === p.event; })[0] || {}, size = Core.eventBoardSize(db, ev);
             if (!size) throw new Error('Set the board’s picture size first (Settings › General › Playback Systems).');
             demoFileN++;
             return { id: 'demo-file-' + demoFileN, name: Core.boardFitName(f.Name, size), url: '', where: Core.gameFolderName({ date: ev['Event Date'], name: ev['Event Name'] }) + ' › ' + Core.BOARD_FIT_FOLDER + ' (pretend)' };
@@ -2144,7 +2144,7 @@ var DemoServer = (function () {
             if (!f) throw new Error('That media isn’t on the event any more. Save, then try again.');
             if (!Core.slideDeckLike(f)) throw new Error(String(f.Name || 'That file') + ' isn’t a slide deck (Google Slides or PowerPoint).');
             var id = 'SLDEMO' + (++demoSlideN), where = 'PiRaiders › ' + (ev['School Year'] || '') + ' › ' + Core.EVENT_FILES_FOLDER + ' › ' + Core.gameFolderName({ date: ev['Event Date'], name: ev['Event Name'] }) + ' › ' + Core.slideFolderName(f.Name) + ' (pretend)';
-            var bd = (db.Boards || []).filter(function (b) { return b['Board Key'] === ev.Board && String(b.Kind || 'Board') === 'Board'; })[0], size = bd ? Core.boardSize(bd) : null;  // R-94 part 2b (3492)
+            var size = Core.eventBoardSize(db, ev);  // R-94 part 2b (3492)
             var attach = 'DAdemo' + demoSlideN + 'x' + Math.floor(Math.random() * 1e9).toString(36), deckId = String(f['Drive ID'] || 'demo-deck-' + f['File Key']);  // R-176 3a: as the server
             demoSlideJobs[id] = { name: String(f.Name || ''), slides: 6, made: [], where: where, label: String(f.Button || ''), size: size, attach: attach, deckId: deckId };
             return { attach: attach, deckId: deckId, job: id, deck: String(f.Name || ''), slides: 6, n: 6, where: where, folderUrl: '', copy: /\.pptx?$/i.test(String(f.Name || '')), label: String(f.Button || ''), size: size };

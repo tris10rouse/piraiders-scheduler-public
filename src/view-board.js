@@ -90,9 +90,9 @@ const BOARD = {
     const O = C.aiOptions(App.M.settings); if (!O.on || !O.boardLook || App.readOnly()) return 'off';  // bug-check: a closed school year writes nothing, not even an AI Log row
     return C.boardLookRefuse(from, from === 'season' ? [b.row] : b.files.map(f => f.row), Object.keys(App.M.sponsorByKey || {}));
   },
-  fileInput() {
-    let i = $('input[type="file"][data-change="bdSetFile"]'); if (i) return i;
-    i = document.createElement('input'); i.type = 'file'; i.hidden = true; i.accept = 'image/*,.mp4,.mov,.ppt,.pptx,.pdf'; i.dataset.change = 'bdSetFile'; i.dataset.fid = 'bd-set-file-kept';
+  fileInput(change) {  // change: bdSetFile (a set) or bdFiles (a game's own media, Q-172 step 4); a screen with none of its own gets one kept on the page
+    let i = $('input[type="file"][data-change="' + change + '"]'); if (i) return i;
+    i = document.createElement('input'); i.type = 'file'; i.hidden = true; i.accept = 'image/*,.mp4,.mov,.ppt,.pptx,.pdf'; i.dataset.change = change; i.dataset.fid = change + '-kept';
     document.body.appendChild(i); return i;
   },
   /** Q-172 step 3: new dates or a new school left the media no game this school year: it is out of every set, so say where it went. was: it was in one. */
@@ -160,6 +160,29 @@ const BOARD = {
     return '<select class="sel sm" ' + attrs + '>' + opt('', list.length ? 'Pick a board' : 'No board yet', cur) + list.map(b => opt(b.key, b.name + (b.kind === 'Board' ? '' : ' (' + b.kind + ')'), cur)).join('') +
       (App.readOnly() ? '' : opt('__new', 'New board…', '')) + '</select>';
   },
+  /** One piece of an event's own media as a card, drawn by the Board part and by the Media Router (Q-172 step 4). w: the board work it is in
+   * (its board is what Fit to the board… goes by); o.system: the playback system it is shown under, for its Download. */
+  card(ev, w, b, o) {
+    const M = App.M, ro = App.readOnly(), dis = ro ? ' disabled' : '', gym = C.boardStillsOnly(M, ev);  // Q-070: a slideshow is nothing to load
+    const keys = b => esc(b.keys.join(',')), noFile = '<span class="tag warn" title="Copied from last year: add this year’s file">No file yet</span>';
+    const kindOf = b => b.files.length > 1 ? 'Slideshow · ' + plural(b.files.length, 'picture') + ', in play order' : /\.(mp4|mov|m4v|avi|webm)$/i.test(b.file.name) || /video/i.test(b.file.row.Mime || '') ? 'Video' : C.slideDeckLike(b.file) ? 'Slide deck' : b.slideshow ? 'Slideshow · 1 picture' : 'Picture';
+    const quiet = C.boardSlideshowWords(M, ev);
+    const eng = b => ENG.tag(ev.key, b);
+    const many = b.files.length > 1, thumb = BOARD.thumb(b.file, b.label);
+    return '<div class="bd-card' + (b.onBoard && !b.updated ? ' is-on' : '') + '" data-bd-btn="' + esc(b.key) + '">' + thumb +
+      '<div class="bd-card-main"><div class="bd-name" title="The media’s name, as the playback system shows it"' + MEDIAGO.attr(C.byEventMediaId(b)) + '>' + esc(b.label) + '</div>' +  // Q-155
+        '<div class="muted bd-kind">' + esc(kindOf(b)) + (many ? '' : ' · <span class="bd-file" title="' + esc(b.name) + '">' + esc(b.name) + '</span>') + '</div>' +
+        (b.slideshow ? '<div class="muted bd-play" data-bd-slideshow>' + esc(quiet) + '</div>' : '') +  // Q-070: one quiet line, no warning
+        (many ? '<div class="bd-files" aria-label="Its pictures, in play order">' + b.files.map((f, i) => { const bad = BOARD.picBad(b, f); return '<span class="bd-pic' + (bad ? ' is-bad' : '') + '" title="' + esc((i + 1) + '. ' + f.name + (bad ? ' (to fix: see below)' : '')) + '">' + BOARD.thumb(f, f.name, true) + '<span class="bd-pic-n">' + (i + 1) + '</span></span>'; }).join('') + '</div>' : '') +
+        (b.updated ? '<div class="bd-upd">' + tag('Updated ' + C.fmtDate(b.updated, { weekday: false }) + ' · reload it', 'warn') + '</div>' : '') +
+        (eng(b) ? '<div class="bd-upd">' + eng(b) + '</div>' : '') +  // R-176 part 2 (8.0): what the Engine last said of it, beside his tick
+        BOARD.checkHtml(b.check, 'f', BOARD.sizeWants(b)) +  // R-94 part 1 (3490)
+        (!many && !ro && !gym && w.board && w.board.kind === 'Board' && (b.url || b.file.driveId) && C.slideDeckLike(b.file) ? '<div><button class="btn sm" data-act="bdSlides" data-event="' + esc(ev.key) + '" data-key="' + esc(b.file.key) + '" data-fid="bd-' + esc(b.key) + '-slides">' + icon('board', 'ico-sm') + 'Slides to pictures…</button></div>' : '') +  // 5-second test: the way out beside the reason
+        (b.check.items.some(i => i.codes.some(x => /^(tall|wide|small|big|type)$/.test(x))) && (BOARD.fitWants(w, b) || { files: [] }).files.length ? '<div><button class="btn sm" data-act="bdFit" data-event="' + esc(ev.key) + '" data-key="' + esc(b.key) + '" data-fid="bd-' + esc(b.key) + '-fit" title="Copies of the pictures made at the board’s size; the originals don’t change">' + icon('board', 'ico-sm') + 'Fit to the board…</button></div>' : '') + '</div>' +  // R-94 part 2b (3491): the fix beside the reasons
+      '<div class="bd-card-act">' + (!many && !(b.url || b.file.driveId) ? noFile : '') +
+        (b.slideshow ? '' : '<label class="check" title="On the board"><input type="checkbox" data-change="bdOnBoard" data-keys="' + keys(b) + '" data-fid="bd-' + esc(b.key) + '-on"' + (b.onBoard ? ' checked' : '') + dis + '>Loaded</label>') +  // Q-070: nothing of a slideshow is loaded on Daktronics
+        '<button class="btn sm icon-only" data-act="bdBtnMore" data-event="' + esc(ev.key) + '"' + (o && o.system ? ' data-system="' + esc(o.system) + '"' : '') + ' data-key="' + esc(b.key) + '" data-fid="bd-' + esc(b.key) + '-more"' + (!many && !ro && (b.url || b.file.driveId) && C.slideDeckLike(b.file) ? ' data-deck="1"' : '') + ' aria-haspopup="true" aria-label="More for ' + esc(b.label) + '" title="Rename, add pictures, open, remove">…</button></div></div>';
+  },
   /** The Board part on an event's details (any event, 1877). */
   panel(ev, o) {
     const M = App.M, w = C.boardWork(M, ev), ro = App.readOnly(), dis = ro ? ' disabled' : '', what = ev.boardOnly ? 'event' : ev.independent ? 'game' : 'event';
@@ -180,33 +203,13 @@ const BOARD = {
     // order, one Loaded tick, "Updated <date> · reload it" when a file came after it was loaded, and a … menu. On an event's page (o.page) there
     // is no Add a button…: the Library does adding, removing and reordering.
     o = o || {};
-    const st = C.libraryStatus(M, ev, 'board'), by = C.boardLoadBy(M, ev), who = C.boardWho(M, ev), today = M.now.slice(0, 10), all = w.dak, gym = C.boardStillsOnly(M, ev);  // Q-070: a slideshow is nothing to load
-    const keys = b => esc(b.keys.join(',')), noFile = '<span class="tag warn" title="Copied from last year: add this year’s file">No file yet</span>';
-    const kindOf = b => b.files.length > 1 ? 'Slideshow · ' + plural(b.files.length, 'picture') + ', in play order' : /\.(mp4|mov|m4v|avi|webm)$/i.test(b.file.name) || /video/i.test(b.file.row.Mime || '') ? 'Video' : C.slideDeckLike(b.file) ? 'Slide deck' : b.slideshow ? 'Slideshow · 1 picture' : 'Picture';
-    const quiet = C.boardSlideshowWords(M, ev);
-    const eng = b => ENG.tag(ev.key, b);
-    const card = b => {
-      const many = b.files.length > 1, thumb = BOARD.thumb(b.file, b.label);
-      return '<div class="bd-card' + (b.onBoard && !b.updated ? ' is-on' : '') + '" data-bd-btn="' + esc(b.key) + '">' + thumb +
-        '<div class="bd-card-main"><div class="bd-name" title="The media’s name, as the playback system shows it"' + MEDIAGO.attr(C.byEventMediaId(b)) + '>' + esc(b.label) + '</div>' +  // Q-155
-          '<div class="muted bd-kind">' + esc(kindOf(b)) + (many ? '' : ' · <span class="bd-file" title="' + esc(b.name) + '">' + esc(b.name) + '</span>') + '</div>' +
-          (b.slideshow ? '<div class="muted bd-play" data-bd-slideshow>' + esc(quiet) + '</div>' : '') +  // Q-070: one quiet line, no warning
-          (many ? '<div class="bd-files" aria-label="Its pictures, in play order">' + b.files.map((f, i) => { const bad = BOARD.picBad(b, f); return '<span class="bd-pic' + (bad ? ' is-bad' : '') + '" title="' + esc((i + 1) + '. ' + f.name + (bad ? ' (to fix: see below)' : '')) + '">' + BOARD.thumb(f, f.name, true) + '<span class="bd-pic-n">' + (i + 1) + '</span></span>'; }).join('') + '</div>' : '') +
-          (b.updated ? '<div class="bd-upd">' + tag('Updated ' + C.fmtDate(b.updated, { weekday: false }) + ' · reload it', 'warn') + '</div>' : '') +
-          (eng(b) ? '<div class="bd-upd">' + eng(b) + '</div>' : '') +  // R-176 part 2 (8.0): what the Engine last said of it, beside his tick
-          BOARD.checkHtml(b.check, 'f', BOARD.sizeWants(b)) +  // R-94 part 1 (3490)
-          (!many && !ro && !gym && w.board && w.board.kind === 'Board' && (b.url || b.file.driveId) && C.slideDeckLike(b.file) ? '<div><button class="btn sm" data-act="bdSlides" data-event="' + esc(ev.key) + '" data-key="' + esc(b.file.key) + '" data-fid="bd-' + esc(b.key) + '-slides">' + icon('board', 'ico-sm') + 'Slides to pictures…</button></div>' : '') +  // 5-second test: the way out beside the reason
-          (b.check.items.some(i => i.codes.some(x => /^(tall|wide|small|big|type)$/.test(x))) && (BOARD.fitWants(w, b) || { files: [] }).files.length ? '<div><button class="btn sm" data-act="bdFit" data-event="' + esc(ev.key) + '" data-key="' + esc(b.key) + '" data-fid="bd-' + esc(b.key) + '-fit" title="Copies of the pictures made at the board’s size; the originals don’t change">' + icon('board', 'ico-sm') + 'Fit to the board…</button></div>' : '') + '</div>' +  // R-94 part 2b (3491): the fix beside the reasons
-        '<div class="bd-card-act">' + (!many && !(b.url || b.file.driveId) ? noFile : '') +
-          (b.slideshow ? '' : '<label class="check" title="On the board"><input type="checkbox" data-change="bdOnBoard" data-keys="' + keys(b) + '" data-fid="bd-' + esc(b.key) + '-on"' + (b.onBoard ? ' checked' : '') + dis + '>Loaded</label>') +  // Q-070: nothing of a slideshow is loaded on Daktronics
-          '<button class="btn sm icon-only" data-act="bdBtnMore" data-event="' + esc(ev.key) + '" data-key="' + esc(b.key) + '" data-fid="bd-' + esc(b.key) + '-more"' + (!many && !ro && (b.url || b.file.driveId) && C.slideDeckLike(b.file) ? ' data-deck="1"' : '') + ' aria-haspopup="true" aria-label="More for ' + esc(b.label) + '" title="Rename, add pictures, open, remove">…</button></div></div>';
-    };
+    const st = C.libraryStatus(M, ev, 'board'), by = C.boardLoadBy(M, ev), who = C.boardWho(M, ev), today = M.now.slice(0, 10), all = w.dak;  // Q-070: a slideshow is nothing to load
     const left = ev.cancelled || (C.isDate(ev.date) && ev.date < today) ? '' : !all ? (by && !w.buttons.length ? 'Load by ' + C.fmtDate(by) : '') : (by && !w.loaded ? 'Load by ' + C.fmtDate(by) + ' · ' : '') + (w.loaded ? all : all - w.left) + ' of ' + all + ' loaded';
     const head = '<div class="panel-h bd-head"><span class="lbl">Board</span>' +
       '<span class="bd-which">' + BOARD.boardPick(ev.boardKey, 'class="sel sm" data-change="bdBoard" data-event="' + esc(ev.key) + '" data-fid="bd-board" aria-label="Board"' + dis) + '</span>' +
       (left ? '<span class="bd-left" data-bd-left title="' + esc(by && !w.loaded ? 'The To-do asks you on ' + C.fmtDate(by) + ' (Settings › General › Your to-do)' : '') + '">' + esc(left) + '</span>' : '') +
       (st.level === 'warn' || st.level === 'late' ? tag(st.text, BOARD.tagCls(st.level)) : '') + (w.fix ? '<span data-bd-fix>' + tag(w.fix === 1 ? 'To fix: ' + w.buttons.find(b => b.check.fix).label : plural(w.fix, 'button') + ' to fix', 'warn') + '</span>' : '') + '<span class="grow"></span>' +  // R-94 part 1 (3490)
-      (ro || !all || (w.loaded && !w.buttons.some(b => b.updated)) ? '' : '<button class="btn sm" data-act="bdMarkAll" data-event="' + esc(ev.key) + '" data-fid="bd-markall" title="Ticks all its media Loaded (one Undo)">' + icon('check', 'ico-sm') + 'Mark all loaded</button>') +
+      (ro || !all || (w.loaded && !w.buttons.some(b => b.updated)) || !C.boardMarkAll(M, ev).length ? '' : '<button class="btn sm" data-act="bdMarkAll" data-event="' + esc(ev.key) + '" data-fid="bd-markall" title="Ticks its media Loaded (one Undo). Media you put only on a Switcher or Replay is left for you to tick.">' + icon('check', 'ico-sm') + 'Mark all loaded</button>') +
       (ro || !w.board || w.board.kind !== 'Board' || !w.buttons.some(b => !b.slideshow && b.files.some(f => f.driveId || f.row['Drive ID'])) ? '' : '<button class="btn sm" data-act="bdZip" data-event="' + esc(ev.key) + '" data-fid="bd-zip" title="One zip of all its media’s files, named in play order, for loading on the Daktronics computer">' + icon('down', 'ico-sm') + 'Download for the board</button>') +  // R-94 part 2a (3493)
       (ro || !w.loaded || !w.board || (w.buttons.length && !all) ? '' : '<button class="btn sm" data-act="bmOpen" data-event="' + esc(ev.key) + '" data-fid="bd-mail" title="A reminder to whoever plays the media: the media in order and the playback system’s how-to video">' + icon('mail', 'ico-sm') + BOARD.mailWord(w.board) + '</button>') +  // R-96 (5-second test: the pusher's name, not a second plain Email)
       (ro || o.page ? '' : '<button class="btn sm" data-act="bdAddBtn" data-event="' + esc(ev.key) + '" data-fid="bd-attach">' + icon('plus', 'ico-sm') + 'Add media…</button>') +
@@ -216,13 +219,15 @@ const BOARD = {
     const pageNote = '';
     return '<section class="panel bd-sec" data-board="' + esc(ev.key) + '">' + head +
       '<div class="panel-b stack" style="gap:8px">' + (w.buttons.length ? '' : BUSUAL.line(ev)) +  // R-109 part 3 (3054)
-      (w.buttons.length ? '<div class="stack bd-btns" style="gap:8px">' + w.buttons.map(card).join('') + '</div>' : '<div class="muted">No media yet. ' + (o.page ? 'Add it in the Library.' : C.boardStillsOnly(M, ev) ? 'Add media… for each still or video to load: one file each.' : 'Add media… for each graphic or video to load. Pick several pictures at once for a slideshow: they play as one.') + '</div>') +
+      (w.buttons.length ? '<div class="stack bd-btns" style="gap:8px">' + w.buttons.map(b => BOARD.card(ev, w, b)).join('') + '</div>' : '<div class="muted">No media yet. ' + (o.page ? 'Add it in the Library.' : C.boardStillsOnly(M, ev) ? 'Add media… for each still or video to load: one file each.' : 'Add media… for each graphic or video to load. Pick several pictures at once for a slideshow: they play as one.') + '</div>') +
       pageNote + ruled + season +
       '<div class="muted bd-contact"><b>Contact for this ' + what + '’s graphics:</b> ' + (who.length ? esc(who.map(c => c.name).join(', ')) : 'nobody yet: add who sends you the graphics under Contacts on this ' + what + ' (People › Contacts)') + '</div>' +
       '</div></section>';
   },
   /** The details of an event with nothing but board work (a Board only type), on the Board view. */
-  detail(ev) {
+  detail(ev) { return BOARD.facts(ev) + CT.panel(ev) + BOARD.panel(ev) + FILES.panel(ev); },
+  /** Its name, type, date, venue, times, roll-over and notes, on the Board view and in the Media Router (Q-172 step 4). */
+  facts(ev) {
     const M = App.M, r = ev.row, ro = App.readOnly(), types = Object.keys(M.types).filter(t => M.types[t].board).concat(M.types[ev.type] && M.types[ev.type].board ? [] : [ev.type]);
     const f = (label, k, type) => '<label class="field">' + label + '<input class="inp" type="' + type + '" value="' + esc(r[k] || '') + '" data-change="evField" data-event="' + esc(ev.key) + '" data-k="' + esc(k) + '" data-fid="bd-ev-' + esc(k) + '"' + (/^(date|time)$/.test(type) ? ' data-hold="1"' : '') + (ro ? ' disabled' : '') + '></label>';
     const chk = (label, k, inverse) => '<label class="check"><input type="checkbox" data-change="evCheck" data-event="' + esc(ev.key) + '" data-k="' + esc(k) + '"' + (inverse ? ' data-inverse="1"' : '') + ((inverse ? !C.bool(r[k]) : C.bool(r[k])) ? ' checked' : '') + (ro ? ' disabled' : '') + '>' + label + '</label>';
@@ -237,7 +242,7 @@ const BOARD = {
       '<label class="field" style="max-width:320px">Rolls over next year<select class="sel" data-change="evField" data-event="' + esc(ev.key) + '" data-k="Rolls Over" data-fid="bd-ev-roll" title="The year-end rollover copies it, with its playback system, media names (no files) and notes"' + (ro ? ' disabled' : '') + '>' +
         opt('', 'Same as ' + ev.type + ' (' + C.typeRollWord(M, ev.type) + ')', C.rollMarkOf(r['Rolls Over'])) + C.ROLL_CHOICES.map(v => opt(v, C.rollMarkLabel(v), C.rollMarkOf(r['Rolls Over']))).join('') + '</select></label>' +  // 2.75.0 (R-95, 1983)
       '<label class="field">Notes<textarea class="inp" data-change="evField" data-event="' + esc(ev.key) + '" data-k="Notes" data-fid="bd-ev-notes" style="min-height:56px"' + (ro ? ' disabled' : '') + '>' + esc(r.Notes) + '</textarea></label></div></section>';
-    return main + CT.panel(ev) + BOARD.panel(ev) + FILES.panel(ev);
+    return main;
   },
   /** A crew event or a game with board work: what it is, and its Board part. */
   other(ev, o) {
@@ -675,7 +680,7 @@ Object.assign(Act, {
   async bdSetGo(el) {
     const want = { sport: el.dataset.sport || '', replace: el.dataset.replace || '', label: C.cleanText(($('#bdsName') || {}).value || '').slice(0, 60) }, from = App.tmp.bdSetFrom === 'drive' ? 'drive' : 'computer';
     UI.closeModal();
-    if (from === 'computer') { App.tmp.bdSet = want; BOARD.fileInput().click(); return; }
+    if (from === 'computer') { App.tmp.bdSet = want; BOARD.fileInput('bdSetFile').click(); return; }
     const url = await UI.prompt('Link from Google Drive', 'Paste the link of the graphic or video in Google Drive. It stays where it is.', '', 'Link it');
     if (url === null || url === undefined) return;
     const u = String(url).trim();
@@ -828,8 +833,9 @@ Object.assign(Act, {
   },
   async bdRemoveGo() {
     const t = App.tmp.bdRm; if (!t) return; const trash = !!($('#bdRmTrash') || {}).checked && t.ids.length; App.tmp.bdRm = null; UI.closeModal();
-    const ks = t.keys.filter(k => Store.get('Event Files', k)); if (!ks.length) return; const r = Store.get('Event Files', ks[0]);
+    const ks = t.keys.filter(k => Store.get('Event Files', k)); if (!ks.length) return; const r = Store.get('Event Files', ks[0]), ks0 = r['Event Key'];
     Store.commit('Remove media: ' + (r.Button || r.Name), tx => ks.forEach(k => tx.del('Event Files', k)));
+    UI.focusSoon('[data-fid="' + cssv('pbs-ld-' + PBS.st().setOpen + '-add') + '"]', '[data-fid="' + cssv('pbs-ld-' + ks0 + '-add') + '"]', '[data-fid="bd-attach"]');  // Q-172 step 4: its card is gone
     const g = Store.undo[Store.undo.length - 1], undo = { label: 'Undo', run: () => Store.undoStep() };
     if (!trash) { UI.toast('Removed. ' + (ks.length > 1 ? 'Its files stay' : 'The file stays') + ' in Google Drive.', '', 6000, undo); return; }
     // bug-check: the Undo hooks are set before the server call, so an Undo pressed while it runs still takes the pictures out of the trash
@@ -845,17 +851,19 @@ Object.assign(Act, {
   bdMarkAll(el) {
     const ev = App.M.eventByKey[el.dataset.event]; if (!ev) return; const ps = C.boardMarkAll(App.M, ev); if (!ps.length) return;
     Store.commit('Mark all loaded: ' + ev.name, tx => ps.forEach(p => tx.patch(p.table, p.key, p.fields)));
-    UI.toast('All the media on ' + ev.name + ' is ticked Loaded.', '', 6000, { label: 'Undo', run: () => Store.undoStep() });
+    const hand = C.boardWork(App.M, ev).buttons.filter(b => !b.onBoard && !b.slideshow).length;  // Q-172 step 4: only on a Switcher or Replay
+    UI.toast(hand ? 'Ticked Loaded. ' + plural(hand, 'piece') + ' that ' + (hand === 1 ? 'plays' : 'play') + ' only on a Switcher or Replay left as ' + (hand === 1 ? 'it is.' : 'they are.') : 'All the media on ' + ev.name + ' is ticked Loaded.', '', 6000, { label: 'Undo', run: () => Store.undoStep() });
   },
   /** A button's … menu (3077): Rename, Add pictures…, Slides to pictures… (a deck), Open, Remove…. */
   bdBtnMore(el) {
-    const ev = App.M.eventByKey[el.dataset.event]; if (!ev) return; const bw = C.boardWork(App.M, ev), b = bw.buttons.find(x => x.key === el.dataset.key); if (!b) return;
+    const ev = App.M.eventByKey[el.dataset.event]; if (!ev) return; const bw = C.boardWork(App.M, ev), b = C.boardWorkSized(App.M, ev).buttons.find(x => x.key === el.dataset.key); if (!b) return;
+    const sys = el.dataset.system || '', zw = sys ? C.playbackLoadWork(App.M, ev, sys) : bw, zip = !!zw && !!zw.board && zw.board.kind === 'Board' && zw.buttons.some(x => x.key === b.key);  // Q-172 step 4: from the Media Router, what that system loads
     const one1 = C.boardStillsOnly(App.M, ev), one = b.files.length === 1 ? b.file : null, url = one && (one.url || (one.driveId ? 'https://drive.google.com/file/d/' + encodeURIComponent(one.driveId) + '/view' : ''));
     UI.pop(el, '<button data-act="bdRename" data-keys="' + esc(b.keys.join(',')) + '" data-fid="bd-rename">' + icon('edit', 'ico-sm') + 'Rename…</button>' +
       (one1 ? '' : '<button data-act="bdAttachPop" data-event="' + esc(ev.key) + '" data-button="' + esc(b.label) + '" data-fid="bd-more-pics">' + icon('plus', 'ico-sm') + 'Add pictures…</button>') +  // Q-054: a gym board's button plays one file
       // Q-070: Slideshow or step through… is gone, and a slideshow has no Download (it never goes to Daktronics)
-      (bw.board && bw.board.kind === 'Board' && !b.slideshow && b.files.some(f => f.driveId || f.row['Drive ID']) && !App.readOnly() ? '<button data-act="bdZipPop" data-event="' + esc(ev.key) + '" data-button="' + esc(b.key) + '" data-fid="bd-more-zip">' + icon('down', 'ico-sm') + 'Download only this media</button>' : '') +  // R-94 part 2a (3493)
-      ((BOARD.fitWants(bw, b) || { files: [] }).files.length ? '<button data-act="bdFitPop" data-event="' + esc(ev.key) + '" data-key="' + esc(b.key) + '" data-fid="bd-more-fit">' + icon('board', 'ico-sm') + 'Fit to the board…</button>' : '') +  // R-94 part 2b (3491)
+      (zip && !b.slideshow && b.files.some(f => f.driveId || f.row['Drive ID']) && !App.readOnly() ? '<button data-act="bdZipPop" data-event="' + esc(ev.key) + '"' + (sys ? ' data-system="' + esc(sys) + '"' : '') + ' data-button="' + esc(b.key) + '" data-fid="bd-more-zip">' + icon('down', 'ico-sm') + 'Download only this media</button>' : '') +  // R-94 part 2a (3493)
+      ((BOARD.fitWants(C.boardWorkSized(App.M, ev), b) || { files: [] }).files.length ? '<button data-act="bdFitPop" data-event="' + esc(ev.key) + '" data-key="' + esc(b.key) + '" data-fid="bd-more-fit">' + icon('board', 'ico-sm') + 'Fit to the board…</button>' : '') +  // R-94 part 2b (3491)
       (BOARD.lookNo('event', b) ? '' : BOARD.lookBtn('event', b.key, ev.key, 'bd-more-look', '')) +  // R-94 part 3 (3498): a sponsor's ad only
       (one && !one1 && (one.driveId || one.url) && C.slideDeckLike(one) ? '<button data-act="bdSlidesPop" data-event="' + esc(ev.key) + '" data-key="' + esc(one.key) + '" data-fid="bd-more-slides">' + icon('board', 'ico-sm') + 'Slides to pictures…</button>' : '') +
       (url && !one.demo ? '<a class="pop-a" href="' + esc(url) + '" target="_blank" rel="noopener" data-fid="bd-more-open">' + icon('drive', 'ico-sm') + 'Open</a>' : '') +
@@ -908,7 +916,7 @@ Object.assign(Act, {
   /** R-94 part 2b (3491): Fit to the board… on a button: Fit (the whole picture, black sides; the default) or Fill (the board covered, edges cut).
    * Copies at the board's size go in a For the board folder beside the originals, the button plays them, the originals never change; one Undo. */
   bdFit(el) {
-    const ev = App.M.eventByKey[el.dataset.event]; if (!ev) return; const w = C.boardWork(App.M, ev), b = w.buttons.find(x => x.key === el.dataset.key); if (!b) return;
+    const ev = App.M.eventByKey[el.dataset.event]; if (!ev) return; const w = C.boardWorkSized(App.M, ev), b = w.buttons.find(x => x.key === el.dataset.key); if (!b) return;
     const want = BOARD.fitWants(w, b); if (!want || !want.files.length) return;
     if ([...Store.pending.keys()].some(k => k.indexOf('Event Files\u0001') === 0 || k.indexOf('Boards\u0001') === 0)) { UI.toast('Save first: the app copies the pictures saved on the event.', 'err', 8000); return; }
     if (App.tmp.bdSlidesBusy) { UI.toast('Still making the pictures for ' + App.tmp.bdSlidesBusy + '.', 'err'); return; }
@@ -924,7 +932,7 @@ Object.assign(Act, {
       '<div class="modal-f"><button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="bdFitGo" data-event="' + esc(ev.key) + '" data-key="' + esc(b.key) + '" data-fid="bd-fit-go">Make the copies</button></div>');
   },
   async bdFitGo(el) {
-    const ev0 = App.M.eventByKey[el.dataset.event]; if (!ev0) return; const w = C.boardWork(App.M, ev0), b = w.buttons.find(x => x.key === el.dataset.key); if (!b) return;
+    const ev0 = App.M.eventByKey[el.dataset.event]; if (!ev0) return; const w = C.boardWorkSized(App.M, ev0), b = w.buttons.find(x => x.key === el.dataset.key); if (!b) return;
     const want = BOARD.fitWants(w, b); if (!want || !want.files.length) { UI.closeModal(); return; }
     const mode = ($('input[name="bdFitMode"]:checked') || {}).value === 'fill' ? 'fill' : 'fit', size = want.size;
     UI.closeModal(); App.tmp.bdSlidesBusy = b.label;
@@ -1049,7 +1057,7 @@ Object.assign(Act, {
   bdAttach(el) {
     const what = el.dataset.what || '';  // Q-054: a gym board's still or video: one file, of that kind
     App.tmp.bd = { event: el.dataset.event, button: el.dataset.button || '', what };
-    const i = $('input[type="file"][data-change="bdFiles"]'); if (!i) return;
+    const i = BOARD.fileInput('bdFiles');
     i.multiple = !what; i.accept = what === 'video' ? '.mp4,.mov' : what === 'still' ? 'image/*,.heic,.heif,.pdf' : 'image/*,.heic,.heif,.mp4,.mov,.ppt,.pptx,.pdf';
     i.click();
   },
@@ -1097,7 +1105,7 @@ Object.assign(Act, {
     const ev0 = App.M.eventByKey[evKey], row0 = Store.get('Event Files', key); if (!ev0 || !row0) return;
     if (App.tmp.bdSlidesBusy) { UI.toast('Still making the pictures for ' + App.tmp.bdSlidesBusy + '.', 'err'); return; }
     if ([...Store.pending.keys()].some(k => k.indexOf('Event Files\u0001') === 0)) { UI.toast('Save first: the app reads the deck saved on the event.', 'err', 8000); return; }
-    const bd0 = C.boardWork(App.M, ev0).board, bsz = bd0 && bd0.kind === 'Board' ? C.boardSize(bd0) : null;  // R-94 part 2b (3492): at the board's size when it has one
+    const bd0 = C.boardFitPlace(App.M, ev0), bsz = bd0 && bd0.kind === 'Board' ? C.boardSize(bd0) : null;  // R-94 part 2b (3492): at the board's size when it has one
     // Q-070 (his words, Dec 4: "Use one slide as a still needs to be axed"): where only Daktronics plays, a deck stays on the game as a slideshow, never one slide of it
     if (C.boardStillsOnly(App.M, ev0)) { UI.toast('Only Daktronics plays at the ' + ((App.M.boardByKey[ev0.boardKey] || {}).name || 'board') + ', and a slideshow never goes to it: ' + (row0.Name || 'the deck') + ' stays on this game, not playing.', '', 9000); return; }
     const ok = !o.confirm || await UI.confirm('Slides to pictures','The app makes one picture (' + (bsz ? 'JPG, ' + bsz.w + ' × ' + bsz.h + ', the ' + bd0.name + '’s size' : 'PNG, 1600 pixels wide') + ') of each slide of ' + (row0.Name || 'the deck') + ' in this ' + (ev0.independent ? 'game' : 'event') + '’s folder in Google Drive, and turns the media “' + (row0.Button || row0.Name) + '” into a slideshow of them, in slide order. The deck stays in Drive. About a second a slide; up to ' + C.SLIDES_MAX + ' slides.', 'Make the pictures');
@@ -1219,8 +1227,8 @@ Object.assign(Act, {
     UI.closeModal();
     const rows = C.newEventRows(M, { name, type, date, start: C.isTime(st) ? st : '', end: C.isTime(en) ? en : '', home: '', away: '', venue }, { event: ek, shift: 'none' }, App.now());
     Store.commit('Add ' + name, tx => tx.put('Events', Object.assign(rows.event, { Board: board, 'Board Loaded': false, 'Broadcast Needed': false })));  // never a shift: board work only
-    App.ui.boardKey = ek; App.rebuild(); App.persistUI(); UI.render();
-    UI.toast(name + ' created. Attach the media under Board, and add who sends you the graphics under Contacts.', '', 8000);
+    App.ui.boardKey = ek; if (PBS.on()) { App.ui.pbsGame = ek; PBS.st().unfold = 'game:' + ek; } App.rebuild(); App.persistUI(); UI.render();  // Q-172 step 4: it opens where he made it
+    UI.toast(name + ' created. Add its media, and add who sends you the graphics under Contacts.', '', 8000);
   }
 });
 ['bdLook', 'bdMarkAll', 'bdRemoveGo', 'bdRename', 'bdAttachPop', 'bdSlidesPop', 'bdRemovePop', 'bdClearPop', 'bdAddBtn', 'bdAddGo', 'bdSlides', 'bdRemove', 'bdAttach', 'bdFiles', 'bdAdd', 'bdClear', 'bdBoard', 'bdLoaded', 'bdButton', 'bdOnBoard', 'bdNewBoard', 'bdSet', 'bdSize', 'bdSetActive', 'bdDelBoard', 'bdSeason', 'bdSeasonLoaded', 'bdDelSeason', 'bdNew', 'bdCreate',

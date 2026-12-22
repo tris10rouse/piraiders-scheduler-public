@@ -130,14 +130,16 @@ const PBS = {
       sub: x.set.length ? x.loaded + ' of ' + x.set.length + ' loaded · all season' + (x.left && x.due ? ' · load by ' + C.fmtDate(x.due) : '') : 'No media in it yet',
       chip: x.left && x.due && x.due < M.now.slice(0, 10) ? tag('Overdue', 'bad') : '', zip: x.set.some(y => y.driveId), mail: x.set.length && !x.left,
       mark: ' data-sys="' + esc(b.key) + '" data-board="' + esc(g.board.key) + '" data-sport="' + esc(x.id) + '"', target: ' data-sport="' + esc(x.id) + '" data-system="' + esc(b.key) + '"',
-      open: !x.set.length ? add(x) : '<button class="linkish" data-act="pbsSetOpen" data-sport="' + esc(x.id) + '" aria-expanded="' + (s.setOpen === x.id) + '" data-fid="pbs-ld-' + esc(x.id) + '-open">' + (s.setOpen === x.id ? 'Close the set' : ro ? 'Show the set' : 'Edit the set') + '</button>',
+      open: !x.set.length ? add(x) : PBS.openBtn(x.id, 'the set'),
       edit: x.set.length && s.setOpen === x.id ? PBS.setEdit(x, add(x)) : '',
       ticks: x.set.map(y => tick('bdSeasonLoaded', ' data-key="' + esc(y.key) + '"', 'pbs-ld-' + x.id + '-' + y.key, y.loadedFor === M.year, y.label, !y.url && !y.driveId ? 'No file yet' : C.boardSetUpdated(M, y) ? 'Reload it' : '')).join('') });
     const gameRow = (g, x) => row({ id: x.ev.key, name: x.ev.name, board: x.work.board, fid: 'pbs-ld-' + x.ev.key, left: !x.work.ticked && x.work.left,
       sub: C.fmtDate(x.ev.date) + (x.work.other && x.work.dak ? ' · ' + x.work.other + ' more on other systems' : ''), chip: Views.board.chip(x.status, x.work.fix),
       zip: x.work.board.kind === 'Board' && x.work.buttons.some(y => y.files.some(f => f.driveId || f.row['Drive ID'])), mail: x.work.dak && x.work.loaded,
       mark: ' data-sys="' + esc(b.key) + '" data-board="' + esc(g.board.key) + '" data-event="' + esc(x.ev.key) + '"', target: ' data-event="' + esc(x.ev.key) + '" data-system="' + esc(b.key) + '"',
-      open: '<button class="linkish" data-act="openEvent" data-etab="board" data-event="' + esc(x.ev.key) + '" data-fid="pbs-ld-' + esc(x.ev.key) + '-open">Open ›</button>',
+      open: (x.work.own ? PBS.openBtn(x.ev.key, 'the media') : PBS.addBtn(x.ev)) +
+        '<button class="linkish" data-act="' + (x.ev.boardOnly ? 'pbsGame' : 'openEvent" data-etab="board') + '" data-event="' + esc(x.ev.key) + '" data-fid="pbs-ld-' + esc(x.ev.key) + '-event">Open ›</button>',
+      edit: x.work.own && s.setOpen === x.ev.key ? PBS.gameEdit(x.ev, b.key) : '',
       ticks: x.work.buttons.map(y => tick('bdOnBoard', ' data-keys="' + esc(y.keys.join(',')) + '"', 'pbs-ld-' + x.ev.key + '-' + y.key, y.onBoard, y.label, !y.files.every(f => f.url || f.driveId) ? 'No file yet' : y.updated ? 'Reload it' : '')).join('') });
     const part = g => {
       const p = C.playbackLoadMark(M, b.key, g.board.key), all = !!more[g.board.key], games = all ? g.games : g.games.slice(0, PBS.LOAD_GAMES), rest = g.games.length - games.length;
@@ -161,6 +163,44 @@ const PBS = {
       return Views.board.setCard(b) + (also.length ? '<div class="muted ds-2" data-pbs-shared="' + esc(b.key) + '">' + esc(b.label + ' is shared with ' + also.join(', ') + ': a change here changes it there too.') + '</div>' : '');
     }).join('') + (add ? '<div>' + add + '</div>' : '') + '</div>';
   },
+  /** Opens or closes a set's or a game's media in place, one at a time (st().setOpen: the sport's id or the event's key). */
+  openBtn(id, what) {
+    const on = PBS.st().setOpen === id;
+    return '<button class="linkish" data-act="pbsSetOpen" data-id="' + esc(id) + '" aria-expanded="' + on + '" data-fid="pbs-ld-' + esc(id) + '-open">' + (on ? 'Close ' : App.readOnly() ? 'Show ' : 'Edit ') + what + '</button>';
+  },
+  addBtn(ev) { return App.readOnly() ? '' : '<button class="btn xs" data-act="bdAddBtn" data-event="' + esc(ev.key) + '" data-fid="' + esc('pbs-ld-' + ev.key + '-add') + '" title="' + esc('A graphic, video or slideshow for ' + ev.name + ' only') + '">' + icon('plus', 'ico-sm') + 'Add media…</button>'; },
+  /** Q-172 step 4: a game's own media opened in its To load row or on the game: Library › Board's own cards (Loaded, Fit to the board…, Slides to
+   * pictures…, and …: Rename, Add pictures, Download, Open, Remove), then Add media…. sys: the system it is under; a piece it doesn't load says so. */
+  gameEdit(ev, sys) {
+    const M = App.M, w = C.boardWorkSized(M, ev), here = sys && C.playbackLoadWork(M, ev, sys), name = k => (M.boardByKey[k] || {}).name || k;
+    const away = b => {
+      if (!here || b.slideshow || here.buttons.some(x => x.key === b.key)) return '';
+      const on = C.mediaPlaysOn(M, ev, b).keys.map(name);
+      return '<div class="muted ds-2" data-pbs-away="' + esc(b.key) + '">' + esc(b.label + (on.length ? ' plays on ' + on.join(', ') + ', not here.' : ' is on this game, not playing.')) + '</div>';
+    };
+    const add = PBS.addBtn(ev);
+    return '<div class="stack bd-btns" style="gap:8px" data-pbs-set="' + esc(ev.key) + '">' + w.buttons.map(b => BOARD.card(ev, w, b, { system: sys }) + away(b)).join('') + (add ? '<div>' + add + '</div>' : '') + '</div>';
+  },
+  /** Q-172 step 4: the game's own media, under its systems: how many, Edit the media, Add media…; an Unstaffed event's scoreboard too. */
+  gameMedia(ev) {
+    const w = C.boardWork(App.M, ev), n = w.buttons.length, open = n && PBS.st().setOpen === ev.key;
+    const pick = ev.boardOnly || ev.boardKey ? '<label class="ds-2 pbs-for">Scoreboard ' + BOARD.boardPick(ev.boardKey, 'data-change="bdBoard" data-event="' + esc(ev.key) + '" data-fid="pbs-board" aria-label="Scoreboard"' + (App.readOnly() ? ' disabled' : '')) + '</label>' : '';
+    return '<div class="stack pbs-part" style="gap:8px" data-pbs-own="' + esc(ev.key) + '"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><h3 class="byev-h3">This ' + (ev.boardOnly ? 'event' : 'game') + '’s own media</h3><span class="muted ds-2">' +
+      esc(!n ? 'None yet' : plural(n, 'piece') + (w.dak ? ' · ' + (w.loaded ? w.dak : w.dak - w.left) + ' of ' + w.dak + ' loaded' : '')) + '</span><span class="grow"></span>' + pick + (n ? PBS.openBtn(ev.key, 'the media') : '') + (open ? '' : PBS.addBtn(ev)) + '</div>' +
+      (n ? '' : BUSUAL.line(ev)) + (open ? PBS.gameEdit(ev, '') : '') + '</div>';
+  },
+  /** Q-172 step 4: this school year's Unstaffed events, at any venue (one with no playback system shows nowhere else here): coming, then past
+   * folded (hidden by Hide past games), and New unstaffed event. '' when there are none and no event type for one. */
+  unstaffed() {
+    const M = App.M, ro = App.readOnly(), U = C.playbackUnstaffed(M), hide = !!App.ui.pbsHide;
+    if (!U.coming.length && !U.past.length && !Object.keys(M.types).some(t => M.types[t].board)) return '';
+    const row = ev => '<li class="pbs-gd" data-pbs-un="' + esc(ev.key) + '"><span class="byev-fn"><b>' + esc(ev.name) + '</b><span>' + esc(C.fmtDate(ev.date) + ' · ' + (ev.venue || 'No venue')) + '</span></span>' + Views.board.chip(C.libraryStatus(M, ev, 'board'), C.boardWork(M, ev).fix) +
+      '<button class="btn xs" data-act="pbsGame" data-event="' + esc(ev.key) + '" data-fid="pbs-un-' + esc(ev.key) + '">Open</button></li>';
+    return '<section class="panel" data-pbs-unstaffed><div class="panel-b stack" style="gap:8px"><div class="row" style="gap:8px;align-items:baseline;flex-wrap:wrap"><h2 class="ds-h2">Unstaffed events</h2><span class="muted ds-2">Nothing but media to load: no crew</span><span class="grow"></span>' +
+      (ro ? '' : '<button class="btn sm" data-act="bdNew" data-fid="pbs-un-new">' + icon('plus', 'ico-sm') + 'New unstaffed event</button>') + '</div>' +
+      (U.coming.length ? '<ul class="pbs-gl">' + U.coming.map(row).join('') + '</ul>' : '<p class="muted">None coming.</p>') +
+      (!hide && U.past.length ? '<details class="pbs-past" data-pbs-past' + (App.ui.pbsPastOpen ? ' open' : '') + '><summary class="pbs-when" data-fid="pbs-un-past">Past · ' + U.past.length + '</summary><ul class="pbs-gl">' + U.past.map(row).join('') + '</ul></details>' : '') + '</div></section>';
+  },
   /** A game: the venue's systems across the top with their media (drag between them), what rests on it, and the box for every system. */
   gamePanel(key) {
     const G = C.byEventGame(App.M, key); if (!G) return '';
@@ -172,9 +212,9 @@ const PBS = {
     const rest = G.resting.length ? '<div class="byev-rest" data-pbs-rest><h3 class="byev-h3">On this game, not playing</h3><p class="muted">Kept on the game. Drag one onto a playback system to play it.</p><ul class="byev-fl">' + G.resting.map(x => PBS.item(x, ev.key, '', '')).join('') + '</ul></div>' : '';
     return '<section class="panel pbs-panel' + PBS.unfold('game:' + ev.key) + '" data-pbs-game="' + esc(ev.key) + '" aria-label="' + esc(ev.name) + '"><div class="panel-b stack" style="gap:12px">' +
       '<div class="row" style="gap:8px;align-items:baseline;flex-wrap:wrap"><h2 class="ds-h2">' + esc(ev.name) + '</h2><span class="muted">' + esc(C.fmtDate(ev.date) + ' · ' + ev.venue) + '</span><span class="grow"></span>' +
-      '<button class="linkish" data-act="openEvent" data-etab="board" data-event="' + esc(ev.key) + '" data-fid="pbs-open-event">Open the event ›</button><button class="btn sm" data-act="pbsGameClose" data-fid="pbs-game-close">Close</button></div>' +
-      '<p class="muted">Drop on a playback system for just that one, or on the box below for every one that can play it.</p>' +
-      '<div class="byev-cols">' + cols + '</div>' + rest + (ro ? '' : PBS.zone('game|' + ev.key, 'Drop here for every playback system at ' + ev.venue + ' that can play it')) + '</div></section>';
+      (ev.boardOnly ? '' : '<button class="linkish" data-act="openEvent" data-etab="board" data-event="' + esc(ev.key) + '" data-fid="pbs-open-event">Open the event ›</button>') + '<button class="btn sm" data-act="pbsGameClose" data-fid="pbs-game-close">Close</button></div>' +
+      (G.systems.length ? '<p class="muted">Drop on a playback system for just that one, or on the box below for every one that can play it.</p><div class="byev-cols">' + cols + '</div>'
+        : '<p class="muted">' + (ev.venue ? 'No playback system at ' + esc(ev.venue) + ' yet.' : 'Pick its venue below to see its playback systems.') + '</p>') + rest + (ro || !G.systems.length ? '' : PBS.zone('game|' + ev.key, 'Drop here for every playback system at ' + ev.venue + ' that can play it')) + PBS.gameMedia(ev) + '</div></section>' + (ev.boardOnly ? BOARD.facts(ev) + CT.panel(ev) + FILES.panel(ev) : '');  // Q-172 step 4: an Unstaffed event is edited right here
   },
   /** The media on the right: Find, the kinds, Not on a game (count), Only <the picked bubble>, then each piece once. */
   aside() {
@@ -263,7 +303,7 @@ const PBS = {
     const s = PBS.st();
     PBS.card(null);  // bug-check: the card never outlives the press
     if (s.sel) { s.sel = ''; UI.render(); return true; }
-    const set = $('[data-pbs-set]'); if (set) { Act.pbsSetOpen({ dataset: { sport: set.dataset.pbsSet } }); return true; }
+    const set = $('[data-pbs-set]'); if (set) { Act.pbsSetOpen({ dataset: { id: set.dataset.pbsSet } }); return true; }
     if (App.ui.pbsGame) { Act.pbsGameClose(); return true; }
     if (App.ui.pbsSys) { Act.pbsClose(); return true; }
     return false;
@@ -277,13 +317,13 @@ Object.assign(PBS, {
     if (u.pbsVenue && !V.some(v => v.key === u.pbsVenue)) u.pbsVenue = '';
     if (u.pbsSys && !(PBS.sys(u.pbsSys) && V.some(v => v.key === u.pbsVenue && v.systems.some(b => b.key === u.pbsSys)))) u.pbsSys = '';
     const g = u.pbsGame && App.M.eventByKey[u.pbsGame];
-    if (u.pbsGame && (!g || (u.pbsHide && g.date < App.now().slice(0, 10)) || !C.eventSystems(App.M, g).length)) u.pbsGame = '';
+    if (u.pbsGame && (!g || (u.pbsHide && g.date < App.now().slice(0, 10)) || (!g.boardOnly && !C.eventSystems(App.M, g).length))) u.pbsGame = '';
     const hide = '<button class="btn sm' + (u.pbsHide ? ' on' : '') + '" data-act="pbsHide" aria-pressed="' + !!u.pbsHide + '" data-fid="pbs-hide">Hide past games</button>';
     const lead = V.length ? '<p class="set-lead" data-pbs-lead><b>Every venue’s playback systems.</b> Click a venue, then a system. Drop media on a system, or open a game and drop it on one of its systems.</p>'
       : '<p class="set-lead" data-pbs-lead><b>No playback systems yet.</b> Add them in Settings › General › Playback Systems (Daktronics Playback, NDI Playback Engine, Switcher or Replay) with their venue; they show here by venue.</p>' +
         '<p><button class="btn primary" data-act="go" data-tab="hm-settings" data-ui-hm-set="playback" data-to="[data-bd-boards]" data-fid="pbs-setup">Open Playback Systems settings</button></p>';
     const panel = g && u.pbsGame ? PBS.gamePanel(u.pbsGame) : u.pbsSys ? PBS.sysPanel(PBS.sys(u.pbsSys)) : '';
-    return { hide, body: lead + '<div class="byev"><div class="byev-main">' + (V.length ? PBS.tree(V) + panel : '') + '</div>' + PBS.aside() + '</div>' };  // as By event: the toggle and the media stay before any system is added
+    return { hide, body: lead + '<div class="byev"><div class="byev-main">' + (V.length ? PBS.tree(V) : '') + panel + PBS.unstaffed() + '</div>' + PBS.aside() + '</div>' };  // as By event: the toggle and the media stay before any system is added
   },
   after() {
     PBS.wires(); BOARD.thumbs();
@@ -314,7 +354,7 @@ Object.assign(Act, {
     App.ui.pbsGame = el.dataset.event; App.persistUI(); PBS.st().unfold = 'game:' + el.dataset.event; UI.render();
     const c = $('[data-fid="pbs-game-close"]'); if (c) c.focus({ preventScroll: true });
   },
-  pbsGameClose() { const ev = App.ui.pbsGame; App.ui.pbsGame = ''; App.persistUI(); UI.render(); const b = ev && $('[data-fid="pbs-open-' + cssv(ev) + '"]'); if (b) b.focus(); },
+  pbsGameClose() { const ev = App.ui.pbsGame; App.ui.pbsGame = ''; App.persistUI(); UI.render(); const b = ev && ($('[data-fid="pbs-open-' + cssv(ev) + '"]') || $('[data-fid="pbs-un-' + cssv(ev) + '"]') || $('[data-fid="pbs-ld-' + cssv(ev) + '-event"]')); if (b) b.focus(); },
   /** Q-172 step 2: Mark loaded on a set, a game or a whole scoreboard: one commit, one Undo. */
   pbsLoadMark(el) {
     const d = el.dataset, p = C.playbackLoadMark(App.M, d.sys, d.board, { sport: d.sport, event: d.event }), none = p.noFile ? ' ' + plural(p.noFile, 'piece') + ' with no file yet left as ' + (p.noFile === 1 ? 'it is.' : 'they are.') : '';
@@ -325,7 +365,7 @@ Object.assign(Act, {
   },
   pbsLoadMore(el) { const s = PBS.st(), k = el.dataset.board; s.loadAll = Object.assign({}, s.loadAll, { [k]: !(s.loadAll || {})[k] }); UI.render(); },
   pbsSetOpen(el) {
-    const s = PBS.st(), id = el.dataset.sport; s.setOpen = s.setOpen === id ? '' : id; UI.render();
+    const s = PBS.st(), id = el.dataset.id; s.setOpen = s.setOpen === id ? '' : id; UI.render();
     const b = $('[data-fid="' + cssv('pbs-ld-' + id + '-open') + '"]'); if (b) b.focus();
   },
   pbsHide() { App.ui.pbsHide = !App.ui.pbsHide; App.persistUI(); UI.render(); const b = $('[data-fid="pbs-hide"]'); if (b) b.focus(); },

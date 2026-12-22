@@ -322,7 +322,7 @@ const SPON = {
     return null;
   },
   offPlans(row) {
-    const ev = row && App.M.eventByKey[row['Event Key']]; a = ev ? this.adOf(row) : null;
+    const ev = row && App.M.eventByKey[row['Event Key']], a = ev ? this.adOf(row) : null;
     return a ? C.adOffPlan(App.M, a, [row['Event Key']]).plans : [];
   },
   setGames(adKey, keys, on) {

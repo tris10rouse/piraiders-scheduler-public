@@ -15,7 +15,8 @@
   /** The extension for an attached file's type ('' = not one we take; never a property every object has, like "constructor"). */
   function fileExtFor(mime) { mime = str(mime); return Object.prototype.hasOwnProperty.call(EVENT_FILE_MIMES, mime) ? EVENT_FILE_MIMES[mime] : ''; }
   /** A kind from the list ('' or anything else = Other). */
-  function fileKind(v) { v = norm(v); for (var i = 0; i < FILE_KINDS.length; i++) if (norm(FILE_KINDS[i]) === v) return FILE_KINDS[i]; return 'Other'; }
+  var FILE_KIND_OF = Object.create(null); FILE_KINDS.forEach(function (k) { FILE_KIND_OF[k] = FILE_KIND_OF[norm(k)] = k; });
+  function fileKind(v) { return (typeof v === 'string' && FILE_KIND_OF[v]) || FILE_KIND_OF[norm(v)] || 'Other'; }
   /** A web link the app will open: https only, no spaces or quotes, no user name in it, at most 2,000 characters. */
   function isWebLink(v) { v = str(v); return v.length <= 2000 && /^https:\/\/[^\s<>"'`]+$/i.test(v) && !/^https:\/\/[^\/]*@/i.test(v) && !FILE_CTRL_RE.test(v) && !/%(0[0-9a-f]|1[0-9a-f]|7f)/i.test(v); }  // bug-check: no control characters, even encoded
   /** Control characters, zero-width and direction marks: never in a file's name or link (bug-check: they could add lines to a student's email). */
@@ -68,10 +69,27 @@
     if (fileKind(r.Kind) === 'Media' && ev.independent) return false;
     return !notOurGame({ name: ev.name, away: ev.away, type: ev.type }, M);
   }
-  /** Every row on one game: its own rows, then the recurring rows that fit it. */
+  /** The Event Files rows sorted out once: by game, the ones with a rule, and how many games each file is on. Kept on M.memo when the page
+   * asked for it (App.rebuild sets it, Store._apply drops it on every edit), and only for that very list of rows: a copy of M with other
+   * rows, and the server, which changes rows in place, work it out each time. */
+  function fileIndex(M) {
+    var rows = M.db['Event Files'] || [], memo = M.memo;
+    if (memo && memo.files && memo.files.rows === rows && memo.files.n === rows.length) return memo.files;
+    var ix = { rows: rows, n: rows.length, by: Object.create(null), rules: [], count: Object.create(null), games: new Map() }, seenOn = Object.create(null);
+    rows.forEach(function (r, i) {
+      var ek = str(r['Event Key']), k = fileIdentity(r), x = { i: i, r: r, id: k };
+      if (!ek) { if (fileRule(r)) ix.rules.push(x); return; }
+      (ix.by[ek] = ix.by[ek] || []).push(x);
+      if (!seenOn[k + '|' + ek]) { seenOn[k + '|' + ek] = 1; ix.count[k] = (ix.count[k] || 0) + 1; }  // bug-check: events, not rows  // 2.46.0: an ad's row on its sponsor isn't an event
+    });
+    if (memo) memo.files = ix;
+    return ix;
+  }
+  /** Every row on one game: its own rows and the recurring rows that fit it, in the Sheet's order. */
   function eventFileRows(M, ev) {
     if (!ev) return [];
-    return (M.db['Event Files'] || []).filter(function (r) { return fileKind(r.Kind) !== 'Highlights' && (str(r['Event Key']) === ev.key || fileRuleFits(M, r, ev)); });  // R-161 part 1a: highlights show in the Footage block only
+    var ix = fileIndex(M), rules = ix.rules.filter(function (x) { return fileRuleFits(M, x.r, ev); });
+    return (ix.by[ev.key] || []).concat(rules).sort(function (a, b) { return a.i - b.i; }).map(function (x) { return x.r; }).filter(function (r) { return fileKind(r.Kind) !== 'Highlights'; });  // R-161 part 1a: highlights show in the Footage block only
   }
   /** The games a recurring row is on now, by date. */
   function fileRuleGames(M, r) { return (M.events || []).filter(function (e) { return fileRuleFits(M, r, e); }).sort(function (a, b) { return a.date.localeCompare(b.date) || a.key.localeCompare(b.key); }); }
@@ -105,13 +123,16 @@
   function eventFiles(M, ev) {
     if (!ev) return [];
     var order = function (k) { var i = FILE_KINDS.indexOf(k); return i < 0 ? FILE_KINDS.length : i; };
-    var all = M.db['Event Files'] || [], count = {};
-    var seenOn = {}; all.forEach(function (r) { var k = fileIdentity(r), e = k + '|' + str(r['Event Key']); if (seenOn[e] || !str(r['Event Key'])) return; seenOn[e] = 1; count[k] = (count[k] || 0) + 1; });  // bug-check: events, not rows  // 2.46.0: an ad's row on its sponsor isn't an event
-    var own = {}; all.forEach(function (r) { if (str(r['Event Key']) === ev.key) own[fileIdentity(r)] = 1; });
-    return eventFileRows(M, ev).filter(function (r) { if (str(r['Event Key'])) return true; var k = fileIdentity(r); if (own[k]) return false; own[k] = 1; return true; }).map(function (r) {  // bug-check: two rules for one file list it once  // R-125 part 4b: a game that has its own copy shows that one
+    var ix = fileIndex(M), count = ix.count, kept = M.memo && ix.games.get(ev);
+    if (kept) return kept.map(function (f) { return Object.assign({}, f); });
+    var own = {}; (ix.by[ev.key] || []).forEach(function (x) { own[x.id] = 1; });
+    var out = eventFileRows(M, ev).filter(function (r) { if (str(r['Event Key'])) return true; var k = fileIdentity(r); if (own[k]) return false; own[k] = 1; return true; }).map(function (r) {  // bug-check: two rules for one file list it once  // R-125 part 4b: a game that has its own copy shows that one
       var id = str(r['Drive ID']), rule = str(r['Event Key']) ? null : fileRule(r);
       return { key: str(r['File Key']), kind: fileKind(r.Kind), name: str(r.Name) || (id ? 'Drive file' : linkName(r.Link)), url: fileLink(r), driveId: id, crew: !rule && bool(r['Crew Can See']), demo: /^demo-/.test(id), same: rule ? 1 : count[fileIdentity(r)] || 1, made: str(r.Notes).indexOf(ROS_MADE_NOTE) === 0, every: rule, row: r };  // 2.39.0: made = the app's run of show or ad copy PDF
     }).sort(function (a, b) { return order(a.kind) - order(b.kind) || a.name.localeCompare(b.name) || a.key.localeCompare(b.key); });
+    if (!M.memo) return out;
+    ix.games.set(ev, out);
+    return out.map(function (f) { return Object.assign({}, f); });  // a copy each time: a caller may add to what it gets
   }
   /** 2.95.3 (R-119 #11, 2458): what a file row is at a glance, for its icon and colour on the Files tab: video, graphic or audio (a Media file
    * by Plays as, or by its name when Plays as is blank), script (a Script, or a Media read), run of show (the PDF and its Rundown rows), or

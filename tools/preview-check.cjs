@@ -41,6 +41,13 @@ async function verify(browser, file) {
       Act.hypeOpen(); const says = document.querySelector('[data-hype-spirit]').textContent; Act.hypeUse();
       return [before, kept, says, plays()];
     }), ['Not in the Media Router yet', true, 'Plays at every East home football game, also ones added later', '2 home games to come, next Sep 25']);
+    // A file added to a game is there at once: inside the same edit, after it, and gone again with Undo (what the page keeps per model is dropped)
+    assert.deepEqual(await page.evaluate(() => {
+      const ev = App.M.events[0], n = () => C.eventFiles(App.M, App.M.eventByKey[ev.key]).length, out = [n()];
+      Store.commit('check', tx => { tx.put('Event Files', C.eventFileRow({ key:'EFCHECK', year:App.M.year, event:ev.key, kind:'Script', name:'Check script', driveId:'fake-check', now:App.now() })); out.push(n()); });
+      out.push(n()); Store.undoStep(); out.push(n());
+      return out.map(x => x - out[0]);
+    }), [0, 1, 1, 0]);
     assert.deepEqual(errors, []);
     console.log('Offline preview passed', file);
   } finally { await page.close(); }

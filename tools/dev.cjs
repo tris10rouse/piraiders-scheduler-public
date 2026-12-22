@@ -52,7 +52,7 @@ function choose(files, quick = false) {
     } else if (quick && /^src\/(?:view-[\w-]+|app-base)\.js$/.test(f) &&
                require('./client.cjs').files.includes(f.slice(4))) {
       client.add(f);
-    } else if (/^tests\/(saves|preview|dev|find|strip)\.test\.cjs$/.test(f)) {
+    } else if (/^tests\/(saves|preview|dev|find|strip|event-files)\.test\.cjs$/.test(f)) {
       tests.add(f);
     } else if (f === 'tools/dev.cjs' || f === 'tools/find.cjs') {
       tests.add('tests/' + path.basename(f, '.cjs') + '.test.cjs');

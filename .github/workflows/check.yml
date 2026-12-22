@@ -70,17 +70,8 @@ jobs:
         run: |
           test ! -e src/demo-data.js
           npm run package
-      - name: Keep the package for release
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@v4
-        with:
-          name: package
-          path: dist/PiRaiders_v2_package_*.zip
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 7
   release:
-    # A new version on main becomes a ZIP on the packages branch, where the Zip Puller finds it.
+    # Notes waiting in docs/changes become the next version. A version not on the packages branch yet goes there, where the Zip Puller finds it.
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: [test, package]
     runs-on: ubuntu-latest
@@ -89,8 +80,31 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
         with:
-          name: package
-          path: package
-      - run: bash tools/publish-package.sh package/PiRaiders_v2_package_*.zip
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/src/demo-data.js
+            !/tests/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install openpyxl==3.1.5
+      - name: Pick the version and build its package
+        id: version
+        run: |
+          test ! -e src/demo-data.js
+          version=$(node tools/release-version.cjs)
+          npm run package
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Save the version on main and publish the ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config credential.helper '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
+          bash tools/release.sh "$VERSION" dist/PiRaiders_v2_package_*.zip

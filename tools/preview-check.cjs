@@ -160,6 +160,13 @@ async function sponsorGames(browser, file) {
     await page.click('[data-act="spPickSchool"][data-v=""]'); await page.click('[data-act="spPickView"][data-v="list"]');
     assert.deepEqual(await page.$$eval('[data-change="spPickGame"]', x => x.map(e => e.checked)), [true, false, false, true]);
     await page.click('[data-act="spGameOff"][data-event="CK4"]'); assert.equal(await says(), '1000');
+    // on a game with no playback copy (from before the two were kept together): the page says so and one press fixes it
+    await page.evaluate(() => { const ad = SPON.ad('CKAD'); Store.commit('check', tx => tx.put('Event Files', C.adOnGameRows(App.M, ad, ['CK2'], () => 'CKOLD', App.now())[0])); });
+    assert.equal(await says(), '1apart00'); await page.click('[data-act="spPickBare"]'); assert.equal(await says(), '1100'); assert.equal(await page.locator('[data-sp-pick-bare]').count(), 0);
+    // a slideshow that has the ad's picture in it isn't the ad: removing one never takes the other
+    assert.deepEqual(await page.evaluate(() => { const year = App.M.year, row = (key, name, driveId) => Object.assign(C.eventFileRow({ key, year, event:'CK3', kind:'Board', name, driveId, now:App.now() }), { Button:'Loop' });
+      Store.commit('check', tx => { tx.put('Event Files', row('CKS1', '1', 'fake-check-graphic')); tx.put('Event Files', row('CKS2', '2', 'fake-check-other')); }); const n = k => SPON.offPlans(Store.get('Event Files', k)).length;
+      const out = [n('CKS1'), n('CKOLD')]; Store.undoStep(); return out; }), [0, 1]);
     await page.setViewportSize({ width:390, height:844 }); await page.click('[data-act="spPickView"][data-v="dates"]');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'the calendar fits a phone');
     assert.deepEqual(errors, []);

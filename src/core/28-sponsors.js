@@ -125,7 +125,7 @@
     });
     var ruled = adRuleGames(M).byFile;
     var gone = retiredIds(M.settings);  // Q-053: a retired ad shows Retired and is never offered for games again
-    order.forEach(function (g) { var sk = g.split('|')[0], ad = adFromRows(M, groups[g], M.sponsorByKey ? M.sponsorByKey[sk] : null, ruled[adFileId(groups[g][0])]); ad.retired = !!(ad.driveId && gone[ad.driveId]); (by[sk] = by[sk] || []).push(ad); });
+    order.forEach(function (g) { var sk = g.split('|')[0], ad = adFromRows(M, groups[g], M.sponsorByKey ? M.sponsorByKey[sk] : null, ruled[adFileId(groups[g].filter(function (r) { return !str(r['Event Key']); })[0] || groups[g][0])]); ad.retired = !!(ad.driveId && gone[ad.driveId]); (by[sk] = by[sk] || []).push(ad); });
     Object.keys(by).forEach(function (k) { by[k].sort(function (a, b) { return a.name.localeCompare(b.name) || a.key.localeCompare(b.key); }); });
     return by;
   }
@@ -2739,24 +2739,62 @@
     var back = row ? [{ t: 'Training Items', k: str(old['Item Key']), set: { Link: str(old.Link), Title: str(old.Title) }, now: { Link: str(row.Link) } }] : [{ t: 'Training Items', row: old }];
     return [{ id: wid, name: str(old.Title) || 'Training material', what: 'material', label: '', back: back }];
   }
+  /** Another sponsor's ad is this same file (on this game, or with no game given anywhere this year): its playback copies are that sponsor's too. */
+  function adShared(M, ad, evKey) {
+    var id = adFileId(ad && ad.base), mine = {}; if (!id) return false;
+    ad.rows.forEach(function (r) { mine[str(r['File Key'])] = 1; });
+    return (M.db['Event Files'] || []).some(function (r) {
+      return !mine[str(r['File Key'])] && str(r['Sponsor Key']) && fileKind(r.Kind) === 'Media' && adFileId(r) === id && (!str(r['School Year']) || str(r['School Year']) === M.year) && (!evKey || str(r['Event Key']) === evKey);
+    });
+  }
+  /** A group's media changes from today on: the games already played keep what the group put there, as rows of their own. → [row] to add. */
+  function adPastRows(M, ad, key, now) {
+    var id = adFileId(ad && ad.base), today = dayOf(M.now), out = [], evs = []; if (!id || adShared(M, ad)) return out;
+    var rules = byEventRuleList(M).filter(function (x) { return x.files.length === 1 && adFileId(x.rows[0]) === id; }); if (!rules.length) return out;
+    (M.events || []).forEach(function (ev) {
+      if (!isDate(ev.date) || ev.date >= today || !rules.some(function (x) { return byEventGroupFits(M, x.group, ev, x.year); })) return;
+      byEventItems(M, ev).filter(function (it) { return it.rule && it.n === 1 && it.ids.indexOf(id) >= 0; }).forEach(function (it) {
+        var r = it.rows[0], d = mediaPlaysData(byEventCopyData(r.Data), boardDataObj(r.Data)[MEDIA_PLAYS_KEY]), o = mediaOutputsKept(r.Data);
+        Object.keys(o).forEach(function (k) { d = mediaOutputData(d, k, o[k]); });
+        out.push(byEventNewRow({ key: key(), year: str(ev.row['School Year']) || M.year, event: ev.key, kind: r.Kind, name: r.Name, link: r.Link, driveId: r['Drive ID'], now: now, from: r, data: d })); evs.push(ev.key);
+      });
+    });
+    return out.concat(adOnGameRows(M, { base: ad.base, events: ad.rows.map(function (r) { return { key: str(r['Event Key']) }; }) }, evs, key, now));
+  }
+  /** A group's row from today on (its games before that keep their own: adPastRows). */
+  function adRuleFrom(M, data) {
+    var o = boardDataObj(data), g = o[MEDIA_GROUP_KEY], today = dayOf(M.now); if (!g || typeof g !== 'object') return str(data);
+    if (!isDate(dayOf(str(g.from))) || dayOf(str(g.from)) < today) { o[MEDIA_GROUP_KEY] = Object.assign({}, g, { from: today }); return JSON.stringify(o); }
+    return str(data);
+  }
+  /** The systems a copy was put on, when a video takes a picture's place or the other way round: those that play it stay; none left: the usual
+   * ones. "Plays nowhere" (taken off one game of a group) stays. */
+  function adTurnedData(M, data, kind) {
+    var p = boardDataObj(data)[MEDIA_PLAYS_KEY]; if (!Array.isArray(p) || !p.length) return str(data);
+    var left = p.filter(function (k) { var b = M.boardByKey && M.boardByKey[k]; return b && systemCanPlay(b, kind); });
+    return mediaPlaysData(data, left.length ? left : null);
+  }
+  function adWasFields(r, fields) { var o = {}; Object.keys(fields).forEach(function (f) { if (['Picture Info', 'On Board', 'On TriCaster', 'TriCaster Auto'].indexOf(f) < 0) o[f] = str(r[f]); }); return o; }
   /** An ad's copies on playback systems (Board rows), one file each: on its games from a day on (from '': every game), and a group's own
    * (rule: true). Never a slideshow it is one picture of. → [{ row, event, rule }]. */
   function adBoardRows(M, ad, from) {
     var id = adFileId(ad && ad.base), out = [], evs = {}; if (!id) return out;
-    var rowOf = Object.create(null); (M.db['Event Files'] || []).forEach(function (r) { rowOf[str(r['File Key'])] = r; if (fileKind(r.Kind) === 'Board' && str(r['Event Key']) && adFileId(r) === id) evs[str(r['Event Key'])] = 1; });
+    var shared = adShared(M, ad), rowOf = Object.create(null); (M.db['Event Files'] || []).forEach(function (r) { rowOf[str(r['File Key'])] = r; if (fileKind(r.Kind) === 'Board' && str(r['Event Key']) && adFileId(r) === id) evs[str(r['Event Key'])] = 1; });
     Object.keys(evs).forEach(function (k) {
-      var ev = M.eventByKey[k]; if (!ev || (from && isDate(ev.date) && ev.date < from)) return;
+      var ev = M.eventByKey[k]; if (!ev || (from && isDate(ev.date) && ev.date < from) || (shared && adShared(M, ad, k))) return;
       byEventItems(M, ev).filter(function (it) { return !it.rule && it.n === 1 && it.ids.indexOf(id) >= 0; }).forEach(function (it) { it.keys.forEach(function (f) { if (rowOf[f]) out.push({ row: rowOf[f], event: k, rule: false }); }); });
     });
-    byEventRuleList(M).forEach(function (x) { if (x.files.length === 1 && adFileId(x.rows[0]) === id) x.rows.forEach(function (r) { out.push({ row: r, event: '', rule: true }); }); });
+    if (!shared) byEventRuleList(M).forEach(function (x) { if (x.files.length === 1 && adFileId(x.rows[0]) === id) x.rows.forEach(function (r) { out.push({ row: r, event: '', rule: true }); }); });
     return out;
   }
   /** Take an ad off games, everywhere at once: its row on the game (run of show, words, the sponsor's games) and its copy on the game's
-   * playback systems. A game a group's media reaches keeps a copy that plays nowhere, so it stays off. → { plans: [{ ev, plan }], n }. */
+   * playback systems. A game a group's media reaches keeps a copy that plays nowhere, so it stays off. → { plans: [{ ev, plan }], n, no (games it couldn't come off), why }. */
   function adOffPlan(M, ad, keys) {
-    var out = { plans: [], n: 0 }, id = adFileId(ad && ad.base); if (!ad) return out;
+    var out = { plans: [], n: 0, no: 0, why: '' }, id = adFileId(ad && ad.base); if (!ad) return out;
     byEventSelKeys(M, keys).forEach(function (k) {
-      var p = id ? byEventSelRemove(M, [k], [id], true).plans[0] : null, plan = p ? p.plan : { ok: true, add: [], patch: [], remove: [] };
+      var p = id && !adShared(M, ad, k) ? byEventSelRemove(M, [k], [id], true) : null;
+      if (p && p.no) { out.no++; if (!out.why) out.why = p.msg; return; }
+      var plan = p && p.plans[0] ? p.plans[0].plan : { ok: true, add: [], patch: [], remove: [] };
       plan.remove = plan.remove || [];
       ad.rows.forEach(function (r) { if (str(r['Event Key']) === k && plan.remove.indexOf(str(r['File Key'])) < 0) plan.remove.push(str(r['File Key'])); });
       if (plan.add.length || plan.patch.length || plan.remove.length) { out.plans.push({ ev: k, plan: plan }); out.n++; }
@@ -2764,16 +2802,20 @@
     return out;
   }
   /** Put an ad on games, everywhere at once: as a drop on each game in the Media Router. A read, a game already played, or a game with no
-   * playback system that takes it gets the ad's row alone. → { plans: [{ ev, plan }], n, no (games whose playback systems couldn't take it), why }. */
-  function adOnPlan(M, ad, keys) {
+   * playback system that takes it gets the ad's row alone. → { plans: [{ ev, plan }], n, no (games whose playback systems couldn't take it), why }.
+   * taken: one {} for several ads in one save, so two with one name never become a slideshow. */
+  function adOnPlan(M, ad, keys, taken) {
     var out = { plans: [], n: 0, no: 0, why: '' }, today = dayOf(M.now), screen = ad && ad.playsAs !== 'Read' && ad.playsAs !== 'Audio' && !!adFileId(ad.base);
     if (!ad) return out;
-    var media = screen ? byEventMedia(M).filter(function (m) { return m.ad && m.ad.key === ad.adKey; })[0] : null, have = {};
+    var all = screen ? byEventMedia(M) : [], have = {}, media = all.filter(function (m) { return m.ad && m.ad.key === ad.adKey; })[0];
+    if (!media && (media = all.filter(function (m) { return m.ids.length === 1 && m.ids[0] === adFileId(ad.base); })[0])) media = Object.assign({}, media, { ad: { key: ad.adKey, sponsor: ad.sponsorName } });  // the same file is another sponsor's ad too
     ad.events.forEach(function (e) { have[e.key] = 1; });
     byEventSelKeys(M, keys).forEach(function (k) {
       var ev = M.eventByKey[k], plan = null; if (ev.independent || ev.cancelled || ev.old) return;
       if (media && ev.date >= today && eventSystems(M, ev).some(function (s) { return boardHasCourier(s) && systemCanPlay(s, media.kind); })) {
         var p = byEventDrop(M, k, media, '');
+        var at = k + '|' + norm(media.label);
+        if (p.ok && p.add.length && taken) { if (taken[at]) p = { ok: false, msg: 'Two of these ads are called ' + media.label + '. Rename one of them first.' }; else taken[at] = 1; }
         if (p.ok) plan = p; else { out.no++; if (!out.why) out.why = p.msg; }
       }
       if (!plan) plan = { ok: true, add: [], patch: [] };
@@ -2803,7 +2845,7 @@
     (keys || []).forEach(function (k) { want[str(k)] = 1; }); games.forEach(function (g) { if (g.has) has[g.key] = 1; });
     var on = games.filter(function (g) { return want[g.key] && !g.has; }).map(function (g) { return g.key; }), off = Object.keys(has).filter(function (k) { return !want[k]; });
     var out = adPlanOps(M, (off.length ? adOffPlan(M, ad, off).plans : []).concat(on.length ? adOnPlan(M, ad, on).plans : []), key, now);
-    out.on = on; out.off = off; return out;
+    out.on = on; out.off = off; return out;  // a caller that needs why something couldn't go on or off: adOnPlan and adOffPlan say it
   }
   /** Every row that has an ad on something from a day on: its games, its copies on their playback systems and its groups. from '': the ad
    * itself too (Remove). → [File Key]. */
@@ -2828,27 +2870,29 @@
   }
   function isOwnSchool(M, ev, want, cross) { return !want || norm(ev.home) === norm(want) || (cross && norm(crossSchoolOf(M, ev.away, ev.home)) === norm(want)); }
   /** Replace… on an ad (rule 3): the new file goes on its sponsor's row, its games still to come and its copies on their playback systems and
-   * groups; the games already played keep the old file (that is what ran). → { patches: [{ key, fields }], retire: [rec] }. M: before the
+   * groups; the games already played keep the old file (that is what ran). → { patches: [{ key, fields }], puts: [row], retire: [rec] }. M: before the
    * change; newId/newLink/mime: the new file. */
-  function adReplacePlan(M, ad, newId, newLink, mime) {
-    var out = { patches: [], retire: [] }; if (!ad) return out;
+  function adReplacePlan(M, ad, newId, newLink, mime, key, now) {
+    var out = { patches: [], puts: [], retire: [] }; if (!ad) return out;
+    if (key) out.puts = adPastRows(M, ad, key, now);  // a group's games already played keep the old file too
     var today = dayOf(M.now), wid = str(ad.driveId), fields = { 'Drive ID': str(newId), Link: isWebLink(newLink) ? str(newLink) : '', 'On TriCaster': false, 'TriCaster Auto': '', 'Picture Info': '' }, back = [];
-    var was = ad.playsAs === 'Video' ? 'Video' : 'Graphic', will = sponsorAdPlaysAs(mime) || was, turned = will !== was;
+    var was = ad.playsAs === 'Video' || mediaKindIn(M, { files: [byEventRowFile(ad.base)] }) === 'video' ? 'Video' : 'Graphic', will = sponsorAdPlaysAs(mime) || was, turned = will !== was;
     if (turned && ad.playsAs !== 'Read') fields['Plays As'] = will;
     ad.rows.forEach(function (r) {
       var ev = M.eventByKey ? M.eventByKey[str(r['Event Key'])] : null;
       if (str(r['Event Key']) && ev && isDate(ev.date) && ev.date < today) return;  // played: keeps the old file
       out.patches.push({ key: str(r['File Key']), fields: fields });
-      if (wid) back.push({ t: 'Event Files', k: str(r['File Key']), set: { 'Drive ID': wid, Link: str(r.Link) }, now: { 'Drive ID': str(newId) } });
+      if (wid) back.push({ t: 'Event Files', k: str(r['File Key']), set: adWasFields(r, fields), now: { 'Drive ID': str(newId) } });
     });
     var own = Object.create(null);
     ad.rows.forEach(function (r) { own[str(r['File Key'])] = true; });
     adBoardRows(M, ad).forEach(function (x) {
       var r = x.row, ev = x.event ? M.eventByKey[x.event] : null, set = { 'Drive ID': fields['Drive ID'], Link: fields.Link, 'Picture Info': '', 'On Board': false }; own[str(r['File Key'])] = true;
       if (ev && isDate(ev.date) && ev.date < today) return;
-      if (turned) { set['Plays As'] = will === 'Video' ? 'Video' : ''; set.Name = str(r.Name).replace(/\.[a-z0-9]{2,5}$/i, ''); set.Data = mediaPlaysData(r.Data, null); }  // a video where a picture was: back to what the game's systems can play
+      if (turned) { set['Plays As'] = will === 'Video' ? 'Video' : ''; set.Name = str(r.Name).replace(/\.[a-z0-9]{2,5}$/i, ''); set.Data = adTurnedData(M, r.Data, will === 'Video' ? 'video' : 'still'); }
+      if (x.rule) set.Data = adRuleFrom(M, set.Data === undefined ? r.Data : set.Data);
       out.patches.push({ key: str(r['File Key']), fields: set });
-      if (wid) back.push({ t: 'Event Files', k: str(r['File Key']), set: { 'Drive ID': wid, Link: str(r.Link) }, now: { 'Drive ID': str(newId) } });
+      if (wid) back.push({ t: 'Event Files', k: str(r['File Key']), set: adWasFields(r, set), now: { 'Drive ID': str(newId) } });
     });
     if (retireIdOk(wid) && wid !== str(newId) &&
         retirementCandidates(M, [wid], function (r) { return own[str(r['File Key'])]; })[wid])
@@ -2861,15 +2905,15 @@
   function adGiveWayPlan(M, sp, newAd, key, now, o) {
     var out = { dels: [], puts: [], retire: [] }; if (!sp || !newAd) return out;
     // o.systems: the playback systems he was asked about: on a game that has one the old ad's own copy comes off (a slideshow it is part of stays).
-    // Not asked: the new ad takes the old one's place on them too (out.swaps)
+    // Not asked: the new ad takes the old one's place on them too (out.swaps). A group's place it always takes, or with o.off (no system ticked for it) the old one just leaves.
     var systems = (o && o.systems) || [], asked = !!(o && o.systems), swap = Object.create(null), gone = {}, today = dayOf(M.now);
-    var newId = str(newAd.driveId), idx = sponsorAdIndex(M), byId = {}, evs = [], seenEv = {}, retired = retiredIds(M.settings);
+    var past = [], newId = str(newAd.driveId), idx = sponsorAdIndex(M), byId = {}, evs = [], seenEv = {}, retired = retiredIds(M.settings);
     (idx[sp.key] || []).forEach(function (ad) {
       if (ad.key === newAd.key || !retireIdOk(ad.driveId) || ad.driveId === newId || retired[ad.driveId]) return;
       var back = [];
       ad.upcoming.forEach(function (e) {
         ad.rows.filter(function (r) { return str(r['Event Key']) === e.key; }).forEach(function (r) { out.dels.push(str(r['File Key'])); back.push({ t: 'Event Files', row: r }); });
-        if (systems.length && eventSystems(M, e).some(function (b) { return systems.indexOf(b.key) >= 0; })) sponsorAdOnBoards(M, e, ad.driveId).forEach(function (it) {
+        if (systems.length && eventSystems(M, e).some(function (b) { return systems.indexOf(b.key) >= 0; }) && !adShared(M, ad, e.key)) sponsorAdOnBoards(M, e, ad.driveId).forEach(function (it) {
           it.keys.forEach(function (k) {
             var r = (M.db['Event Files'] || []).filter(function (x) { return str(x['File Key']) === k; })[0]; if (!r || gone[k]) return;
             gone[k] = 1; out.dels.push(k); back.push({ t: 'Event Files', row: r });
@@ -2877,18 +2921,23 @@
         });
         if (!seenEv[e.key]) { seenEv[e.key] = 1; evs.push(e.key); }
       });
-      if (!asked) adBoardRows(M, ad, today).forEach(function (x) { swap[str(x.row['File Key'])] = x; });
+      adBoardRows(M, ad, today).forEach(function (x) { if (!asked || x.rule) swap[str(x.row['File Key'])] = x; });
+      past = past.concat(adPastRows(M, ad, key, now));
       byId[ad.driveId] = { id: ad.driveId, name: ad.name, what: 'ad', label: sp.name, back: back };
     });
     sponsorRetireAsk(M, sp.key, newId).forEach(function (c) { if (!byId[c.id] && !retired[c.id]) byId[c.id] = { id: c.id, name: c.name, what: 'ad', label: sp.name, back: [] }; });
-    out.puts = adOnGameRows(M, newAd, evs, key, now); out.swaps = [];
-    var put = {}, video = newAd.playsAs === 'Video';
+    out.puts = past.concat(adOnGameRows(M, newAd, evs, key, now)); out.swaps = [];
+    var put = {}, video = newAd.playsAs === 'Video', rules = byEventRuleList(M);
     Object.keys(swap).forEach(function (k) {  // one copy per game (or group): a second old ad's copy goes
       var x = swap[k], r = x.row, at = x.event || 'rule:' + str(r.Data), wasVideo = mediaKindIn(M, { files: [byEventRowFile(r)] }) === 'video'; gone[k] = 1;
-      if (put[at] || !newId) { out.dels.push(k); byId[str(r['Drive ID'])].back.push({ t: 'Event Files', row: r }); return; }
+      if (put[at] || !newId || (x.rule && o && o.off)) { out.dels.push(k); byId[str(r['Drive ID'])].back.push({ t: 'Event Files', row: r }); return; }
       put[at] = 1;
-      out.swaps.push({ key: k, fields: { 'Drive ID': newId, Link: str(newAd.base.Link), Name: newAd.name, Button: newAd.name.slice(0, 60), 'Picture Info': '', 'On Board': false, 'Plays As': video ? 'Video' : '', Data: video === wasVideo ? str(r.Data) : mediaPlaysData(r.Data, null) } });
-      byId[str(r['Drive ID'])].back.push({ t: 'Event Files', k: k, set: { 'Drive ID': str(r['Drive ID']), Link: str(r.Link), Name: str(r.Name), Button: str(r.Button), 'Plays As': str(r['Plays As']) }, now: { 'Drive ID': newId } });
+      // another piece with the new name there: the old button name stays, or the two would become one slideshow
+      var name = newAd.name.slice(0, 60), other = x.rule ? rules.some(function (y) { return y.rows.indexOf(r) < 0 && norm(y.label) === norm(name); })
+        : byEventItems(M, M.eventByKey[x.event]).some(function (it) { return it.keys.indexOf(k) < 0 && norm(it.label) === norm(name); });
+      var data = video === wasVideo ? str(r.Data) : adTurnedData(M, r.Data, video ? 'video' : 'still'), fields = { 'Drive ID': newId, Link: str(newAd.base.Link), Name: newAd.name, Button: other ? str(r.Button) || str(r.Name).slice(0, 60) : name, 'Picture Info': '', 'On Board': false, 'Plays As': video ? 'Video' : '', Data: x.rule ? adRuleFrom(M, data) : data };
+      out.swaps.push({ key: k, fields: fields });
+      byId[str(r['Drive ID'])].back.push({ t: 'Event Files', k: k, set: adWasFields(r, fields), now: { 'Drive ID': newId } });
     });
     var candidates = retirementCandidates(M, Object.keys(byId), function (r) {
       if (str(r['Sponsor Key']) === sp.key && fileKind(r.Kind) === 'Media') return true;

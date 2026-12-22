@@ -122,3 +122,69 @@ test('an ad says whether it is sponsored or in district', () => {
   const D = { ...M.db, Sponsors:[{ ...M.db.Sponsors[0], Kind:'Organization' }] };
   assert.equal(C.byEventMedia(C.buildModel(D, { year:YEAR, now:NOW })).find(m => m.ad).ad.what, 'In-district ad');
 });
+
+/* ---- what the review of this change found */
+const FOOTBALL = { sport:'Football', school:'', gender:'' };
+const onSport = M => save(M, [{ ev:'', plan:C.byEventGroupDrop(M, FOOTBALL, media(M)) }]);
+const LATER = '2026-09-28T09:00';  // G1 has been played
+const at = (M, now) => C.buildModel(M.db, { year:YEAR, now });
+const applyAt = (M, o, now) => at(apply(M, { puts:o.puts || [], patches:o.patches || o.swaps || [], dels:o.dels || [] }), now);
+const boards = (M, k) => C.byEventGame(M, k).items.map(x => [x.label, x.n, x.ids]);
+
+test('two sponsors with one file: one’s ad comes off, is replaced or removed without the other’s', () => {
+  let M = build([AD, { ...AD, 'File Key':'BAD', 'Ad Key':'BAD', 'Sponsor Key':'B', Sponsor:'Oak Bank' }]);
+  const adOf = k => C.sponsorAdIndex(M)[k][0], has = k => adOf(k).events.map(e => e.key).join();
+  M = save(M, C.adOnPlan(M, adOf('A'), ['G1']).plans); M = save(M, C.adOnPlan(M, adOf('B'), ['G1', 'G2']).plans);
+  assert.deepEqual([has('A'), has('B')], ['G1', 'G1,G2']); assert.equal(says(M, 'G2')[2], ON('fake-file-old')[2], 'the second sponsor’s is on the scoreboards too');
+  const board = M.db['Event Files'].find(r => r.Kind === 'Board' && r['Event Key'] === 'G1')['File Key'];
+  assert.ok(!C.adGoneKeys(M, adOf('A'), '').includes(board)); assert.ok(!C.adReplacePlan(M, adOf('A'), 'fake-file-new', '', 'image/png').patches.some(p => p.key === board));
+  M = save(M, C.adOffPlan(M, adOf('A'), ['G1']).plans);
+  assert.deepEqual([has('A'), has('B'), says(M, 'G1')[2]], ['', 'G1,G2', ON('fake-file-old')[2]]);
+});
+
+test('an ad on a whole sport: a replace, a new upload or an inactive sponsor leaves the games already played as they were', () => {
+  let M = onSport(build([AD]));
+  M = at(build(M.db['Event Files'].filter(r => !(r.Kind === 'Media' && r['Event Key']))), LATER);  // reached by the group alone
+  assert.deepEqual([says(M, 'G1'), says(M, 'G2')], [ON('fake-file-old'), ON('fake-file-old')]);
+  const R = applyAt(M, C.adReplacePlan(M, theAd(M), 'fake-file-new', '', 'image/png', key, LATER), LATER);
+  assert.deepEqual([says(R, 'G1')[0], says(R, 'G1')[2]], ['fake-file-old', ON('fake-file-old')[2]]); assert.deepEqual(says(R, 'G2'), ON('fake-file-new'));
+  const I = applyAt(M, { puts:C.adPastRows(M, theAd(M), key, LATER), dels:C.adGoneKeys(M, theAd(M), '2026-09-28') }, LATER);
+  assert.deepEqual([says(I, 'G1'), says(I, 'G2')], [ON('fake-file-old'), OFF]);
+  const N = at(build(M.db['Event Files'].concat({ ...AD, 'File Key':'NEW', 'Ad Key':'NEW', Name:'Smile two', 'Drive ID':'fake-file-new' })), LATER), nu = C.sponsorAdIndex(N).A.find(a => a.key === 'NEW');
+  for (const o of [undefined, { systems:['DAK', 'NDI'] }, { systems:['DAK', 'NDI'], off:true }]) {
+    const p = C.adGiveWayPlan(N, N.sponsorByKey.A, nu, key, LATER, o), W = applyAt(N, p, LATER);
+    assert.deepEqual([says(W, 'G1')[0], says(W, 'G1')[2]], ['fake-file-old', ON('fake-file-old')[2]]);
+    assert.deepEqual([says(W, 'G2')[0], says(W, 'G2')[2]], ['fake-file-new', o && o.off ? '' : ON('fake-file-new')[2]]);
+    assert.deepEqual(p.retire.map(x => x.id), ['fake-file-old']);
+  }
+});
+
+test('a video in a picture’s place stays off the games it was taken off', () => {
+  let M = onSport(build([AD])); M = save(M, C.adOffPlan(M, theAd(M), ['G1']).plans); assert.deepEqual(says(M, 'G1'), OFF);
+  M = patch(M, C.adReplacePlan(M, theAd(M), 'fake-file-video', '', 'video/mp4').patches);
+  assert.deepEqual([says(M, 'G1'), says(M, 'G2')], [OFF, ['fake-file-video', true, 'DAK:id:fake-file-video']]);
+});
+
+test('two pieces with one name never become a slideshow', () => {
+  const two = build([AD, { ...AD, 'File Key':'VID', 'Ad Key':'VID', 'Drive ID':'fake-file-video', 'Plays As':'Video' }]), taken = {};
+  const plans = C.sponsorAdIndex(two).A.map(a => C.adOnPlan(two, a, ['G1'], taken));
+  assert.equal(plans[0].no + plans[1].no, 1); const M = save(two, plans[0].plans.concat(plans[1].plans)); assert.deepEqual(boards(M, 'G1').map(x => x[1]), [1]);
+  let N = build([AD]); N = save(N, C.adOnPlan(N, theAd(N), ['G1']).plans);
+  N = build(N.db['Event Files'].concat({ 'File Key':'HY', 'School Year':YEAR, 'Event Key':'G1', Kind:'Board', Name:'Smile two', Button:'Smile two', 'Drive ID':'fake-file-hype' }, { ...AD, 'File Key':'NEW', 'Ad Key':'NEW', Name:'Smile two', 'Drive ID':'fake-file-new' }));
+  N = applyAt(N, C.adGiveWayPlan(N, N.sponsorByKey.A, C.sponsorAdIndex(N).A.find(a => a.key === 'NEW'), key, NOW), NOW);
+  assert.deepEqual(boards(N, 'G1').map(x => x[1]), [1, 1]);
+});
+
+test('restoring a replaced ad brings back what it was, not only its file', () => {
+  let M = build([AD]); M = save(M, C.adOnPlan(M, theAd(M), ['G1']).plans);
+  const p = C.adReplacePlan(M, theAd(M), 'fake-file-video', '', 'video/mp4'), after = patch(M, p.patches), back = C.retireRestoreOps(after.db, p.retire[0]);
+  const R = patch(after, back.ops.map(o => ({ key:o.k, fields:o.fields })));
+  assert.deepEqual(says(R, 'G1'), ON('fake-file-old')); assert.equal(theAd(R).playsAs, 'Graphic');
+});
+
+test('a game’s row ahead of the ad’s own still counts the sport’s games, and an untick that can’t be done says why', () => {
+  let M = onSport(build([AD])); M = patch(build([{ ...AD, 'File Key':'P1', 'Event Key':'G0' }].concat(M.db['Event Files'])), C.adReplacePlan(M, theAd(M), 'fake-file-new', '', 'image/png').patches);
+  const more = apply(M, { puts:[], patches:[], dels:[] }, EVENTS.concat(game('G9','2026-10-23'))); assert.deepEqual(says(more, 'G9'), ON('fake-file-new'));
+  const own = onSport(build([AD])), clash = build(own.db['Event Files'].concat({ 'File Key':'HY', 'School Year':YEAR, 'Event Key':'G1', Kind:'Board', Name:'Smile', Button:'Smile', 'Drive ID':'fake-file-hype' }));
+  const p = C.adOffPlan(clash, theAd(clash), ['G1']); assert.deepEqual([p.plans, p.no], [[], 1]); assert.match(p.why, /already has other media called Smile/);
+});

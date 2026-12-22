@@ -524,7 +524,7 @@ Object.assign(Act, {
     const plan = C.filesPutPlan(App.M, rows, keys), many = rows.length > 1; if (!plan.length) return;  // R-125 part 4a: a game gets only the files it doesn't have
     const used = [], now = App.now(), ads = {};  // a sponsor's ad goes on as from its sponsor's page: its playback systems too
     const rest = plan.filter(p => { const a = C.fileKind(p.row.Kind) === 'Media' && p.row['Sponsor Key'] ? SPON.ad(p.row['File Key']) : null; if (a) (ads[a.key] = ads[a.key] || { a, keys: [] }).keys.push(p.event); return !a; });
-    const adPlans = Object.keys(ads).reduce((x, k) => x.concat(C.adOnPlan(App.M, ads[k].a, ads[k].keys).plans), []);
+    const taken = {}, adPlans = Object.keys(ads).reduce((x, k) => x.concat(C.adOnPlan(App.M, ads[k].a, ads[k].keys, taken).plans), []);
     Store.commit(many ? 'Put ' + plural(rows.length, 'file') + ' on ' + plural(keys.length, 'game') : 'Add “' + (row.Name || 'file') + '” to ' + plural(keys.length, 'event'), tx => { rest.forEach(p => {
       const k = p.event, row = p.row, key = H.newKey('Event Files', used); used.push(key);
       tx.put('Event Files', C.eventFileRow({ key, year: App.M.eventByKey[k].row['School Year'] || App.M.year, event: k, kind: row.Kind, name: row.Name, link: row.Link, driveId: row['Drive ID'], crew: C.bool(row['Crew Can See']), now, from: row }));  // 2.39.1 bug-check: Media settings come along (1142)

@@ -1978,7 +1978,7 @@
   /** Q-172 step 4: he put this piece only on a Switcher or Replay, so it is loaded there by hand, never with the scoreboard's. A game pinned to
    * a Switcher or Replay is that system's own work: nothing on it is set apart. */
   function boardByHandOnly(M, ev, b) {
-    var own = ev && ev.boardKey && M.boardByKey ? M.boardByKey[ev.boardKey] : null; if (own && boardIsMachine(own) && !boardHasCourier(own)) return false;
+    var own = ev && ev.boardKey && M.boardByKey ? M.boardByKey[ev.boardKey] : null; if (own && own.active && boardIsMachine(own) && !boardHasCourier(own)) return false;
     var p = mediaPlaysOn(M, ev, b);
     return p.picked && p.keys.length > 0 && p.keys.every(function (k) { return !boardHasCourier(M.boardByKey[k]); });
   }

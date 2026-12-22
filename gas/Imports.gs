@@ -311,12 +311,12 @@ function calendarAutoCheck_() {
   // 2.16.0 (decision 500): the crew events' counts and the independent games' apart, for each workspace's To-do item.
   var c = Core.importCounts(items, 'crew'), ci = Core.importCounts(items, 'ind'), failed = r.results.filter(function (x) { return !x.ok; }).length;
   var stale = r.results.filter(function (x) { return x.ok && !x.games && x.note; }).length;  // 2.13.1: a link with nothing this school year
-  var value = now.slice(0, 16) + '|' + c.add + '|' + c.change + '|' + c.cancel + '|' + (r.results.length - failed) + '|' + failed + '|' + stale + '|' + ci.add + '|' + ci.change + '|' + ci.cancel;
+  var tally = { read: r.results.length - failed, failed: failed, stale: stale };
   var lock = dbLock_();
   try {
-    var d = dbRead_(['Settings']);
-    if (!Core.calendarCheckDue(Core.settingsMap(d), dbNow_())) return null;  // the other hourly run did it while this one was reading
-    dbSetting_(d, 'Calendar Check', value);
+    var d = dbRead_(['Settings']), set = Core.settingsMap(d);
+    if (!Core.calendarCheckDue(set, dbNow_())) return null;  // the other hourly run did it while this one was reading
+    dbSetting_(d, 'Calendar Check', Core.calendarCheckValue(set, now, items, tally));
     dbBumpRevision_(d);
     dbWrite_(d, ['Settings']);
   } finally { lock.releaseLock(); }

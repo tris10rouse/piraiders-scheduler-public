@@ -2059,9 +2059,11 @@
   /** The row a game's own media is loaded for: the playback system it is pinned to (a Switcher or Replay: null, loaded by hand), else its scoreboard. */
   function playbackLoadPlace(M, ev) {
     var own = ev && ev.boardKey && M.boardByKey ? M.boardByKey[ev.boardKey] : null;
-    if (own && boardIsMachine(own)) return own.active && boardHasCourier(own) ? own : null;
+    if (own && own.active && boardIsMachine(own)) return boardHasCourier(own) ? own : null;  // one no longer in use is no pin
     return schoolBoardOf(M, ev);
   }
+  /** A game Hide past games hides. An Unstaffed event with no date yet is still to come. */
+  function playbackPast(ev, today) { return isDate(ev.date) && ev.date < dayOf(today); }
   /** boardWork cut to the media this system loads: what he dragged wins; with nothing dragged, every still and video for a Daktronics, what it can
    * play for an Engine. A slideshow is never loaded by hand. board is the row it is loaded for, picked on the event or not; other: how many
    * pieces play elsewhere; own: how many pieces the game has, slideshows too. null when this system doesn't load the game. Q-172 step 5: key ''
@@ -2128,6 +2130,7 @@
    * event, else one the system it is pinned to Serves, else its venue's. null when it is pinned to a Switcher or Replay, or no scoreboard is there. */
   function boardFitPlace(M, ev) {
     var own = ev && ev.boardKey && M && M.boardByKey ? M.boardByKey[ev.boardKey] : null;
+    var at = own && !own.active ? schoolBoardOf(M, ev) : null; if (at) return at;  // one no longer in use: where it loads now
     if (own && own.kind === 'Board') return own;
     if (own && !boardHasCourier(own)) return null;
     var served = own ? boardServes(M, own.key).map(function (k) { return M.boardByKey[k]; }).filter(function (b) { return b.active; }) : [];

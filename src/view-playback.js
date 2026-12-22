@@ -228,7 +228,7 @@ const PBS = {
     const ev = w.event && M.eventByKey[w.event], set = w.sport && C.boardSportById(M, w.sport);
     if (ev) {
       const L = C.eventSystems(M, ev), v = PBS.venues().find(x => x.systems.some(b => L.indexOf(b) >= 0));
-      ui.pbsGame = ev.key; ui.pbsVenue = v ? v.key : ''; s.setOpen = ev.key; if (ev.date < M.now.slice(0, 10)) ui.pbsHide = false;
+      ui.pbsGame = ev.key; ui.pbsVenue = v ? v.key : ''; s.setOpen = ev.key; if (C.playbackPast(ev, M.now)) ui.pbsHide = false;
       return go('[data-pbs-game="' + cssv(ev.key) + '"]');
     }
     if (set) {
@@ -372,7 +372,7 @@ Object.assign(PBS, {
     if (u.pbsVenue && !V.some(v => v.key === u.pbsVenue)) u.pbsVenue = '';
     if (u.pbsSys && !(PBS.sys(u.pbsSys) && V.some(v => v.key === u.pbsVenue && v.systems.some(b => b.key === u.pbsSys)))) u.pbsSys = '';
     const g = u.pbsGame && App.M.eventByKey[u.pbsGame];
-    if (u.pbsGame && (!g || (u.pbsHide && g.date < App.now().slice(0, 10)))) u.pbsGame = '';
+    if (u.pbsGame && (!g || (u.pbsHide && C.playbackPast(g, App.now())))) u.pbsGame = '';
     const B = C.boardSports(App.M);
     const hide = '<button class="btn sm' + (u.pbsHide ? ' on' : '') + '" data-act="pbsHide" aria-pressed="' + !!u.pbsHide + '" data-fid="pbs-hide">Hide past games</button>';
     const lead = V.length ? '<p class="set-lead" data-pbs-lead><b>Every venue’s playback systems.</b> Click a venue, then a system. Drop media on a system, or open a game and drop it on one of its systems.</p>'

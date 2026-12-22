@@ -1,3 +1,7 @@
+## [2.275.0] – 2026-12-22
+
+**For you:** A sponsor’s page now opens as a profile: its logo, contact and notes, then this year’s media with pictures, the games to come, where it plays next and when. Edit details holds the boxes. Add media… is on the Sponsors list, each card and each profile: paste a Drive link and the app works out whose it is from the file’s name, or asks. It then asks for the name, the words the PA reads, the games, where in the night it plays and which playback systems load it, filling in what the sponsor’s other ads already say. You choose whether it replaces the old ad, which then comes off those games’ playback systems too, and you see what it will do before you add it.
+
 ## [2.274.0] – 2026-12-22
 
 **For you:** Library › Schools has Organize logos…: it puts every school’s logo in one Drive folder, named by its school, mascot and Shorthand, and moves the other files in your logo folders into a To organize folder. You see the full list and tick the folders before anything moves, nothing is deleted, and Undo puts the last run back. Logos folder ↗ then opens it from that page. Download all logos gives you one zip of every logo, named by Shorthand.

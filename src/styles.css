@@ -2095,16 +2095,31 @@ td.eg-tick > .cov-bar { top: 3px; bottom: 3px; }
 .sp-logo-btn { padding: 0; border: 1px dashed transparent; border-radius: 10px; background: transparent; cursor: pointer; line-height: 0; }
 .sp-logo-btn:hover, .sp-logo-btn:focus-visible { border-color: var(--accent); }
 .sp-sec { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
-.sp-h { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
-.sp-h b { font-size: 16px; }
-.sp-h .muted { font-size: 13px; }
+.sp-sec-h { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.sp-sec-h b { font-size: 16px; }
+.sp-sec-h .muted { font-size: 13px; }
 .sp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px 12px; align-items: start; }
 .sp-grid .field { margin: 0; }
 .sp-grid .sp-active { align-self: end; padding-bottom: 8px; }
 .sp-types { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
 .sp-c { display: flex; flex-wrap: wrap; gap: 8px 8px; align-items: center; }
 .sp-c .sp-c-name { flex: 1 1 150px; } .sp-c .sp-c-email { flex: 2 1 200px; } .sp-c .sp-c-workphone { flex: 0 1 140px; }
-.sp-ad { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); }
+.sp-ad { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; gap: 12px; align-items: flex-start; background: var(--surface); }
+.sp-ad-b { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-width: 0; }
+.sp-hero { display: flex; flex-wrap: wrap; gap: var(--sp4); align-items: center; }
+.sp-hero .sp-logo.logo-lg { width: 96px; height: 96px; font-size: 28px; }
+.sp-hero-id { display: flex; flex-direction: column; gap: var(--sp1); flex: 1 1 260px; min-width: 0; }
+.sp-hero-name { margin: 0; font-size: 24px; line-height: 1.2; overflow-wrap: anywhere; }
+.sp-hero-c { display: flex; gap: 8px; align-items: center; font-size: 13px; overflow-wrap: anywhere; }
+.sp-hero-n { font-size: 13px; }
+.sp-hero-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sp-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.sp-fact { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 8px; background: var(--surface-2); min-width: 0; overflow-wrap: anywhere; }
+.sp-fact .muted { font-size: 13px; }
+.sp-more > summary { cursor: pointer; padding: 4px 0; font-weight: 600; }
+.sp-more > summary .muted { font-weight: 400; font-size: 13px; }
+.sp-card-pics { display: flex; flex-wrap: wrap; gap: var(--sp1); align-items: center; }
+.sp-card-chk { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: auto; }
 .sp-ad-l1 { flex-wrap: wrap; gap: 8px 8px; align-items: center; }
 .sp-ad-l1 .sp-ad-name { flex: 1 1 200px; font-weight: 600; }
 .sp-ad .ef-media { padding: 0; margin: 0; }
@@ -2124,10 +2139,14 @@ td.eg-tick > .cov-bar { top: 3px; bottom: 3px; }
 .sp-put-list > * { flex: none; } 
 .sp-wiz-opt { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; min-height: var(--ctl); height: auto; }
 .sp-wiz-opt input { margin-top: 4px; }
+.sp-wiz-words { gap: 8px; align-items: flex-start; flex-wrap: nowrap; }
+.sp-wiz-sum { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--surface-2); font-size: 13px; }
+.sp-wiz-sum dt { color: var(--muted); }
+.sp-wiz-sum dd { margin: 0; overflow-wrap: anywhere; }
 .sp-wiz-optt { gap: 0; }
 .sp-wiz-optt .muted { font-size: 13px; }
 .sp-hist td { vertical-align: top; }
-@media (max-width: 560px) { .sp-c > input, .sp-ad-l1 .sp-ad-name { flex-basis: 100%; } }
+@media (max-width: 560px) { .sp-ad { flex-direction: column; } .sp-ad-b { width: 100%; } .sp-c > input, .sp-ad-l1 .sp-ad-name { flex-basis: 100%; } }
 
 /* ---------- 2.48.0 (R-44): where things live */
 /* The six headings in every Setup's section list (1391); Home › Settings' three. */

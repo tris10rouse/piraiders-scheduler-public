@@ -56,7 +56,7 @@ const SPON = {
     const list = all.filter(s => (f === 'all' || (f === 'inactive' ? !s.active : s.active)) && (!kind || s.kind === kind));
     const seg = (key, cur, opts) => '<span class="seg" role="group" aria-label="Show">' + opts.map(([v, l]) => '<button class="' + (cur === v ? 'on' : '') + '" data-act="' + esc(key) + '" data-v="' + esc(v) + '" aria-pressed="' + (cur === v) + '">' + esc(l) + '</button>').join('') + '</span>';
     const returning = this.returning(idx);
-    const btns = ro ? '' : '<button class="btn sm" data-act="spNew" data-fid="sp-new">' + icon('plus', 'ico-sm') + 'New sponsor</button>' +
+    const btns = ro ? '' : (nAct ? '<button class="btn sm" data-act="spWiz" data-fid="sp-add-any" title="A video, picture or PDF in Drive, or a web page: the app reads it, works out whose it is and asks where it goes, one question at a time">' + icon('drive', 'ico-sm') + 'Add media…</button>' : '') + '<button class="btn sm" data-act="spNew" data-fid="sp-new">' + icon('plus', 'ico-sm') + 'New sponsor</button>' +
       '<button class="btn sm" data-act="spFile" data-fid="sp-file" data-find="Import sponsors" data-find-hint="Add sponsors from a file" title="A CSV, Google Sheet or Excel file with a Name column (and Kind, School, Contact, Email, Work Phone, Notes), from PiRaiders Imports or a link">Import sponsors…</button>' +
       (returning.length ? '<button class="btn sm" data-act="spReturning" data-fid="sp-returning" title="Copy last year’s ads for the active sponsors that have none this year">Copy returning sponsors… (' + returning.length + ')</button>' : '');
     const card = sp => {
@@ -69,7 +69,7 @@ const SPON = {
         '<div class="sp-card-top">' + this.logo(sp, 'logo-md') + '<div class="sp-card-id"><button class="linkish sp-name" data-act="spOpen" data-key="' + esc(sp.key) + '">' + esc(sp.name || '(no name)') + '</button>' +
         '<span class="muted">' + esc(sp.kind + ' · ' + C.sponsorSchoolText(sp)) + '</span></div>' + (sp.active ? '' : tag('Inactive', '')) + '</div>' +
         '<dl class="sp-card-facts"><dt>Games</dt><dd data-sp-games>' + esc(C.sponsorPlays(M, sp, idx).words) + '<span class="muted">' + esc(C.sponsorCovers(sp) + (sp.every ? ' · reminds you' : '')) + '</span></dd>' +
-        '<dt>This year’s ads</dt><dd>' + esc(adsTxt) + '</dd></dl>' + (chk ? '<div class="sp-card-chk">' + chk + '</div>' : '') + '</article>';
+        '<dt>This year’s ads</dt><dd>' + esc(adsTxt) + '</dd></dl>' + this.pics(ads) + (chk || (!ro && sp.active) ? '<div class="sp-card-chk">' + chk + '<span class="grow"></span>' + (ro || !sp.active ? '' : '<button class="btn xs" data-act="spWiz" data-key="' + esc(sp.key) + '" data-fid="sp-' + esc(sp.key) + '-card-add" aria-label="' + esc('Add media for ' + sp.name) + '">' + icon('plus', 'ico-sm') + 'Add media…</button>') + '</div>' : '') + '</article>';
     };
     const body = list.length ? '<div class="sp-cards" data-find-scope="sponsors" data-sp-cards>' + list.map(card).join('') + '</div>'
       : '<div class="empty">' + (all.length ? 'No ' + (f === 'inactive' ? 'inactive ' : '') + (kind ? kind.toLowerCase() + 's' : 'sponsors') + ' here.' : 'No sponsors yet. Add one, or bring in your list with Import sponsors….') + '</div>';
@@ -79,6 +79,9 @@ const SPON = {
       // R-45 part 4b (3741): the explanation folds under How this works (open or shut is kept for the visit: data-set-more)
       '<details class="set-how" data-set-more="sp-how" data-sp-how' + ((App.tmp.setMore || {})['sp-how'] ? ' open' : '') + ' style="margin-top:0"><summary>How this works</summary><div class="note" style="font-size:13px">An ad is a Media file: open a sponsor to add its ads, approve them and put them on games. A sponsor’s page shows where its ads play, dot by dot; <b>In the Media Router</b> on an ad lets you drag it onto games, groups and playback systems. When <b>Remind me when a game that fits is missing its ad</b> is ticked, a game that fits without its ad shows a problem with <b>Add</b> (the app never adds one by itself). The To-do checks each game’s ads ' + plural(C.todoOptions(M.settings).adDays, 'day') + ' before. <b>Inactive</b> keeps a sponsor and its history but takes it off the games to come.</div></details></div></section>';
   },
+  /** An ad's picture (Drive's thumbnail, filled in by BOARD.thumbs), or its kind's icon. */
+  pic(a, small) { return a.driveId ? BOARD.thumb({ driveId: a.driveId, name: a.playsAs === 'Video' ? 'a.mp4' : a.name }, a.name, small) : '<span class="bd-thumb' + (small ? ' sm' : '') + '" role="img" aria-label="' + esc(a.name) + '">' + icon(a.playsAs === 'Read' ? 'doc' : a.playsAs === 'Video' ? 'film' : 'clip', 'ico-sm') + '</span>'; },
+  pics(ads) { return ads.length ? '<div class="sp-card-pics">' + ads.slice(0, 5).map(a => this.pic(a, true)).join('') + (ads.length > 5 ? '<span class="muted">+' + (ads.length - 5) + '</span>' : '') + '</div>' : ''; },
   logo(sp, cls) {
     const l = C.sponsorLogo(sp);
     return l ? '<span class="sp-logo has ' + esc(cls) + '">' + LOGO.img({ name: sp.name }, cls, l) + '</span>' : '<span class="sp-logo ' + esc(cls) + '" aria-hidden="true">' + esc(C.sponsorInitials(sp.name)) + '</span>';
@@ -169,8 +172,7 @@ const SPON = {
     const prev = C.sponsorCopyPlan(M, sp, this.past(sp), idx), canCopy = !ro && prev.ads.some(a => !a.already);
     const adsHtml = (ads.length ? ads.map(a => this.adCard(a, ro)).join('') : '<div class="' + (sp.active && !ro ? 'note warn' : 'muted') + '" data-sp-noad>No ad this year yet.' + (prev.ads.length ? ' Last year’s: ' + esc(prev.ads.map(a => a.name).join(', ')) + '.' : '') + (sp.active && !ro ? ' Add one below so it can go on games' + (canCopy ? ', or Copy ad from last year' : '') + '.' : '') + '</div>') +
       this.unlinked(sp, ro) +
-      (ro ? '' : '<div class="row sp-add" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="spAdAttach" data-key="' + esc(k) + '"' + fid('attach') + ' title="A video (MP4 or MOV, up to 10 MB), a picture or a PDF from this computer">' + icon('plus', 'ico-sm') + 'Attach an ad…</button>' +
-        '<button class="btn sm" data-act="spWiz" data-key="' + esc(k) + '"' + fid('add') + ' title="A Drive file or a web page: it reads the type and length, then asks the name, the words and the games, one at a time">' + icon('drive', 'ico-sm') + 'Add an ad…</button>' +
+      (ro ? '' : '<div class="row sp-add" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="spAdAttach" data-key="' + esc(k) + '"' + fid('attach') + ' title="A video (MP4 or MOV, up to 10 MB), a picture or a PDF from this computer">' + icon('plus', 'ico-sm') + 'Attach from this computer…</button>' +
         '<button class="btn sm" data-act="spAdRead" data-key="' + esc(k) + '"' + fid('read') + ' title="Words the PA reads, with no file">' + icon('doc', 'ico-sm') + 'Add a read…</button>' +
         (canCopy ? '<button class="btn sm primary" data-act="spCopy" data-key="' + esc(k) + '"' + fid('copy') + ' title="Brings last year’s ad, its words and its settings into ' + esc(M.year) + ' in one click">Copy ad from last year</button>' : '') +
         (ads.some(a => a.copy) ? '<button class="btn sm ghost" data-act="spPrint" data-key="' + esc(k) + '"' + fid('print') + '>Print ad copy</button>' : '') + '</div>') +
@@ -180,17 +182,31 @@ const SPON = {
       '<td>' + y.ads.map(a => esc(a.games.length + (y.fits ? ' of ' + y.fits : '') + ' ' + ((y.fits || a.games.length) === 1 ? 'game' : 'games')) + (a.games.length ? ' <span class="muted">(' + esc(a.games.slice(0, 3).map(g => C.fmtDate(g.date, { weekday: false })).join(', ') + (a.games.length > 3 ? '…' : '')) + ')</span>' : '')).join('<br>') + '</td></tr>').join('') + '</tbody></table></div>'
       : '<div class="muted">No earlier years in this workbook yet. From next year, last year’s ads show here and Copy ad from last year brings them back.</div>';
     const ups = C.sponsorUpcomingRows(M, sp, idx).length;
-    const head = '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><button class="btn sm ghost" data-act="spBack" data-fid="sp-back">' + icon('left', 'ico-sm') + 'All sponsors</button>' + this.logoBtn(sp, ro) +
-      '<span style="font-size:20px;font-weight:700">' + esc(sp.name || '(no name)') + '</span>' + tag(sp.kind, 'outline') + (sp.active ? '' : tag('Inactive', '')) + '<span class="grow"></span>' +
-      (!ro && sp.active && cs.some(c => c.active && /@/.test(c.email)) ? this.mailLink(sp, 'year', 'Email about ' + M.year) : '') +
-      (ro || ads.length || hist.length || cs.length ? '' : '<button class="linkish" data-act="spDel" data-key="' + esc(k) + '" title="No ads, history or contacts: it goes. Undo brings it back.">Remove</button>') + '</div>';
-    const sec = (id, title, sub, body) => '<div class="sp-sec" data-sp-sec="' + esc(id) + '"><div class="sp-h"><b>' + esc(title) + '</b>' + (sub ? '<span class="muted">' + esc(sub) + '</span>' : '') + '</div>' + body + '</div>';  // bug-check: the preferences' words are typed text
+    const today = M.now.slice(0, 10), live = ads.filter(a => !a.retired), next = live.reduce((a, x) => a.concat(x.upcoming), []).sort((a, b) => String(a.date).localeCompare(String(b.date)))[0];
+    const lead = cs.find(c => c.active), when = sp.when || ((live.find(a => a.when) || {}).when) || '';
+    const fact = (id, label, big, sub) => '<div class="sp-fact" data-sp-fact="' + id + '"><span class="muted">' + esc(label) + '</span><b>' + esc(big) + '</b>' + (sub ? '<span class="muted">' + esc(sub) + '</span>' : '') + '</div>';
+    const nReady = live.filter(a => a.ready).length, need = []; live.forEach(a => a.missing.forEach(m => { if (need.indexOf(m) < 0) need.push(m); }));
+    const facts = '<div class="sp-facts">' +
+      fact('media', M.year + ' media', !live.length ? 'None yet' : nReady < live.length ? nReady + ' of ' + live.length + ' ready' : live.length > 1 ? 'All ' + live.length + ' ready' : 'Ready', need.length ? need.join(', ') + ' missing' : live.map(a => (a.playsAs || 'Media') + (a.len ? ' ' + a.len : '')).slice(0, 3).join(', ')) +
+      fact('games', 'Games to come', pl.of ? pl.on + ' of ' + pl.of : 'None fit', C.sponsorCovers(Object.assign({}, sp, { when: '' }))) +
+      fact('next', 'Plays next', next ? C.fmtDate(next.date, { weekday: next.date !== today }) : 'Not on a game', next ? next.name : '') +
+      fact('when', 'When it plays', when || 'Where the app puts it', sp.when || !when ? '' : 'from its ad') + '</div>';
+    const head = '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><button class="btn sm ghost" data-act="spBack" data-fid="sp-back">' + icon('left', 'ico-sm') + 'All sponsors</button><span class="grow"></span>' +
+      (ro || ads.length || hist.length || cs.length ? '' : '<button class="linkish" data-act="spDel" data-key="' + esc(k) + '" title="No ads, history or contacts: it goes. Undo brings it back.">Remove</button>') + '</div>' +
+      '<div class="sp-hero">' + this.logoBtn(sp, ro) + '<div class="sp-hero-id"><h2 class="sp-hero-name">' + esc(sp.name || '(no name)') + '</h2>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap">' + tag(sp.kind, 'outline') + '<span class="muted">' + esc(C.sponsorSchoolText(sp)) + '</span>' + (sp.active ? '' : tag('Inactive', '')) + '</div>' +
+      (lead ? '<div class="sp-hero-c" data-sp-hero-contact>' + icon('mail', 'ico-sm') + '<span>' + esc([lead.name, lead.email, lead.row['Work Phone']].filter(Boolean).join(' · ')) + '</span></div>' : '') +
+      (sp.notes ? '<div class="muted sp-hero-n">' + esc(sp.notes) + '</div>' : '') + '</div>' +
+      '<div class="sp-hero-act">' + (ro || !sp.active ? '' : '<button class="btn primary" data-act="spWiz" data-key="' + esc(k) + '"' + fid('add') + ' title="A Drive file or a web page: the app reads its type and length, then asks its name, its words, its games and where it plays, one at a time">' + icon('plus', 'ico-sm') + 'Add media…</button>') +
+      (!ro && sp.active && cs.some(c => c.active && /@/.test(c.email)) ? this.mailLink(sp, 'year', 'Email about ' + M.year) : '') + '</div></div>' + facts;
+    const mk = 'sp-details-' + k, more = '<details class="sp-more" data-set-more="' + esc(mk) + '" data-sp-sec="details"' + ((App.tmp.setMore || {})[mk] ? ' open' : '') + '><summary>' + (ro ? 'Details' : 'Edit details') + ' <span class="muted">name, kind, school, notes, active</span></summary>' + details + '</details>';
+    const sec = (id, title, sub, body) => '<div class="sp-sec" data-sp-sec="' + esc(id) + '"><div class="sp-sec-h"><b>' + esc(title) + '</b>' + (sub ? '<span class="muted">' + esc(sub) + '</span>' : '') + '</div>' + body + '</div>';  // bug-check: the preferences' words are typed text
     return '<section class="panel" data-sp-page="' + esc(k) + '"><div class="panel-b stack" style="gap:12px">' + head +
-      sec('details', 'Details', '', details) + sec('contacts', 'Contacts', 'They live in People › Contacts too', contacts) + sec('prefs', 'Where its ads play', '', prefs) +
-      sec('ads', M.year + ' ads', ads.length ? plural(ads.length, 'ad') + (ups ? ' · on ' + plural(ups, 'game') + ' to come' : '') : '', adsHtml) + sec('history', 'History', '', history) + '</div></section>';
+      more + sec('ads', M.year + ' media', ads.length ? plural(ads.length, 'ad') + (ups ? ' · on ' + plural(ups, 'game') + ' to come' : '') : '', adsHtml) +
+      sec('prefs', 'Where its ads play', '', prefs) + sec('contacts', 'Contacts', 'They live in People › Contacts too', contacts) + sec('history', 'History', '', history) + '</div></section>';
   },
   /** R-181 part 2 (row 24u): On games, not linked yet: files already on games with no sponsor that look like this sponsor's (C.sponsorUnlinked),
-   * each with Make it <sponsor>'s ad (one change, Undo). Shown above Attach an ad… so the same video isn't added a second time. */
+   * each with Make it <sponsor>'s ad (one change, Undo). Shown above Attach from this computer… so the same video isn't added a second time. */
   unlinked(sp, ro) {
     const list = ro || !sp.active ? [] : C.sponsorUnlinked(App.M, sp); if (!list.length) return '';
     const games = u => u.events.slice(0, 3).map(e => C.fmtDate(e.date, { weekday: false }) + ' ' + e.name).join(', ') + (u.events.length > 3 ? ' and ' + (u.events.length - 3) + ' more' : '');
@@ -207,7 +223,7 @@ const SPON = {
       ? '<label class="check sp-ck' + (c.done ? ' on' : '') + '" title="' + esc(c.done ? 'Approved ' + C.fmtDate(a.approved) : 'Tick it once the sponsor (or you) has OK’d it') + '"><input type="checkbox" data-change="spApprove" data-key="' + esc(k) + '" data-fid="sp-ad-' + esc(k) + '-approved"' + (c.done ? ' checked' : '') + dis + '>Approved' + (c.done ? ' ' + esc(C.fmtDate(a.approved, { weekday: false })) : '') + '</label>'      : '<span class="sp-ck' + (c.done ? ' on' : '') + '" title="' + esc(c.id === 'copy' ? 'Ticks itself when Ad copy is filled' : 'Ticks itself when a file is attached or linked') + '">' + (c.done ? '✓ ' : '○ ') + esc(c.label) + '</span>').join('');
     const games = a.events.map(ev => { const row = a.rows.find(x => x['Event Key'] === ev.key);
       return '<span class="sp-game' + (ev.date < today ? ' past' : '') + '">' + H.cov(ev, '') + esc(C.fmtDate(ev.date, { weekday: false }) + ' ' + ev.name) + (ro || !row || ev.date < today ? '' : '<button class="icon-btn xs" data-act="efRemove" data-key="' + esc(row['File Key']) + '" aria-label="' + esc('Remove from ' + ev.name) + '" title="Remove from this game">' + icon('minus', 'ico-sm') + '</button>') + '</span>'; }).join('');
-    return '<div class="sp-ad" data-sp-ad="' + esc(k) + '">' +
+    return '<div class="sp-ad" data-sp-ad="' + esc(k) + '"><div class="sp-ad-pic">' + this.pic(a) + '</div><div class="sp-ad-b">' +
       '<div class="row sp-ad-l1"><input class="inp sm sp-ad-name" value="' + esc(a.name) + '" data-change="spAdName" data-key="' + esc(k) + '" data-fid="sp-ad-' + esc(k) + '-name" maxlength="120" aria-label="Ad name"' + dis + '>' +
         (a.retired ? tag('Retired', 'outline') : a.ready ? tag('Ready', 'ok') : tag(a.missing.join(', ') + ' missing', 'warn')) +  // Q-053
         (noCopy ? '<button class="btn xs" data-act="efAdCopy" data-key="' + esc(k) + '" data-fid="sp-ad-' + esc(k) + '-copy" title="The words the PA reads">Ad copy…</button>' : '') + '<span class="grow"></span>' +  // 2.95.3 (R-119 #6, 2453): beside what's missing
@@ -223,7 +239,7 @@ const SPON = {
         '<input class="inp sm ef-when" value="' + esc(r.When || '') + '" placeholder="When (Halftime…)" data-change="efMedia" data-key="' + esc(k) + '" data-k="When" data-fid="sp-ad-' + esc(k) + '-when" maxlength="80" aria-label="When it plays"' + dis + '>' +
         (noCopy ? '' : '<button class="btn xs ghost" data-act="efAdCopy" data-key="' + esc(k) + '" data-fid="sp-ad-' + esc(k) + '-copy" title="The words the PA reads">' + (a.copy ? 'Ad copy ✓' : 'Ad copy…') + '</button>') + '</div>' +
       '<div class="sp-cks">' + chk + '</div>' +
-      '<div class="sp-games"><span class="muted">' + (a.events.length ? 'On ' + plural(a.events.length, 'game') + ':' : 'Not on a game yet.') + '</span>' + games + '</div></div>';
+      '<div class="sp-games"><span class="muted">' + (a.events.length ? 'On ' + plural(a.events.length, 'game') + ':' : 'Not on a game yet.') + '</span>' + games + '</div></div></div>';
   },
   /** An Outlook link to the sponsor's contacts (1342): kind 'year' (are you back?) or 'hello'. */
   mailLink(sp, kind, label) {
@@ -265,11 +281,12 @@ const SPON = {
   },
 
   wizDraw() {
-    const t = App.tmp.spWiz, M = App.M, sp = t && M.sponsorByKey[t.sponsor]; if (!sp) { App.tmp.spWiz = null; UI.closeModal(); return; }
-    const g = t.got || {}, steps = ['The file', 'Its name', 'Words the PA reads', 'Games', 'Where it plays'], video = C.sponsorAdPlaysAs(g.mime) === 'Video';
+    const t = App.tmp.spWiz, M = App.M, sp = t && M.sponsorByKey[t.sponsor]; if (!t || (!sp && t.step > 1)) { App.tmp.spWiz = null; UI.closeModal(); return; }
+    const g = t.got || {}, sys = sp && t.step > 3 ? SPON.wizSystems(t, sp) : null, steps = ['The file', 'Its name', 'Words the PA reads', 'Games', 'Where it plays'].concat(sys && !sys.length ? [] : ['Playback systems']), video = C.sponsorAdPlaysAs(g.mime) === 'Video';
     let body = '', main = 'Next', act = 'spWizNext';
     if (t.step === 1) body = '<label class="field">Paste the link of the Drive file (a video, a picture or a PDF), or of a web page<input class="inp" data-sp-wiz="url" data-fid="sp-wiz-url" spellcheck="false" autocomplete="off" placeholder="https://drive.google.com/file/d/…" value="' + esc(t.url || '') + '"></label>' +
-      '<div class="muted">The app reads its type and length from Drive, then asks its name, its words and its games.</div>';
+      (t.any ? '<label class="field">Whose is it?<select class="sel" data-sp-wiz="sponsor" data-fid="sp-wiz-sponsor">' + opt('', 'Go by the file’s name', t.sponsor) + (M.sponsors || []).filter(x => x.active).map(x => opt(x.key, x.name, t.sponsor)).join('') + '</select></label>' : '') +
+      '<div class="muted">The app reads its type and length from Drive, then asks its name, its words, its games and where it plays, filling in what it knows.</div>';
     else if (t.step === 2) {
       const ext = (/\.([a-z0-9]{2,5})$/i.exec(String(g.name || '')) || ['', ''])[1].toUpperCase();
       const facts = g.web ? ['A web page'] : [video ? 'Video' : g.mime === 'application/pdf' ? 'PDF' : 'Picture', video ? (g.len || 'length not known yet (Drive is still processing it)') : '', ext].filter(Boolean);
@@ -277,31 +294,65 @@ const SPON = {
         : g.how === 'there' ? 'It’s already in ' + g.where + '; it takes this name.' : g.mine ? 'There’s no media folder this year, so it stays where it is and takes this name.' : 'It stays where it is with its own name: it’s someone else’s, and there’s no media folder this year.';
       body = '<div class="row sp-wiz-file" data-sp-wiz-facts>' + icon(g.web ? 'clip' : video ? 'film' : g.mime === 'application/pdf' ? 'doc' : 'image', 'ico-sm') + '<span class="sp-wiz-fname">' + esc(g.name || g.url || '') + '</span><span class="muted">' + esc(facts.join(' · ')) + '</span></div>' +
         (t.twin ? '<div class="note warn" data-sp-wiz-twin>“' + esc(t.twin.name || 'This file') + '” is already on ' + esc(plural(t.twin.events.length, 'game')) + ' with no sponsor. Make it ' + esc(sp.name) + '’s ad there; it stays where it is in Drive.</div>'
-          : '<label class="field">Name<input class="inp" data-sp-wiz="name" data-fid="sp-wiz-name" maxlength="100" value="' + esc(t.name || '') + '"></label><div class="muted" data-sp-wiz-where>' + esc(where) + '</div>');
+          : '<label class="field">Name<input class="inp" data-sp-wiz="name" data-fid="sp-wiz-name" maxlength="100" value="' + esc(t.name || '') + '"></label>' +
+            (video && !g.len ? '<label class="field">Length<input class="inp sm ef-len" data-sp-wiz="len" data-fid="sp-wiz-len" maxlength="10" placeholder=":30" value="' + esc(t.len || '') + '"><span class="hint">Drive hasn’t read it yet. Type it, or leave it blank.</span></label>' : '') +
+            '<div class="muted" data-sp-wiz-where>' + esc(where) + '</div>');
       if (t.twin) { main = 'Make it ' + sp.name + '’s ad'; act = 'spWizGo'; }
-    } else if (t.step === 3) body = '<label class="field">Words the PA reads <span class="muted" style="font-weight:400">(leave it blank if there are none yet: Ad copy… on the ad adds them later)</span><textarea class="inp" rows="5" autofocus data-sp-wiz="copy" data-fid="sp-wiz-copy" maxlength="2000">' + esc(t.copy || '') + '</textarea></label>';
-    else if (t.step === 5) {
-      const P = SPON.wizSpots(t, sp), groups = {}, n = Object.keys(t.pick).filter(k => t.pick[k]).length;
-      const opt = (v, label, sub) => '<label class="check sp-wiz-opt"><input type="radio" name="spWizWhere" data-change="spWizWhere" value="' + esc(v) + '"' + ((t.where || '') === v ? ' checked' : '') + '><span class="stack sp-wiz-optt"><span>' + esc(label) + '</span>' + (sub ? '<span class="muted">' + esc(sub) + '</span>' : '') + '</span></label>';
+    } else if (t.step === 3) {
+      const W = SPON.wizHints(t, sp).words, from = W.find(w => w.copy === String(t.copy || '').trim());
+      body = '<label class="field">Words the PA reads <span class="muted" style="font-weight:400">(leave it blank if there are none yet: Ad copy… on the ad adds them later)</span><textarea class="inp" rows="5" autofocus data-sp-wiz="copy" data-fid="sp-wiz-copy" maxlength="2000">' + esc(t.copy || '') + '</textarea></label>' +
+        (from ? '<div class="note" data-sp-wiz-from>These are the words from “' + esc(from.from) + '”. Change them if this ad says something else.</div>' : '') +
+        (W.some(w => w !== from) ? '<div class="stack" style="gap:4px"><span class="muted">Words from its other ads:</span>' + W.map((w, i) => w === from || i > 5 ? '' : '<div class="row sp-wiz-words"><button class="btn xs" data-act="spWizWords" data-i="' + esc(String(i)) + '" data-fid="sp-wiz-words-' + i + '">Use these</button><span class="grow"><b>' + esc(w.from) + '</b> <span class="muted">' + esc(w.copy.length > 140 ? w.copy.slice(0, 140) + '…' : w.copy) + '</span></span></div>').join('') + '</div>' : '');
+    } else if (t.step === 6) {
+      const n = SPON.wizGames(t, sp).length;
+      body = '<div class="muted">Where “' + esc(t.name) + '” is loaded for its ' + esc(plural(n, 'game')) + '. You can change one game later in the Media Router.</div><div class="sp-put-list" data-sp-wiz-sys>' +
+        sys.map(x => '<label class="check sp-wiz-opt"><input type="checkbox" data-change="spWizSys" data-sys="' + esc(x.key) + '"' + (t.sys[x.key] ? ' checked' : '') + '><span class="stack sp-wiz-optt"><span>' + esc(x.name) + '</span><span class="muted">' + esc([x.kind === x.name ? '' : x.kind, 'at ' + plural(x.games, 'game'), x.courier ? '' : 'you load it by hand'].filter(Boolean).join(' · ')) + '</span></span></label>').join('') + '</div>' + SPON.wizSum(t, sp);
+      main = 'Add the ad' + (n ? ' on ' + plural(n, 'game') : ''); act = 'spWizGo';
+    } else if (t.step === 5) {
+      const P = SPON.wizSpots(t, sp), groups = {}, n = SPON.wizGames(t, sp).length;
+      const pickOne = (v, label, sub) => '<label class="check sp-wiz-opt"><input type="radio" name="spWizWhere" data-change="spWizWhere" value="' + esc(v) + '"' + ((t.where || '') === v ? ' checked' : '') + '><span class="stack sp-wiz-optt"><span>' + esc(label) + '</span>' + (sub ? '<span class="muted">' + esc(sub) + '</span>' : '') + '</span></label>';
       P.times.forEach(c => { (groups[c.group] = groups[c.group] || []).push(c); });
       body = '<div class="muted">Where “' + esc(t.name) + '” plays in the night. The run of show, its ad copy and the script check go by it.</div><div class="sp-put-list" data-sp-wiz-places>' +
-        opt('', 'Where the app puts it', P.usual) +
-        (P.rows.length ? '<div class="sp-put-g"><b>A row in the run of show</b></div>' + P.rows.map(r => opt('row:' + r.seg, r.seg, [r.named ? 'names ' + sp.name : 'no file yet', 'on ' + plural(r.games, 'game'), r.took ? 'plays “' + r.took + '” now' : ''].filter(Boolean).join(' · '))).join('') : '') +
-        Object.keys(groups).map(k => '<div class="sp-put-g"><b>' + esc(k === 'During the game' ? 'A time in the game' : k) + '</b></div>' + groups[k].map(c => opt('when:' + c.when, c.label, c.sub)).join('')).join('') +
-        '</div><div class="note" data-sp-wiz-lands>' + SPON.wizLands(t, sp) + '</div>';
-      main = 'Add the ad' + (n ? ' on ' + plural(n, 'game') : ''); act = 'spWizGo';
+        pickOne('', 'Where the app puts it', P.usual) +
+        (P.rows.length ? '<div class="sp-put-g"><b>A row in the run of show</b></div>' + P.rows.map(r => pickOne('row:' + r.seg, r.seg, [r.named ? 'names ' + sp.name : 'no file yet', 'on ' + plural(r.games, 'game'), r.took ? 'plays “' + r.took + '” now' : ''].filter(Boolean).join(' · '))).join('') : '') +
+        Object.keys(groups).map(k => '<div class="sp-put-g"><b>' + esc(k === 'During the game' ? 'A time in the game' : k) + '</b></div>' + groups[k].map(c => pickOne('when:' + c.when, c.label, c.sub)).join('')).join('') +
+        '</div>' + (t.whenFrom && t.where === 'when:' + t.whenAt ? '<div class="muted" data-sp-wiz-when>Picked because “' + esc(t.whenFrom) + '” plays then.</div>' : '') + '<div class="note" data-sp-wiz-lands>' + SPON.wizLands(t, sp) + '</div>' + (sys.length ? '' : SPON.wizSum(t, sp));
+      if (!sys.length) { main = 'Add the ad' + (n ? ' on ' + plural(n, 'game') : ''); act = 'spWizGo'; }
     } else {
       const ch = C.adGameChoices(M, { sponsor: sp.key, events: [] }), fits = ch.filter(c => c.fits), other = ch.filter(c => !c.fits);
-      const others = (SPON.idx()[sp.key] || []).filter(a => a.upcoming && a.upcoming.length).length;
+      const others = SPON.wizOthers(t, sp);
       const line = c => '<label class="check sp-put-row"><input type="checkbox" data-change="spWizPick" data-event="' + esc(c.key) + '"' + (t.pick[c.key] ? ' checked' : '') + '><span class="tnum">' + esc(C.fmtDate(c.date)) + '</span><span>' + esc(c.name) + '</span><span class="muted">' + esc(c.type) + '</span></label>';
-      body = '<div class="muted">' + esc(sp.name) + ': ' + esc(C.sponsorCovers(sp)) + '. Games still to come; the ones that fit are ticked.' + (others ? ' Its other ads give way to this one on games still to come, as when you attach one.' : '') + '</div>' +
+      body = '<div class="muted">' + esc(sp.name) + ': ' + esc(C.sponsorCovers(sp)) + '. Games still to come; the ones that fit are ticked.</div>' +
+        (others.length ? '<label class="check sp-wiz-opt"><input type="checkbox" data-change="spWizReplace"' + (t.replace ? ' checked' : '') + ' data-fid="sp-wiz-replace"><span class="stack sp-wiz-optt"><span>It takes the place of ' + esc(others.map(a => '“' + a.name + '”').join(', ')) + '</span><span class="muted">On games still to come; the old file retires. Untick to keep both.</span></span></label>' : '') +
         '<div class="sp-put-list">' + (fits.length ? '<div class="sp-put-g"><b>Fits</b></div>' + fits.map(line).join('') : '<div class="muted">No game still to come fits its preferences.</div>') +
         (other.length ? '<details' + (fits.length ? '' : ' open') + '><summary>Other events (' + other.length + ')</summary>' + other.map(line).join('') + '</details>' : '') + '</div>';
     }
-    UI.modal('<div class="modal-h"><div class="modal-t">Add an ad: ' + esc(sp.name) + '</div><button class="icon-btn" data-act="closeModal" aria-label="Close"' + (t.busy ? ' disabled' : '') + '>' + icon('x') + '</button></div>' +
+    UI.modal('<div class="modal-h"><div class="modal-t">Add media' + (sp ? ': ' + esc(sp.name) : '') + '</div><button class="icon-btn" data-act="closeModal" aria-label="Close"' + (t.busy ? ' disabled' : '') + '>' + icon('x') + '</button></div>' +
       '<div class="modal-b stack" data-sp-wiz="' + esc(String(t.step)) + '"><div class="muted sp-wiz-step">Step ' + t.step + ' of ' + steps.length + ' · ' + esc(steps[t.step - 1]) + '</div>' + body + (t.err ? '<div class="note bad" data-sp-wiz-err>' + esc(t.err) + '</div>' : '') + '</div>' +
       '<div class="modal-f">' + (t.step > 1 ? '<button class="btn" data-act="spWizBack" data-fid="sp-wiz-back"' + (t.busy ? ' disabled' : '') + '>' + icon('left', 'ico-sm') + 'Back</button>' : '') + '<span class="grow"></span><button class="btn" data-act="closeModal"' + (t.busy ? ' disabled' : '') + '>Cancel</button>' +
       '<button class="btn primary" data-act="' + esc(act) + '" data-fid="sp-wiz-go"' + (t.busy ? ' disabled' : '') + '>' + esc(t.busy || main) + '</button></div>', t.step >= 4 || t.busy ? { wide: t.step >= 4, sticky: !!t.busy } : undefined);
+  },
+  /** The sponsor's other ad files this year (what a new ad takes the place of). */
+  wizOthers(t, sp) { return (SPON.idx()[sp.key] || []).filter(a => a.driveId && !a.retired && a.driveId !== (t.got || {}).id); },
+  wizHints(t, sp) { return C.sponsorAdHints(App.M, sp, this.past(sp), { name: t.name, playsAs: C.sponsorAdPlaysAs((t.got || {}).mime) }); },
+  /** The games it goes on: the ticked ones, and the ones its other ads give up to it. */
+  wizGames(t, sp) {
+    const out = Object.keys(t.pick).filter(k => t.pick[k]);
+    if (t.replace) this.wizOthers(t, sp).forEach(a => a.upcoming.forEach(e => { if (out.indexOf(e.key) < 0) out.push(e.key); }));
+    return out;
+  },
+  /** The systems at the picked games; t.sys keeps what he ticked, and starts as the app would do it. */
+  wizSystems(t, sp) {
+    const g = t.got || {}, L = C.sponsorAdSystems(App.M, sp, { events: this.wizGames(t, sp), mime: g.mime, web: g.web });
+    L.forEach(x => { if (t.sys[x.key] === undefined) t.sys[x.key] = x.on; });
+    return L;
+  },
+  /** What Add the ad will do, in one list. */
+  wizSum(t, sp) {
+    const g = t.got || {}, n = this.wizGames(t, sp).length, others = t.replace ? this.wizOthers(t, sp) : [], len = g.len || t.len;
+    const li = [['File', '“' + t.name + '”' + (len ? ' (' + len + ')' : '') + (g.how === 'move' ? ', moved into ' + g.where : g.how === 'copy' ? ', copied into ' + g.where : g.how === 'there' ? ', in ' + g.where : '')],
+      ['Words', String(t.copy || '').trim() ? 'go on the ad copy page' : 'none yet'], ['Games', n ? plural(n, 'game') + ' still to come' : 'none yet'], others.length ? ['Replaces', others.map(a => '“' + a.name + '”').join(', ')] : null].filter(Boolean);
+    return '<dl class="sp-wiz-sum" data-sp-wiz-sum>' + li.map(x => '<dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd>').join('') + '</dl>';
   },
   wizSpots(t, sp) {
     const events = Object.keys(t.pick).filter(k => t.pick[k]), P = C.sponsorAdSpots(App.M, sp, { events }), list = C.videoNames(App.M.settings), words = C.aliasWordsFor(t.name);
@@ -312,7 +363,7 @@ const SPON = {
   wizLands(t, sp) {
     const events = Object.keys(t.pick).filter(k => t.pick[k]), w = t.where || '', g = t.got || {};
     if (!events.length) return 'It’s on no game yet, so it has no place in a run of show until you put it on one.';
-    const L = C.sponsorAdLands(App.M, sp, { name: t.name, mime: g.web ? '' : g.mime, len: g.len, copy: t.copy, events, when: w.indexOf('when:') === 0 ? w.slice(5) : '', row: w.indexOf('row:') === 0 ? w.slice(4) : '' });
+    const L = C.sponsorAdLands(App.M, sp, { name: t.name, mime: g.web ? '' : g.mime, len: g.len || t.len, copy: t.copy, events, keep: !t.replace, when: w.indexOf('when:') === 0 ? w.slice(5) : '', row: w.indexOf('row:') === 0 ? w.slice(4) : '' });
     return '<b>On the run of show:</b> ' + L.map(x => esc((events.length > 1 ? plural(x.games, 'game') + ' ' : '') + x.text)).join('; ') + '.';
   },
   /* ---- Copy ad from last year (1341) and Copy returning sponsors… */
@@ -358,6 +409,7 @@ const SPON = {
  * that fits an Every game that fits sponsor is missing its ad (C.sponsorFillPlan), else New sponsor; the list and a sponsor's page are SPON's. */
 Views['e-sponsors'] = {
   plan() { return C.sponsorFillPlan(App.M); },
+  after() { if (document.querySelector('[data-bd-thumb]')) BOARD.thumbs(); },
   render() {
     const M = App.M, ro = App.readOnly(), sp = App.ui.sponsorKey && M.sponsorByKey[App.ui.sponsorKey];
     const plan = ro ? [] : this.plan(), games = {}; plan.forEach(r => { games[r.event.key] = 1; });
@@ -479,7 +531,7 @@ Object.assign(Act, {
     const taken = new Set((App.M.sponsors || []).map(s => C.norm(s.name))); let name = 'New sponsor', n = 1; while (taken.has(C.norm(name))) name = 'New sponsor ' + (++n);  // 2.49.1: never two with one name
     const key = H.newKey('Sponsors'), row = C.sponsorRow(App.M, { key, name, now: App.now() });
     Store.commit('New sponsor', tx => tx.put('Sponsors', row));
-    App.ui.spFilter = 'active'; App.ui.spKind = ''; SPON.open(key);
+    App.ui.spFilter = 'active'; App.ui.spKind = ''; App.tmp.setMore = Object.assign({}, App.tmp.setMore, { ['sp-details-' + key]: true }); SPON.open(key);
     setTimeout(() => { const x = $('[data-fid="sp-' + cssv(key) + '-name"]'); if (x) { x.focus(); x.select(); } }, 60);
   },
   /** Name, Kind, School, Notes, When, Plays On. A new name follows on its media rows and contacts (1351). */
@@ -568,17 +620,23 @@ Object.assign(Act, {
     if (r.where) UI.toast('Saved in ' + r.where + '. Save to keep the ad.', '', 8000);
     if (nk) RETIRE.newAd(App.M.sponsorByKey[sp.key], nk);  // Q-053: the old ad retires by itself
   },
+  /** Add media…: on a sponsor (data-key), or from the list with no sponsor yet (t.any: the first step asks, or the file's name says). */
   spWiz(el) {
-    const sp = App.M.sponsorByKey[el.dataset.key]; if (!sp || App.readOnly()) return;
-    App.tmp.spWiz = { sponsor: sp.key, step: 1, url: '', name: '', copy: '', pick: {}, picked: false, where: '', got: null, twin: null, err: '', busy: '' };
-    SPON.wizDraw();
+    const key = el.dataset.key || '', sp = App.M.sponsorByKey[key]; if ((key && !sp) || App.readOnly()) return;
+    App.tmp.spWiz = { sponsor: key, any: !sp, step: 1, url: '', name: '', len: '', got: null, twin: null, err: '', busy: '' };
+    Act._spWizFresh(App.tmp.spWiz); SPON.wizDraw();
   },
+  /** The answers that go by the sponsor and the file start over when either changes. */
+  _spWizFresh(t) { Object.assign(t, { copy: '', copied: false, pick: {}, picked: false, where: '', placed: false, whenAt: '', whenFrom: '', replace: true, sys: {}, len: '' }); },
   _spWizKeep() {
     const t = App.tmp.spWiz; if (!t) return null;
-    $$('#overlay [data-sp-wiz]').forEach(x => { const f = x.dataset.spWiz; if (f === 'url' || f === 'name' || f === 'copy') t[f] = x.value; });
+    $$('#overlay [data-sp-wiz]').forEach(x => { const f = x.dataset.spWiz; if (['url', 'sponsor', 'name', 'len', 'copy'].indexOf(f) >= 0) t[f] = x.value; });
     return t;
   },
-  spWizBack() { const t = Act._spWizKeep(); if (!t || t.busy || t.step < 2) return; t.err = ''; t.step--; SPON.wizDraw(); },
+  spWizWords(el) { const t = Act._spWizKeep(), sp = t && App.M.sponsorByKey[t.sponsor], w = sp && SPON.wizHints(t, sp).words[+el.dataset.i]; if (!w) return; t.copy = w.copy; SPON.wizDraw(); },
+  spWizReplace(el) { const t = App.tmp.spWiz; if (t) t.replace = el.checked; },
+  spWizSys(el) { const t = App.tmp.spWiz; if (t) t.sys[el.dataset.sys] = el.checked; },
+  spWizBack() { const t = Act._spWizKeep(); if (!t || t.busy || t.step < 2) return; t.err = ''; t.step--; if (t.step === 1 && t.guessed) { t.sponsor = ''; t.guessed = false; } SPON.wizDraw(); },
   spWizPick(el) {
     const t = App.tmp.spWiz; if (!t) return; t.pick[el.dataset.event] = el.checked;
   },
@@ -588,28 +646,42 @@ Object.assign(Act, {
   },
   async spWizNext() {
     const t = Act._spWizKeep(); if (!t || t.busy) return;
-    const M = App.M, sp = M.sponsorByKey[t.sponsor]; if (!sp) { SPON.wizDraw(); return; }
+    const M = App.M; let sp = M.sponsorByKey[t.sponsor]; if (!sp && t.step > 1) { SPON.wizDraw(); return; }
+    const no = msg => { t.busy = ''; t.err = msg; SPON.wizDraw(); }, call = async f => { let r; try { r = await f(); } catch (e) { r = { message: String(e.message || e) }; } return App.tmp.spWiz === t ? r || {} : null; };
     t.err = '';
     if (t.step === 1) {
-      const u = String(t.url || '').trim();
-      if (!u) { t.err = 'Paste the link of the file first.'; SPON.wizDraw(); return; }
-      if (/^https:\/\/(drive|docs)\.google\.com\//i.test(u)) {
-        t.busy = 'Reading the file…'; SPON.wizDraw();
-        let r; try { r = await Api.sponsorAdRoute({ url: u, sponsor: sp.key, sponsorName: sp.name, sponsorKind: sp.kind, year: M.year }); } catch (e) { r = { message: String(e.message || e) }; }
-        if (App.tmp.spWiz !== t) return;
-        t.busy = '';
-        if (!r || !r.id) { t.err = (r && r.message) || 'The file couldn’t be read. Check the link.'; SPON.wizDraw(); return; }
-        if (Store.rows('Event Files').some(x => x['Sponsor Key'] === sp.key && x['Drive ID'] === r.id && x['School Year'] === M.year)) { t.err = 'That file is already one of ' + sp.name + '’s ads.'; SPON.wizDraw(); return; }
-        const m = C.sponsorFileMatch(App.M, sp, { driveId: r.id });
-        t.got = r; t.twin = m && m.sure ? m.item : null; t.name = C.sponsorAdName(sp, r.name);
-      } else if (C.isWebLink(u)) { const m = C.sponsorFileMatch(App.M, sp, { link: u }); t.got = { web: true, url: u, name: C.linkName(u) }; t.twin = m && m.sure ? m.item : null; t.name = C.linkName(u); }
-      else { t.err = 'Paste a link that starts with https://'; SPON.wizDraw(); return; }
+      const u = String(t.url || '').trim(), drive = /^https:\/\/(drive|docs)\.google\.com\//i.test(u);
+      if (!u) return no('Paste the link of the file first.');
+      if (!drive && !C.isWebLink(u)) return no('Paste a link that starts with https://');
+      if (drive) { t.busy = 'Reading the file…'; SPON.wizDraw(); }
+      if (!sp) {
+        let nm = C.linkName(u);
+        if (drive) { const f = await call(() => Api.eventFileSave({ url: u, kind: 'Media' })); if (!f) return; if (!f.id) return no(f.message || 'The file couldn’t be read. Check the link.'); nm = f.name; }
+        sp = C.sponsorOfFile(M, nm); if (!sp) return no('“' + nm + '” doesn’t say which sponsor it’s for. Pick whose it is.');
+        t.sponsor = sp.key; t.guessed = true;
+      }
+      let got;
+      if (drive) {
+        const r = await call(() => Api.sponsorAdRoute({ url: u, sponsor: sp.key, sponsorName: sp.name, sponsorKind: sp.kind, year: M.year })); if (!r) return;
+        if (!r.id) return no(r.message || 'The file couldn’t be read. Check the link.');
+        if (Store.rows('Event Files').some(x => x['Sponsor Key'] === sp.key && x['Drive ID'] === r.id && x['School Year'] === M.year)) return no('That file is already one of ' + sp.name + '’s ads.');
+        got = r;
+      } else got = { web: true, url: u, name: C.linkName(u) };
+      const m = C.sponsorFileMatch(App.M, sp, drive ? { driveId: got.id } : { link: u }), same = sp.key + '|' + (got.id || u);
+      if (t.of !== same) { t.of = same; Act._spWizFresh(t); t.name = drive ? C.sponsorAdName(sp, got.name) : got.name; }  // Back and Next keep what he typed
+      t.busy = ''; t.got = got; t.twin = m && m.sure ? m.item : null;
     } else if (t.step === 2) {
-      if (!C.cleanText(C.fileText(t.name))) { t.err = 'An ad needs a name.'; SPON.wizDraw(); return; }
+      if (!C.cleanText(C.fileText(t.name))) return no('An ad needs a name.');
+      const len = C.adLength(t.len); if (len === null) return no('Type a length like :30 or 1:15.');
+      t.len = len;
+      if (!t.copied) { t.copied = true; const w = SPON.wizHints(t, sp).words.find(x => x.auto); if (w) t.copy = w.copy; }
     } else if (t.step === 3 && !t.picked) {
       t.picked = true; C.adGameChoices(M, { sponsor: sp.key, events: [] }).forEach(c => { if (c.fits) t.pick[c.key] = true; });
+    } else if (t.step === 4 && !t.placed) {
+      t.placed = true; const h = SPON.wizHints(t, sp);
+      if (h.when && C.sponsorAdSpots(M, sp, { events: Object.keys(t.pick).filter(k => t.pick[k]) }).times.some(c => c.when === h.when)) { t.where = 'when:' + h.when; t.whenAt = h.when; t.whenFrom = h.whenFrom; }
     }
-    t.step = Math.min(5, t.step + 1); SPON.wizDraw();
+    t.step = Math.min(6, t.step + 1); SPON.wizDraw();
   },
   async spWizGo() {
     const t = Act._spWizKeep(); if (!t || t.busy || !t.got) return;
@@ -626,8 +698,8 @@ Object.assign(Act, {
       t.busy = '';
       if (!r || !r.id) { t.err = (r && r.message) || 'The file wasn’t added.'; SPON.wizDraw(); return; }
     }
-    const events = Object.keys(t.pick).filter(k => t.pick[k]), used = [];
-    const rows = C.sponsorAdNewRows(App.M, sp, { name: t.name, driveId: r.web ? '' : r.id, link: r.url, mime: r.mime, len: r.len, copy: t.copy, events, when }, () => { const k = H.newKey('Event Files', used); used.push(k); return k; }, App.now());
+    const events = Object.keys(t.pick).filter(k => t.pick[k]), used = [], asked = SPON.wizSystems(t, sp).map(x => x.key), systems = asked.filter(k => t.sys[k]);
+    const rows = C.sponsorAdNewRows(App.M, sp, { name: t.name, driveId: r.web ? '' : r.id, link: r.url, mime: r.mime, len: r.len || t.len, copy: t.copy, events, when }, () => { const k = H.newKey('Event Files', used); used.push(k); return k; }, App.now());
     App.tmp.spWiz = null; UI.closeModal();
     const s0 = Store.undoSeq || 0, vk = C.VIDEO_NAMES_KEY, vv = alias ? C.videoNamesValue(alias.list) : '';
     Store.commit('Add ad for ' + sp.name + ': ' + rows[0].Name + (rows.length > 1 ? ' (on ' + plural(rows.length - 1, 'game') + ')' : ''), tx => {
@@ -635,13 +707,16 @@ Object.assign(Act, {
       if (alias) { if (tx.get('Settings', vk)) tx.patch('Settings', vk, { Value: vv }); else tx.put('Settings', { Setting: vk, Value: vv, Notes: '' }); }
     });
     const did = r.web ? '' : r.how === 'move' ? ', moved into ' + r.where : r.how === 'copy' ? ', copied into ' + r.where : '';
-    RETIRE.newAd(App.M.sponsorByKey[sp.key], rows[0]['File Key']);
+    if (t.replace) RETIRE.newAd(App.M.sponsorByKey[sp.key], rows[0]['File Key'], { systems: asked });  // the old ad comes off every system he was asked about, ticked for the new one or not
+    const made = SPON.ad(rows[0]['File Key']), P = systems.length && made ? C.sponsorAdPlay(App.M, made.adKey, made.upcoming.map(e => e.key), systems) : { plans: [], n: 0, no: 0 };
+    if (P.plans.length) BYEV.saveMany('Play “' + rows[0].Name + '” on ' + plural(P.plans.length, 'game'), P.plans);
     const nSteps = Math.min((Store.undoSeq || 0) - s0, Store.undo.length);
     if (nSteps > 1) { const steps = Store.undo.splice(Store.undo.length - nSteps); Store.undo.push({ label: steps[0].label, changes: steps.reduce((a, t) => a.concat(t.changes), []) }); }
     const ad = rows[0]['Ad Key'], acts = [{ label: 'Undo', run: () => Store.undoStep() }];
     if (!r.web) acts.push({ label: 'Next: In the Media Router', run: () => Act.spRouter({ dataset: { ad } }) });
     const at = row ? ' It plays on the run of show row “' + row + '”.' : when ? ' It plays at ' + when + '.' : '';
-    UI.toast('Added “' + rows[0].Name + '”' + did + (rows.length > 1 ? ', on ' + plural(rows.length - 1, 'game') : '') + '.' + at + ' Save to keep it.', '', 9000, acts);
+    const names = systems.map(k => (App.M.boardByKey[k] || {}).name).filter(Boolean), on = (P.n ? ' It’s on ' + names.join(' and ') + '.' : '') + (P.no ? ' ' + plural(P.no, 'game') + ' couldn’t take it on a playback system: ' + P.why : '');
+    UI.toast('Added “' + rows[0].Name + '”' + did + (rows.length > 1 ? ', on ' + plural(rows.length - 1, 'game') : '') + '.' + at + on + ' Save to keep it.', P.no ? 'err' : '', 9000, acts);
   },
   spAdRead(el) {
     const sp = App.M.sponsorByKey[el.dataset.key]; if (!sp) return;
@@ -811,7 +886,7 @@ Object.assign(Act, {
     Store.commit((sp ? 'Sponsor: ' + sp.name : 'No sponsor') + ' · ' + (cur.Name || 'media'), tx => { if (newRow) tx.put('Sponsors', newRow); r.patches.forEach(p => tx.patch('Event Files', p.key, p.fields)); if (r.put) tx.put('Event Files', r.put); r.del.forEach(k => tx.del('Event Files', k)); });
   }
 });
-['spFill', 'spFillPick', 'spFillSave', 'spNew', 'spField', 'spEvery', 'spType', 'spSeason', 'spActive', 'spOffGo', 'spDel', 'spContactAdd', 'spAdAttach', 'spAdReplace', 'spAdFile', 'spWiz', 'spWizNext', 'spWizBack', 'spWizPick', 'spWizWhere', 'spWizGo', 'spAdRead', 'spAdName', 'spApprove', 'spAdDel', 'spPut', 'spPutSave', 'spLink', 'spCopy', 'spReturning', 'spCopyGo', 'spFile', 'spFileRead', 'spFileApply', 'spFileLink', 'spFileTab', 'efSponsor', 'usSlot', 'usReset', 'vnAdd', 'vnWords', 'vnKind', 'vnDel'].forEach(a => EDIT_ACTS.add(a));
+['spFill', 'spFillPick', 'spFillSave', 'spNew', 'spField', 'spEvery', 'spType', 'spSeason', 'spActive', 'spOffGo', 'spDel', 'spContactAdd', 'spAdAttach', 'spAdReplace', 'spAdFile', 'spWiz', 'spWizNext', 'spWizBack', 'spWizPick', 'spWizWhere', 'spWizWords', 'spWizReplace', 'spWizSys', 'spWizGo', 'spAdRead', 'spAdName', 'spApprove', 'spAdDel', 'spPut', 'spPutSave', 'spLink', 'spCopy', 'spReturning', 'spCopyGo', 'spFile', 'spFileRead', 'spFileApply', 'spFileLink', 'spFileTab', 'efSponsor', 'usSlot', 'usReset', 'vnAdd', 'vnWords', 'vnKind', 'vnDel'].forEach(a => EDIT_ACTS.add(a));
 /* Q-046 (Q-027 row 3, his chat Dec 2): Retire. A Persistent Library file moves to Persistent Library › Retired › <year>; the server checks it
  * is in Persistent Library and not retired yet (Api.driveRetire); a move keeps its link, so the games it's on still open it.
  * Q-053 (his Dec 4 answer: "I want the process to be automatic and it to just prompt me to check and fix it if it got it wrong. I don't need a
@@ -885,10 +960,10 @@ const RETIRE = {
   },
   /** A new ad came in for a sponsor (Attach an ad…, Link an ad, Send to PiRaiders; key: its File Key): its other ad files retire by themselves,
    * and this year each old ad gives way to the new one on the games still to come (the games already played keep it). No question. */
-  newAd(sp, key) {
+  newAd(sp, key, o) {
     if (!sp || !key || App.readOnly()) return;
     const ad = SPON.ad(key); if (!ad) return;
-    const used = [], plan = C.adGiveWayPlan(App.M, sp, ad, () => { const k = H.newKey('Event Files', used); used.push(k); return k; }, App.now());
+    const used = [], plan = C.adGiveWayPlan(App.M, sp, ad, () => { const k = H.newKey('Event Files', used); used.push(k); return k; }, App.now(), o);
     if (plan.dels.length || plan.puts.length) Store.commit('“' + ad.name + '” takes the old ad’s place on ' + plural(new Set(plan.puts.map(r => r['Event Key']).concat(plan.dels.map(k => (Store.get('Event Files', k) || {})['Event Key']))).size, 'game'),
       tx => { plan.dels.forEach(k => tx.del('Event Files', k)); plan.puts.forEach(r => tx.put('Event Files', r)); });
     RETIRE.auto(plan.retire);

@@ -45,7 +45,7 @@ Views.home = {
     const M = App.M, parts = String(place || '').split(':'), name = parts[0], key = parts[1] || '', sh = key ? M.shiftByKey[key] : null;
     const go = (tab, ui, to) => { if (!UI.goTo({ tab, ui, to, rebuild: !!ui.month }) && to) UI.toast('That item isn’t on the list any more.'); };
     const month = sh ? { month: sh.month } : {};
-    if (['hiring', 'invites', 'independent', 'indimport', 'newgames', 'home', 'todo', 'overview', 'hours', 'hoursimport', 'item', 'weekly', 'alerts', 'ai', 'updates', 'inventory', 'gearcheck', 'pickup'].indexOf(name) < 0 && name) UI.setMode('sched');  // 2.49.1: weekly opens Settings › General  // the Act helpers below set the tab, not the workspace
+    if (['hiring', 'invites', 'independent', 'indimport', 'newgames', 'home', 'todo', 'overview', 'hours', 'hoursimport', 'item', 'weekly', 'alerts', 'ai', 'updates', 'inventory', 'gearcheck', 'pickup', 'gameday'].indexOf(name) < 0 && name) UI.setMode('sched');  // 2.49.1: weekly opens Settings › General  // the Act helpers below set the tab, not the workspace
     switch (name) {
       case 'shift': if (sh) Act.gotoShift({ dataset: { shift: key } }); else { go('home', {}, '[data-needs-list]'); UI.toast('That shift isn’t in the schedule any more.'); } return;
       case 'open': return go('schedule', Object.assign({ schedView: 'month' }, month), sh ? '.mcell.empty[data-shift2="' + cssv(key) + '"]' : '.mcell.empty');
@@ -74,6 +74,7 @@ Views.home = {
       case 'hours': return go('k-checks', {});  // 2.27.0 (R-21)
       case 'board': return UI.goTo(PBS.spec({ event: key }));  // Q-172: the Media Router  // 2.67.0 (R-88): the weekly email's On the board lines
       case 'hoursimport': return go('k-import', {});
+      case 'gameday': return UI.goTo({ tab: 'game' });
       case 'inventory': if (key && C.invItems(M).some(it => it.key === key)) return INV.open(key); return go('home', {}, '[data-need-ws="inv"]||[data-needs-list]');  // 2.51.0 (R-71); 2.85.0: Inventory's rows on Today
       case 'gearcheck': return Act.invGearGo({ dataset: { event: key } });  // 2.72.0 (R-74 rung 8): the event's page, at its gear check
       case 'item': {  // 2.35.0 (R-37): a weekly email To-do line lands on the item itself, in its workspace's Overview (decision 578)

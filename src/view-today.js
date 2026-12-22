@@ -438,6 +438,7 @@ Object.assign(Views.home, {
     const M = App.M, ny = this.newYear(), P = C.prefOptions(M.settings);
     return '<div class="ds today"><div class="ds-head"><h1 class="ds-title">Today</h1><span class="muted">' + esc(C.fmtDate(M.now, { year: true })) + ' · ' + esc(App.viewYear) + (App.readOnly() ? ' (closed)' : '') + '</span><span class="grow"></span>' +
       LAY.btn('home') + '<button class="btn sm" data-act="shortcuts">' + icon('info') + 'Shortcuts</button></div>' +
+      GD.line() +  // the day of an event, and until it is wrapped up: one line to Game day
       WHATSNEW.note() +  // R-163: after an update, one line saying what it changed
       LAY.page('home', { newyear: () => ny, needs: () => NEEDS.list(),
         nextfair: { part: p => M.shifts.length ? this.panelOf(p, P) : '', row: ps => !M.shifts.length ? '' : ps.length > 1 ? '<div class="split">' + ps.map(p => this.panelOf(p, P)).join('') + '</div>' : this.panelOf(ps[0], P) },

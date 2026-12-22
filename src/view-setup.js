@@ -59,7 +59,7 @@ const SetFind = {
     'h-setup:todo': 'To-do', 'h-setup:rooms': 'Rooms and places', 'i-setup:overview': 'Overview', 'k-setup:': 'Preferences › Hours' },
   wasHint(tab, ui) { const w = SetFind.WAS[tab + ':' + (ui ? ui.hmSet || ui.ctFor || ui.setupView || ui.hSetup || ui.iSetup || '' : '')]; return 'Section' + (w ? ' · was ' + w : ''); },
   SETTING_ACTS: ['everyCard', 'setting', 'settingBool', 'settingWhole', 'prefSetting', 'prefAppUrl', 'prefFolder', 'classDay', 'hSetting', 'hSettingBool', 'hSettingPick', 'hSetText', 'todoSetting', 'weeklySetting', 'alertAll', 'alertKind', 'alertN', 'alertQuiet', 'ftSetting', 'eqText'],
-  SCHED: ['types', 'crew', 'ros', 'roles', 'skills', 'forms', 'trips', 'messages', 'reminder', 'tasks', 'autofill', 'boxcast'],  // 2.48.0 (R-44): the sections with settings; Students, Contacts and the app-wide ones are on Home
+  SCHED: ['types', 'crew', 'ros', 'roles', 'skills', 'forms', 'trips', 'messages', 'reminder', 'shiftcal', 'tasks', 'autofill', 'boxcast'],  // 2.48.0 (R-44): the sections with settings; Students, Contacts and the app-wide ones are on Home
   sel(c) {
     if (!c) return '';
     if (c.dataset.fid) return '[data-fid="' + cssv(c.dataset.fid) + '"]';
@@ -187,7 +187,7 @@ Views.setup = {
   /** 2.48.0 (R-44, 1391, 1392): six headings, the same order in every Setup; most-used first inside each. */
   // 2.73.0 (R-92, 1948): Events › Run of show.
   groups: [['Events', [['types', 'Event types'], ['crew', 'Crews per event type'], ['ros', 'Run of show']]], ['People', [['roles', 'Roles'], ['skills', 'Skills']]],
-    ['Forms', [['forms', 'Forms'], ['trips', 'Field trip forms']]], ['Messages', [['messages', 'Message wording'], ['reminder', 'Availability reminder']]],  // 2.88.0 (R-118 slice 5, 2289): Messages is Message wording
+    ['Forms', [['forms', 'Forms'], ['trips', 'Field trip forms']]], ['Messages', [['messages', 'Message wording'], ['reminder', 'Availability reminder'], ['shiftcal', 'Shifts on calendars']]],  // 2.88.0 (R-118 slice 5, 2289): Messages is Message wording
     ['To-do', [['tasks', 'Event prep checklist']]], ['Checks and automation', [['autofill', 'Auto-fill'], ['boxcast', 'BoxCast'], ['health', 'Data check']]]],
   get sections() { return SETUPNAV.flat(this.groups); },
   /** 1412: what moved to Home, listed at the foot of the section list until you start 2027-2028. */
@@ -1072,6 +1072,39 @@ Views.setup = {
       this.panel('Reminder: when, who and what', 'Saving re-makes its schedule in Google', fields);
   },
 
+  /* ---------------- shifts on students' calendars and the day-before reminder: Core.shiftCalPlan and shiftRemindPlan; gas/ShiftCal.gs sends */
+  shiftcal() {
+    const S = App.M.settings, o = C.shiftCalOptions(S), st = App.tmp.shiftCal, ro = App.readOnly(), dis = ro ? ' disabled' : '', busy = App.tmp.shiftCalBusy;
+    if (!st && !App.tmp.shiftCalAsk && !SetFind.building) { App.tmp.shiftCalAsk = true; setTimeout(() => Act.shiftCalCheck(), 0); }
+    const pend = C.SHIFT_CAL_KEYS.some(k => Store.pending.has('Settings\u0001' + k));
+    const hours = []; for (let h = 5; h <= 21; h++) hours.push([String(h), C.fmtTime(C.pad(h) + ':00')]);
+    const at = x => C.fmtDate(String(x).slice(0, 10)) + ', ' + C.fmtTime(String(x).slice(11, 16));
+    const tag = on => on ? '<span class="tag ok">On</span>' : '<span class="tag outline">Off</span>';
+    const ran = L => (L.ok ? '' : '<span class="tag bad">Problem</span> ') + esc(at(L.at) + ' · ' + L.message);
+    let status = '';
+    if (!st) status = BUSY.line('Checking the calendars…');
+    else {
+      const kv = [['Calendars', tag(st.on) + (st.out ? ' ' + esc(plural(st.out, 'coming shift') + ' on students’ calendars') : '') + (st.on && st.waiting ? ' ' + esc(plural(st.waiting, 'change') + ' waiting for the next hourly run') : '')], ['Reminder', tag(st.remind)]];
+      if (st.last) kv.push(['Last update', ran(st.last)]);
+      if (st.lastRemind) kv.push(['Last reminder', ran(st.lastRemind)]);
+      status = '<dl class="kv" style="gap:8px 16px">' + kv.map(([k, v]) => '<dt>' + k + '</dt><dd>' + v + '</dd>').join('') + '</dl>' +
+        (st.error ? '<div class="note warn" style="margin-top:12px">' + esc(st.error) + '</div>' : '') +
+        (st.noMail ? '<div class="note warn" style="margin-top:12px">' + esc(plural(st.noMail, 'student') + ' with a coming shift ' + (st.noMail === 1 ? 'has' : 'have') + ' no school email on file, so nothing reaches them.') + '</div>' : '');
+    }
+    const btn = (kind, label, ic) => '<button class="btn sm" data-act="shiftCalDo" data-kind="' + kind + '"' + (busy === kind ? BUSY.attr(1) : ro || busy ? ' disabled' : '') + '>' + icon(ic) + (busy === kind ? 'Working…' : label) + '</button>';
+    const buttons = '<div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap">' + btn('test', 'Send me a test', 'mail') + (st && st.test ? btn('testMove', 'Move the test an hour later', 'clock') + btn('testRemove', 'Remove the test', 'x') : '') +
+      (st && st.on ? btn('now', 'Update calendars now', 'refresh') : '') + (st && !st.on && st.out ? btn('clear', 'Take shifts off students’ calendars…', 'x') : '') + '</div>' +
+      (pend ? '<div class="note warn" style="margin-top:12px">Save to put these changes to work. The buttons use what is saved.</div>' : '');
+    const check = (k, fid, on, label) => '<label class="check" style="margin-bottom:12px"><input type="checkbox" data-change="weeklySetting" data-k="' + k + '" data-fid="' + fid + '"' + (on ? ' checked' : '') + dis + '> ' + label + '</label>';
+    return this.panel('Shifts on calendars', 'Each student’s shifts on their own calendar, and a reminder the day before', status +
+        '<p class="muted" style="margin:12px 0 0">Send me a test goes only to you: a test shift on your calendar and a sample reminder email.</p>' + buttons) +
+      this.panel('Students’ calendars', 'Only shifts in months you have posted', check('Shift Calendar', 'sc-on', o.on, 'Put shifts on students’ calendars') +
+        '<p class="muted" style="margin:0 0 12px;font-size:13px">Each student gets a Google invitation at their school email for each shift, with their own position and nobody else’s. It moves, changes or goes away within about an hour of the schedule changing, once you’ve stopped working in the app for ten minutes. The first run sends one invitation for every coming shift.</p>' +
+        '<label class="field">Calendar ID <span class="hint">The invitations sit on this calendar of yours, one for each student on a shift. Make a separate one in Google Calendar, then copy its Calendar ID from Settings and sharing › Integrate calendar. Blank = your main calendar</span><input class="inp" value="' + esc(S['Shift Calendar ID'] || '') + '" placeholder="Your main calendar" data-change="weeklySetting" data-k="Shift Calendar ID" data-fid="sc-id"' + dis + '></label>') +
+      this.panel('Day-before reminder', 'One email to each student with a shift tomorrow', check('Shift Reminder', 'sc-remind', o.remind, 'Email students the day before a shift') +
+        '<label class="field">Reminder hour <span class="hint">It goes within an hour or so of this time. A student added later that evening still gets one</span><select class="sel" data-change="weeklySetting" data-k="Shift Reminder Hour" data-fid="sc-hour"' + dis + '>' + hours.map(([v, l]) => opt(v, l, String(o.hour))).join('') + '</select></label>');
+  },
+
   /* ---------------- updates (2.6.0): install a release zip from the Drive folder, or roll back */
   updInfo() { const t = App.tmp.updates; return (t && t.info) || (App.boot && App.boot.updates) || { mode: 'manual' }; },
   updatesBadge() { const u = this.updInfo(); return !!((u.warnings && u.warnings.length) || (App.tmp.updates && App.tmp.updates.info && App.tmp.updates.info.updateAvailable)); },
@@ -1417,6 +1450,7 @@ Object.assign(Act, {
       'Student Reminder Personal': 'FALSE', 'Student Reminder Only With Shifts': 'TRUE', 'Student Reminder Subject': C.REMINDER_SUBJECT, 'Student Reminder Message': C.REMINDER_MESSAGE,
       'Weekly Email Next Week From': 'Friday', 'Student Reminder Weeks Ahead': '6',
       'Pickup Email': 'FALSE', 'Pickup Email Day': 'Monday', 'Pickup Email Hour': '7', 'Pickup Email Copy Me': 'FALSE', 'Pickup Email Late': 'TRUE',
+      'Shift Calendar': 'FALSE', 'Shift Calendar ID': '', 'Shift Reminder': 'FALSE', 'Shift Reminder Hour': '16',
       'Filmer Reminder': 'FALSE', 'Filmer Reminder Days': '', 'Filmer Reminder Hour': '7', 'Filmer Reminder Personal': 'FALSE', 'Filmer Reminder Subject': C.IND_REMIND_SUBJECT, 'Filmer Reminder Message': C.IND_REMIND_MESSAGE };  // Q-103: the filmer reminders  // 2.21.0  // 2.58.0 (R-82): the AV teachers' email
     if (k === 'Student Reminder Weeks Ahead' && v !== '') { const n = Math.round(Number(v)); if (isNaN(n)) { UI.toast('Type a number of weeks.', 'err'); UI.render(true); return; } v = String(Math.max(1, Math.min(26, n))); }
     if (k === 'Filmer Reminder Days' && v !== '') { const n = Math.round(Number(v)); if (isNaN(n)) { UI.toast('Type a number of days.', 'err'); UI.render(true); return; } v = String(Math.max(1, Math.min(14, n))); }  // Q-103
@@ -1478,6 +1512,28 @@ Object.assign(Act, {
       if (r.preview) Act.reminderShow(r.preview, 'Test reminder (preview)');
       UI.toast(r.message);
     } catch (e) { App.tmp.reminderBusy = false; UI.render(); UI.toast(e.message || String(e), 'err', 8000); }
+  },
+  async shiftCalCheck() {
+    try { App.tmp.shiftCal = await Api.shiftCalState(); } catch (e) { App.tmp.shiftCal = { error: e.message || String(e) }; }
+    App.tmp.shiftCalAsk = false;
+    if (App.ui.tab === 'setup' && App.ui.setupView === 'shiftcal') UI.render();
+  },
+  async shiftCalDo(el) {
+    const kind = el.dataset.kind; if (App.tmp.shiftCalBusy || App.readOnly()) return;
+    if (C.SHIFT_CAL_KEYS.some(k => Store.pending.has('Settings\u0001' + k))) { UI.toast('Save first: this uses what is saved.', 'err'); return; }
+    if (kind === 'clear' && !await UI.confirm('Take shifts off students’ calendars?', 'Every coming shift the app put there is removed, and Google tells each student it was cancelled. The schedule itself doesn’t change.', 'Take them off', 'danger')) return;
+    App.tmp.shiftCalBusy = kind; UI.render();
+    try {
+      const r = await Api.shiftCal({ kind }); App.tmp.shiftCal = r; App.tmp.shiftCalBusy = ''; UI.render();
+      if (r.sample) Act.shiftCalShow(r.sample);
+      UI.toast(r.message, '', 8000);
+    } catch (e) { App.tmp.shiftCalBusy = ''; UI.render(); UI.toast(e.message || String(e), 'err', 8000); }
+  },
+  shiftCalShow(s) {
+    const pre = t => '<div class="we-mail" style="white-space:pre-wrap">' + esc(t) + '</div>', x = s.event;
+    UI.modal('<div class="modal-h"><div class="modal-t">Test (preview)</div><button class="icon-btn" data-act="closeModal" aria-label="Close">' + icon('x') + '</button></div>' +
+      '<div class="modal-b stack" data-fid="sc-sample"><b>On the calendar</b>' + pre(x.title + '\n' + C.fmtDate(x.start) + ', ' + C.fmtRange(x.start, x.end) + (x.location ? '\n' + x.location : '') + '\n\n' + x.description) +
+      '<b>Reminder email: ' + esc(s.subject) + '</b>' + pre(s.text) + '</div><div class="modal-f"><button class="btn" data-act="closeModal">Close</button></div>', { wide: true });
   },
   async weeklyTest() {
     if (C.WEEKLY_KEYS.some(k => Store.pending.has('Settings\u0001' + k))) { UI.toast('Save first: the test uses what is saved.', 'err'); return; }

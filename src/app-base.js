@@ -342,6 +342,8 @@ const Api = HAS_GAS ? {
   pickup(p) { return this.call('apiPickup', p); },
   indRemindState() { return this.call('apiIndRemindState'); },  // Q-103: Settings › Independent › Filmer reminders
   indRemind(p) { return this.call('apiIndRemind', p); },
+  shiftCalState() { return this.call('apiShiftCalState'); },  // Settings › Crews › Shifts on calendars
+  shiftCal(p) { return this.call('apiShiftCal', p); },
   importFiles(p) { return this.call('apiImportFiles', p || {}); },  // 2.13.0; 2.79.0: { claude: true } lists PDFs and pictures too (Import events… only)
   importRead(id) { return this.call('apiImportRead', id); },
   contactsRead(id) { return this.call('apiContactsRead', id); },  // 2.40.0 (R-52)
@@ -393,7 +395,7 @@ const Api = HAS_GAS ? {
 /* 2.48.0 (R-44, 1407): what counts as real work for the landing rule: a save, an import, an email or post sent, a form built, Install. */
 ['save', 'saveFile', 'buildForms', 'buildSelfReport', 'dataImport', 'dataUndo', 'emailSchedules', 'emailTeam', 'emailNotice', 'emailOpenShift', 'emailOpenShiftCovered', 'emailFilmers', 'hiringEmail', 'hiringCalendar', 'hiringBuildForm', 'hiringFormText', 'hiringFormAccepting', 'hiringAutomation', 'hiringFlyerTemplate', 'hiringFlyerMake',
   'hoursImport', 'hoursUndo', 'rollover', 'archiveYear', 'signupSheet', 'equipmentForm', 'driveMove', 'driveUndo', 'studentChange', 'studentUndo', 'eventFileSave', 'sponsorAdRoute', 'eventFileShare', 'logoSave', 'logoFind', 'logoFindUndo', 'hiringAddToRoster', 'hiringSetContact', 'setContact',
-  'agreementSave', 'crewTrash', 'footageSave', 'backupExport', 'pcfFolder', 'reminder', 'pickup', 'indRemind', 'weeklyEmail', 'alertTest', 'sponsorAdCopy', 'mediaImportPlace', 'mediaTidy', 'mediaMake', 'mediaRoll', 'dropRoll', 'hypeRoll', 'hypeForm', 'dropShare', 'footageRoll', 'updater'].forEach(n => {
+  'agreementSave', 'crewTrash', 'footageSave', 'backupExport', 'pcfFolder', 'reminder', 'pickup', 'indRemind', 'shiftCal', 'weeklyEmail', 'alertTest', 'sponsorAdCopy', 'mediaImportPlace', 'mediaTidy', 'mediaMake', 'mediaRoll', 'dropRoll', 'hypeRoll', 'hypeForm', 'dropShare', 'footageRoll', 'updater'].forEach(n => {
   const f = Api[n]; if (typeof f !== 'function') return;
   Api[n] = function (...args) {
     const r = f.apply(this, args), m = typeof App !== 'undefined' && App.ui ? App.ui.mode : '';  // bug-check: the workspace the call came from, not the one open when it answers
@@ -917,6 +919,7 @@ const App = {
         if (res.weekly) { App.tmp.weekly = null; App.tmp.reminder = null; }  // Settings › General › Weekly email asks the server again
         if (changes.some(c => c.table === 'Settings' && C.PICKUP_KEYS.indexOf(String(c.key)) >= 0)) { App.tmp.pickup = null; App.tmp.pickupAsk = false; }
         if (changes.some(c => c.table === 'Settings' && C.IND_REMIND_KEYS.indexOf(String(c.key)) >= 0)) { App.tmp.indRemind = null; App.tmp.indRemindAsk = false; }  // Q-103: the filmer reminders' status asks again  // 2.58.0 bug-check: the AV teachers' email's status asks again
+        if (changes.some(c => c.table === 'Settings' && C.SHIFT_CAL_KEYS.indexOf(String(c.key)) >= 0)) { App.tmp.shiftCal = null; App.tmp.shiftCalAsk = false; }
         this.afterSave.forEach(f => { try { f(changes); } catch (e) { console.warn(e); } });  // e.g. Hiring: calendar invites follow slot changes
       }
     } catch (e) {

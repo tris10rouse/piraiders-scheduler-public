@@ -553,6 +553,13 @@ var DemoServer = (function () {
     var db = load().db, S = settings(db), o = Core.reminderOptions(S), M = Core.buildModel(db, { year: S['Active School Year'] }), plan = Core.reminderPlan(M, o);
     return { on: o.on, next: o.on ? Core.reminderNext(Core.nowIn('America/Chicago'), o, '') : '', last: demoReminderLast, students: plan.students.length, addresses: plan.students.length, forms: plan.forms, skip: plan.skip, fixed: '', plan: plan };
   }
+  var demoShiftTest = false;
+  function shiftCalDemo() {
+    var db = load().db, S = settings(db), o = Core.shiftCalOptions(S), M = Core.buildModel(db, { year: S['Active School Year'] }), byKey = {};
+    (db.Students || []).forEach(function (s) { byKey[s['Student Key']] = s; });
+    var P = Core.shiftCalPlan(M, [], function (k) { return (byKey[k] || {})['Student Email'] || ''; });
+    return { on: o.on, remind: o.remind, last: null, lastRemind: null, test: demoShiftTest, out: 0, waiting: o.on ? P.add.length : 0, noMail: o.on ? P.noMail.length : 0, error: '', preview: true };
+  }
   function weeklyState() {
     var o = Core.weeklyOptions(settings(load().db));
     return { on: o.on, next: o.on ? Core.weeklyNext(Core.nowIn('America/Chicago'), o.day, o.hour) : '', last: demoWeeklyLast, to: ['your Google account (preview)'], note: '', fixed: '' };
@@ -981,6 +988,10 @@ var DemoServer = (function () {
     if ((payload.changes || []).some(function (c) { return c.table === 'Settings' && Core.IND_REMIND_KEYS.indexOf(String(c.key)) >= 0; })) {  // Q-103
       var io = Core.indRemindOptions(settings(work));
       weekly += (weekly ? ' ' : '') + (io.on ? 'The filmer reminders go out every day, ' + Core.hourRange(io.hour) + ', ' + io.days + ' day' + (io.days === 1 ? '' : 's') + ' before each game.' : 'The filmer reminders are off.');
+    }
+    if ((payload.changes || []).some(function (c) { return c.table === 'Settings' && Core.SHIFT_CAL_KEYS.indexOf(String(c.key)) >= 0; })) {
+      var so = Core.shiftCalOptions(settings(work));
+      weekly += (weekly ? ' ' : '') + 'Shifts on students’ calendars: ' + (so.on ? 'on' : 'off') + '. Day-before reminder: ' + (so.remind ? 'on, ' + Core.hourRange(so.hour) : 'off') + '.';
     }
     return Object.assign(view(payload.year), { savedCount: res.log.length, batch: res.batch, weekly: weekly });
   }
@@ -2779,6 +2790,19 @@ var DemoServer = (function () {
             var o = Core.indRemindOptions(settings(load().db));
             demoIndRemindLast = { at: Core.nowIn('America/Chicago') + ':00', kind: 'test', ok: true, message: 'Preview: shown here instead of sent.' };
             return { on: o.on, next: '', last: demoIndRemindLast, due: 0, noMail: 0, preview: true, fixed: '', message: 'Preview: in Apps Script this emails a sample to you. Here it opens instead.' };
+          }, 300);
+        },
+        /* ---- shifts on students' calendars: nothing leaves the browser; the test opens on screen */
+        shiftCalState: function () { return later(shiftCalDemo, 60); },
+        shiftCal: function (p) {
+          return later(function () {
+            var kind = p && p.kind, said = { test: 'Preview: in Apps Script this puts a test shift on your calendar and emails you a sample. Here it opens instead.', testMove: 'Preview: the test shift would move an hour later.',
+              testRemove: 'Preview: the test shift would leave your calendar.', now: 'Preview: no calendar is changed here.', clear: 'Preview: no calendar is changed here.' }[kind];
+            if (!said) throw new Error('Unknown request for shifts on calendars.');
+            demoShiftTest = kind === 'test' || kind === 'testMove';
+            var db = load().db, out = Object.assign(shiftCalDemo(), { message: said });
+            if (kind === 'test') out.sample = Core.shiftCalSample(Core.buildModel(db, { year: settings(db)['Active School Year'] }));
+            return out;
           }, 300);
         },
         /* ---- availability reminder (2.10.1): counts only; the test is shown, not sent */

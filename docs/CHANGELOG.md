@@ -1,3 +1,7 @@
+## [2.279.0] – 2026-12-22
+
+**For you:** The app now shows your data from your last visit while it gets the latest from the Sheet, so you wait less when you open it. A line at the bottom says when that data is from. You can move around right away and make changes once the latest is in. This keeps a copy of your data, student names included, in each browser you open the app in. To turn it off and delete the copy, go to Settings › General › This computer › Open from the last visit. The first open after an update still waits for the Sheet.
+
 ## [2.278.0] – 2026-12-22
 
 **For you:** Graphics for the NDI Playback Engine, like a matchup with both schools' names and colors, now have a place in the app. Put a graphic's .ograf.zip file in PiRaiders Imports in your Drive and open Library › Media › Graphics…. The app checks it, tells you why if the file is damaged, and asks where it goes: a sport or the games you pick, the playback system, Output 1, 2 or 3, and the words on it. If you close that, it stays not assigned and goes on your To-do. A new version takes the old one's place on the same games. Student names are refused. The graphics start playing once the playback PC gets its own update for them.

@@ -1,2 +1,0 @@
-minor
-**For you:** The app now shows your data from your last visit while it gets the latest from the Sheet, so you wait less when you open it. A line at the bottom says when that data is from. You can move around right away and make changes once the latest is in. This keeps a copy of your data, student names included, in each browser you open the app in. To turn it off and delete the copy, go to Settings › General › This computer › Open from the last visit. The first open after an update still waits for the Sheet.

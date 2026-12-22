@@ -2309,7 +2309,7 @@
     var at = function (ev, f, i) { if (f && pos[ev.key + '|' + f.id] === undefined) pos[ev.key + '|' + f.id] = i; };
     // R-179 part 3 (3834): a Board only event (M.boardEvents) brings its board files too, as plain rows; nothing else of it
     (M.events || []).concat(M.boardEvents || []).forEach(function (ev) {
-      var y = yr[ev.key] = libEventYear(M, ev, (M.db['Event Files'] || []).filter(function (r) { return str(r['Event Key']) === ev.key; }));
+      var y = yr[ev.key] = libEventYear(M, ev, ev.old ? (M.db['Event Files'] || []).filter(function (r) { return str(r['Event Key']) === ev.key; }) : []);
       var L = libraryGameLines(M, ev), att = ev.boardOnly ? L.attached.filter(function (l) { return l.kind === 'Board'; }) : L.attached, made = ev.boardOnly ? [] : L.made;
       if (!att.length && !made.length) return;
       years[y] = 1; if (y !== want) return;
@@ -2358,7 +2358,8 @@
     // the filters' choices come from every file of the year, before any filter
     var opts = { games: [], schools: [], venues: [], sponsors: [], years: Object.keys(years).sort().reverse() }, seen = {};
     var once = function (list, k, v) { if (!k || seen[list + k]) return; seen[list + k] = 1; opts[list].push([k, v]); };
-    var evOrder = (M.events || []).concat(M.boardEvents || []).filter(function (e) { return order.some(function (f) { return f.games.some(function (g) { return g.key === e.key; }); }); })
+    var onGame = {}; order.forEach(function (f) { f.games.forEach(function (g) { onGame[g.key] = 1; }); });
+    var evOrder = (M.events || []).concat(M.boardEvents || []).filter(function (e) { return onGame[e.key]; })
       .sort(function (a, b) { return str(a.date).localeCompare(str(b.date)) || a.key.localeCompare(b.key); });
     evOrder.forEach(function (e) { once('games', e.key, (isDate(e.date) ? fmtDate(e.date, { weekday: false }) + ' · ' : '') + str(e.name)); var c = campus[norm(e.home)]; if (c) once('schools', 's:' + norm(c), c); if (str(e.venue)) once('venues', norm(e.venue), str(e.venue)); });
     if (opts.schools.length > 1) opts.schools.push(['both', 'Both schools']);

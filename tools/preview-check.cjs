@@ -48,6 +48,16 @@ async function verify(browser, file) {
       out.push(n()); Store.undoStep(); out.push(n());
       return out.map(x => x - out[0]);
     }), [0, 1, 1, 0]);
+    // An edit shows at once; the top bar's count and the strip follow by themselves, and say what a fresh count says
+    const crew = await page.evaluate(() => {
+      UI.goTo({ tab:'schedule' }); const rows = App.M.assignments.filter(a => App.M.shiftByKey[a.shift].date > App.M.now.slice(0, 10)).slice(0, 6);
+      Store.commit('check', tx => rows.forEach(a => tx.del('Assignments', a.key)));
+      return { count:NEEDS._shown.list.count, drawnLate:NEEDS._stale };
+    });
+    assert.equal(crew.drawnLate, true);
+    await page.waitForFunction(was => NEEDS.current() && NEEDS._d.list.count !== was, crew.count);
+    assert.deepEqual(await page.evaluate(() => { const s = document.querySelector('[data-need-strip]').outerHTML, m = document.querySelector('#mast').innerHTML; UI.render(true); return [s === document.querySelector('[data-need-strip]').outerHTML, m === document.querySelector('#mast').innerHTML]; }), [true, true]);
+    await page.evaluate(() => Store.undoStep());
     assert.deepEqual(errors, []);
     console.log('Offline preview passed', file);
   } finally { await page.close(); }

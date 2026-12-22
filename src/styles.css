@@ -3648,6 +3648,8 @@ html.dk-on { overflow: hidden; scrollbar-gutter: auto; }  /* the page behind the
 .lib-tbl tr.lib-in > td:first-child { box-shadow: inset 3px 0 0 var(--fk); }
 .lib-gs { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--sp1) var(--sp2); white-space: normal; text-align: left; }
 .lib-strip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp1); max-width: 220px; }
+.lib-calm { margin-top: 7px; }  /* a strip laid out on its own has no text line to sit on */
+.lib-calm .lib-strip { content-visibility: auto; }
 .lib-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--muted); background: transparent; }
 .lib-dot.on { background: var(--dc); border-color: var(--ink-2); }
 .lib-dot.ring { outline: 2px solid var(--accent); outline-offset: 1px; }

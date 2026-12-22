@@ -692,7 +692,8 @@ Object.assign(Act, {
   async bdRemoveGo() {
     const t = App.tmp.bdRm; if (!t) return; const trash = !!($('#bdRmTrash') || {}).checked && t.ids.length; App.tmp.bdRm = null; UI.closeModal();
     const ks = t.keys.filter(k => Store.get('Event Files', k)); if (!ks.length) return; const r = Store.get('Event Files', ks[0]), ks0 = r['Event Key'];
-    Store.commit('Remove media: ' + (r.Button || r.Name), tx => ks.forEach(k => tx.del('Event Files', k)));
+    const off = ks.length === 1 ? SPON.offPlans(r) : [];  // a sponsor's ad leaves the run of show too
+    if (off.length) BYEV.saveMany('Remove media: ' + (r.Button || r.Name), off); else Store.commit('Remove media: ' + (r.Button || r.Name), tx => ks.forEach(k => tx.del('Event Files', k)));
     UI.focusSoon('[data-fid="' + cssv('pbs-ld-' + PBS.st().setOpen + '-add') + '"]', '[data-fid="' + cssv('pbs-ld-' + ks0 + '-add') + '"]', '[data-fid="bd-attach"]');  // Q-172 step 4: its card is gone
     const g = Store.undo[Store.undo.length - 1], undo = { label: 'Undo', run: () => Store.undoStep() };
     if (!trash) { UI.toast('Removed. ' + (ks.length > 1 ? 'Its files stay' : 'The file stays') + ' in Google Drive.', '', 6000, undo); return; }

@@ -9,7 +9,7 @@
  * PiRaiders 2.69.0 (R-100): the Media checks box checks against the app's own run of show; Check the script and Email <contact> about this game are gone.
  * PiRaiders 2.65.0 (R-87 part 2): the Media checks box on a game's Files (1810); Preview with the usual slots (1808).
  * PiRaiders 2.64.0 (R-87): Import media and scripts… on a crew event's Files; Ad copy… takes its words from a Google Doc or a Word file (1832).
- * PiRaiders 2.46.0 (R-56): a media file's Sponsor is a pick from Setup › Sponsors (New sponsor…), with Approved and a link to the sponsor.
+ * PiRaiders 2.46.0 (R-56): a media file's Sponsor is a pick from Setup › Sponsors (New sponsor…), with a link to the sponsor.
  * PiRaiders 2.40.0 (R-52): Ask for the script, when the event has a Files contact and no script.
  * PiRaiders 2.38.0 (R-34, decisions 1069–1081, 1089–1093): files on events. The run of show, the script and other files, on the event (its
  * Files panel), each shift in Schedule, the event pop-up, a paperclip on Events › List and the Grid's Files column. The rows live in the
@@ -111,14 +111,13 @@ const FILES = {
       '<td class="lib-games">' + (f.games.length > 1 ? LIB.games(f, ev.key) : '<span class="muted">This game only</span>') + '</td><td class="ef-plays">' + plays + '</td><td>' + len + '</td><td class="ef-spc">' + sp + '</td><td class="ef-crewc">' + crew + '</td>' +
       '<td class="lib-act"><span class="row" style="gap:4px;justify-content:flex-end">' + open + more + '</span></td></tr>';
   },
-  /** The Sponsor cell: the pick (a cell you change in place), Approved, the sponsor's page and Ad copy when it's an ad. */
+  /** The Sponsor cell: the pick (a cell you change in place), the sponsor's page and Ad copy when it's an ad. */
   sponsorCell(f, r, ro, dis) {
     const M = App.M, cur = String(r['Sponsor Key'] || ''), s = cur && M.sponsorByKey[cur], list = (M.sponsors || []).filter(x => x.active || x.key === cur), typed = !s && String(r.Sponsor || '').trim(), k = f.key;
     const box = '<select class="sel sm ef-spon" data-change="efSponsor" data-key="' + esc(k) + '" aria-label="Sponsor">' + opt('', typed ? 'Sponsor: ' + typed + ' (pick it from the list)' : 'No sponsor', cur) +
       list.map(x => opt(x.key, x.name + (x.kind === 'Organization' ? ' (organization)' : ''), cur)).join('') + opt('__new', 'New sponsor…', '') + '</select>';
     const pick = ro ? '<span>' + esc(s ? s.name : typed || '') + '</span>' : CELL.html(box, { key: k, k: 'Sponsor Key', table: 'Event Files', fid: 'ef-' + k + '-sponsor', text: s ? s.name : typed ? typed + ' (pick it)' : '', label: 'Sponsor, ' + f.name, list: true });
-    return '<div class="stack" style="gap:4px">' + pick + (s ? '<span class="row" style="gap:8px;flex-wrap:wrap"><label class="check" title="The day you approved the ad is kept (Sponsors)"><input type="checkbox" data-change="spApprove" data-key="' + esc(k) + '" data-fid="ef-' + esc(k) + '-approved"' + (r.Approved ? ' checked' : '') + dis + '>Approved</label>' +
-      '<button class="linkish" data-act="spOpen" data-key="' + esc(s.key) + '" title="Its contacts, preferences, other ads and history">' + esc(s.name) + ' ›</button></span>' : '') +
+    return '<div class="stack" style="gap:4px">' + pick + (s ? '<span class="row" style="gap:8px;flex-wrap:wrap"><button class="linkish" data-act="spOpen" data-key="' + esc(s.key) + '" title="Its contacts, preferences, other ads and history">' + esc(s.name) + ' ›</button></span>' : '') +
       (!ro && FILES.adCopyInSight(r) ? '<button class="btn xs ghost" data-act="efAdCopy" data-key="' + esc(k) + '" data-fid="ef-' + esc(k) + '-copy" title="The words the PA reads. Prints in Courier New 12 pt, double-spaced.">' + (String(r['Ad Copy'] || '').trim() ? 'Ad copy ✓' : 'Ad copy…') + '</button>' : '') + '</div>';
   },
   panel(ev, o) {  // o.addTop (2.86.0, the event page's Files tab): Attach…, Link… and Import… above the files, so they show without scrolling
@@ -217,7 +216,7 @@ const FILES = {
     const copies = C.fileCopies({ 'Event Files': Store.rows('Event Files') }, row);
     Store.commit('When: ' + (row.Name || 'media') + (v ? ' = ' + v : ' cleared'), tx => copies.forEach(c => tx.patch('Event Files', c['File Key'], { When: v })));
   },
-  /** 2.46.0 (R-56, 1332): the Sponsor box is a pick from Setup › Sponsors (New sponsor… at the bottom); a sponsored file shows Approved and
+  /** 2.46.0 (R-56, 1332): the Sponsor box is a pick from Setup › Sponsors (New sponsor… at the bottom); a sponsored file shows
    * a link to its sponsor. A name typed before 2.46.0 that isn't on the list yet shows as it was. */
   sponsorPick(f, r, dis) {
     const M = App.M, cur = String(r['Sponsor Key'] || ''), sp = cur && M.sponsorByKey[cur];
@@ -225,8 +224,7 @@ const FILES = {
     const typed = !sp && String(r.Sponsor || '').trim();
     return '<select class="sel sm ef-spon" data-change="efSponsor" data-key="' + esc(f.key) + '" data-fid="ef-' + esc(f.key) + '-sponsor" aria-label="Sponsor"' + dis + '>' + opt('', typed ? 'Sponsor: ' + typed + ' (pick it from the list)' : 'No sponsor', cur) +
       list.map(s => opt(s.key, s.name + (s.kind === 'Organization' ? ' (organization)' : ''), cur)).join('') + opt('__new', 'New sponsor…', '') + '</select>' +
-      (sp ? '<label class="check" title="The day you approved the ad is kept (Sponsors)"><input type="checkbox" data-change="spApprove" data-key="' + esc(f.key) + '" data-fid="ef-' + esc(f.key) + '-approved"' + (r.Approved ? ' checked' : '') + dis + '>Approved</label>' +
-        '<button class="linkish" data-act="spOpen" data-key="' + esc(sp.key) + '" title="Its contacts, preferences, other ads and history">' + esc(sp.name) + ' ›</button>' : '');
+      (sp ? '<button class="linkish" data-act="spOpen" data-key="' + esc(sp.key) + '" title="Its contacts, preferences, other ads and history">' + esc(sp.name) + ' ›</button>' : '');
   },
   /** 2.39.0 (decision 1122): the run of show for this event: from its rundown, with Preview, Print and Make PDF, its checks, and Next game. */
   rosStrip(ev, ro, page) {  // page: the event page's Files tab (R-147 part 2: Ask Claude opens beside it)
@@ -408,8 +406,10 @@ Object.assign(Act, {
   async _efReplace(key, got) {
     const row = Store.get('Event Files', key), ev = row && App.M.eventByKey[row['Event Key']]; if (!row || !ev) return;
     const r = await FILES.save({ year: ev.row['School Year'] || App.M.year, event: ev.key, date: ev.date, name: ev.name, kind: row.Kind, sponsor: row['Sponsor Key'] || '', mime: got.mime, data: got.data }, 'Saving the new version in Google Drive…'); if (!r) return;
+    const ad = SPON.adOf(row);
+    if (ad) { RETIRE.replaceAd(ad.key, Object.assign({ mime: got.mime }, r)); UI.toast('New version saved' + (r.where ? ' in ' + r.where : '') + ', on every game still to come that has “' + ad.name + '”. Save to keep it.', '', 9000); return; }  // a sponsor's ad: everywhere at once, as Replace… on its sponsor
     const copies = C.fileCopies({ 'Event Files': Store.rows('Event Files') }, row);
-    Store.commit('Replace file: ' + (row.Name || 'file'), tx => copies.forEach(c => tx.patch('Event Files', c['File Key'], Object.assign({ 'Drive ID': r.id, Link: C.isWebLink(r.url) ? r.url : '', 'On TriCaster': false, 'TriCaster Auto': '', 'Picture Info': '' }, c['Ad Key'] ? { Approved: false } : {}))));  // R-94 bug-check: the new file's size is read again (Picture Info blank). 2.49.1 (1440): a sponsor ad's new version waits for your OK  // 2.39.0 (1124): a new version is copied to Next game once
+    Store.commit('Replace file: ' + (row.Name || 'file'), tx => copies.forEach(c => tx.patch('Event Files', c['File Key'], Object.assign({ 'Drive ID': r.id, Link: C.isWebLink(r.url) ? r.url : '', 'On TriCaster': false, 'TriCaster Auto': '', 'Picture Info': '' }))));  // R-94 bug-check: the new file's size is read again (Picture Info blank). // 2.39.0 (1124): a new version is copied to Next game once
     const evN = copies.filter(c => c['Event Key']).length;  // 2.46.0 bug-check: an ad's row on its sponsor isn't an event
     UI.toast('New version saved' + (r.where ? ' in ' + r.where : '') + (evN > 1 ? ', on all ' + evN + ' events' : '') + '. The old file stays in Drive. Save to keep it.', '', 9000);
     if (copies.some(c => C.bool(c['Crew Can See']))) FILES.share(Object.assign({}, row, { 'Drive ID': r.id }), ev.key);
@@ -522,11 +522,13 @@ Object.assign(Act, {
     const m = App.tmp.efMore, rows = Act._efMoreRows(), row = rows[0]; if (!row) return;
     const keys = Object.keys(m.pick).filter(k => m.pick[k] && App.M.eventByKey[k]); if (!keys.length) return;
     const plan = C.filesPutPlan(App.M, rows, keys), many = rows.length > 1; if (!plan.length) return;  // R-125 part 4a: a game gets only the files it doesn't have
-    const used = [], now = App.now();
-    Store.commit(many ? 'Put ' + plural(rows.length, 'file') + ' on ' + plural(keys.length, 'game') : 'Add “' + (row.Name || 'file') + '” to ' + plural(keys.length, 'event'), tx => plan.forEach(p => {
+    const used = [], now = App.now(), ads = {};  // a sponsor's ad goes on as from its sponsor's page: its playback systems too
+    const rest = plan.filter(p => { const a = C.fileKind(p.row.Kind) === 'Media' && p.row['Sponsor Key'] ? SPON.ad(p.row['File Key']) : null; if (a) (ads[a.key] = ads[a.key] || { a, keys: [] }).keys.push(p.event); return !a; });
+    const adPlans = Object.keys(ads).reduce((x, k) => x.concat(C.adOnPlan(App.M, ads[k].a, ads[k].keys).plans), []);
+    Store.commit(many ? 'Put ' + plural(rows.length, 'file') + ' on ' + plural(keys.length, 'game') : 'Add “' + (row.Name || 'file') + '” to ' + plural(keys.length, 'event'), tx => { rest.forEach(p => {
       const k = p.event, row = p.row, key = H.newKey('Event Files', used); used.push(key);
       tx.put('Event Files', C.eventFileRow({ key, year: App.M.eventByKey[k].row['School Year'] || App.M.year, event: k, kind: row.Kind, name: row.Name, link: row.Link, driveId: row['Drive ID'], crew: C.bool(row['Crew Can See']), now, from: row }));  // 2.39.1 bug-check: Media settings come along (1142)
-    }));
+    }); BYEV.putPlans(tx, adPlans, used); });
     App.tmp.efMore = null; UI.closeModal(); if (many) { App.tmp.libTicks = {}; UI.render(); }
     UI.toast((many ? 'Put ' + plural(plan.length, 'copy', 'copies') + ' on ' : 'Added to ') + plural(keys.length, many ? 'game' : 'event') + '. Save to keep it.', '', 6000, { label: 'Undo', run: () => Store.undoStep() });
   },
@@ -558,7 +560,8 @@ Object.assign(Act, {
   /** Remove (1079): the row goes, the file stays in Drive (and stays shared). */
   efRemove(el) {
     const row = Store.get('Event Files', el.dataset.key); if (!row) return;
-    Store.commit('Remove file: ' + (row.Name || 'file'), tx => tx.del('Event Files', row['File Key']));
+    const off = SPON.offPlans(row);  // a sponsor's ad leaves its playback systems too
+    if (off.length) BYEV.saveMany('Remove file: ' + (row.Name || 'file'), off); else Store.commit('Remove file: ' + (row.Name || 'file'), tx => tx.del('Event Files', row['File Key']));
     const next = $('[data-files] [data-act="efRemove"]') || $('[data-files] [data-act="efRowMore"]') || $('[data-fid="ef-add"]') || $('[data-fid="ef-attach"]'); if (next) next.focus();  // R-178 part 1b: the table's …, else + Add a file ▾; bug-check: the cursor stays in the Files panel
     UI.toast('Removed. The file stays in Google Drive.', '', 6000, { label: 'Undo', run: () => Store.undoStep() });
   }

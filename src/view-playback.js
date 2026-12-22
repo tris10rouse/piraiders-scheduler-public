@@ -448,7 +448,7 @@ Object.assign(Act, {
     const G = C.byEventGame(App.M, ev), x = G.items.find(i => i.key === el.dataset.key), name = (G.systems.find(s => s.key === sys) || {}).name || 'that playback system';
     BYEV.save('Off ' + name + ': ' + (x ? x.label : 'media'), plan, ev);
     UI.render();
-    UI.toast((x ? x.label : 'It') + ' is off ' + name + '.' + (x && x.on.length === 1 ? ' It stays on the game, not playing.' : ''), '', 6000, { label: 'Undo', run: () => Store.undoStep() });
+    UI.toast((x ? x.label : 'It') + ' is off ' + name + '.' + (plan.adOff ? ' It’s off the game’s run of show and its sponsor’s games too.' : x && x.on.length === 1 ? ' It stays on the game, not playing.' : ''), '', 6000, { label: 'Undo', run: () => Store.undoStep() });
     const z = $('[data-pbs-col="' + cssv(sys) + '"] .byev-dz'); if (z) z.focus();
   }
 });

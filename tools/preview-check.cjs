@@ -123,6 +123,49 @@ async function screens(browser, file) {
     console.log('Screens passed', file);
   } finally { await page.close(); }
 }
+// A sponsor's games: ticked on its page they are in the Media Router and the run of show, and the other way round; Undo and Dates follow.
+async function sponsorGames(browser, file) {
+  const page = await browser.newPage({ viewport:{ width:1280, height:900 } });
+  try {
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.route(/^https?:/, route => route.abort());
+    await page.goto(pathToFileURL(path.resolve('dist', file)).href);
+    await page.waitForFunction(() => window.DEMO_DB && typeof App !== 'undefined' && App.M);
+    await page.evaluate(() => {
+      const year = App.M.year;
+      Store.commit('check', tx => {
+        [['CKDAK','Daktronics Playback'], ['CKNDI','NDI Playback Engine']].forEach(([key, kind]) => tx.put('Boards', C.boardRow({ key, name:'Check ' + kind, kind, venue:'Check Stadium' })));
+        tx.put('Event Types', { 'Event Type':'Football', 'Has Opponent':true, 'Staffing Mode':'Crew' });
+        [['CK1','2026-09-25','East','Visitors'], ['CK2','2026-10-02','High','Visitors'], ['CK3','2026-10-09','East','High'], ['CK4','2026-10-16','High','Visitors']].forEach(([k, d, h, a]) => tx.put('Events', { 'Event Key':k, 'School Year':year,
+          'Event Name':h + ' vs ' + a, 'Event Type':'Football', 'Event Date':d, 'Event Start':'19:00', Venue:'Check Stadium', 'Home School':h, 'Away School':a }));
+        ['East','High'].forEach((x, i) => tx.put('Lists', Object.assign({}, Store.get('Lists', String(i + 1)), { '#':i + 1, Schools:x })));
+        const sp = C.sponsorRow(null, { key:'CKSP', name:'Check Dental', types:'Football' }); tx.put('Sponsors', sp);
+        tx.put('Event Files', C.adRow(null, { key:'CKSP', name:'Check Dental', when:'' }, { key:'CKAD', year, name:'Check graphic', driveId:'fake-check-graphic', playsAs:'Graphic', now:App.now() }));
+      });
+      SPON.open('CKSP');
+    });
+    const says = () => page.evaluate(() => ['CK1','CK2','CK3','CK4'].map(k => { const f = C.mediaFiles(App.M, App.M.eventByKey[k]).some(x => x.driveId === 'fake-check-graphic'), s = C.byEventGame(App.M, k).systems.filter(x => x.media.length).length;
+      return f && s === 2 ? 1 : !f && !s ? 0 : 'apart'; }).join(''));
+    assert.equal(await page.locator('[data-act^="spApprove"], [data-change^="spApprove"]').count(), 0);
+    await page.click('[data-act="spPickAd"]');
+    await page.check('[data-fid="sp-pick-CK1"]'); assert.equal(await says(), '1000');
+    await page.click('[data-act="spPickSchool"][data-v="High"]'); assert.deepEqual(await page.$$eval('[data-change="spPickGame"]', x => x.map(e => e.dataset.event)), ['CK2','CK3','CK4']);
+    await page.click('[data-act="spPickAll"]'); assert.equal(await says(), '1111');
+    await page.evaluate(() => Store.undoStep()); assert.equal(await says(), '1000');
+    await page.click('[data-act="spPickView"][data-v="dates"]'); await page.click('[data-fid="sp-pick-2026-10-09"]'); assert.equal(await says(), '1010');
+    assert.equal(await page.getAttribute('[data-fid="sp-pick-2026-10-09"]', 'aria-pressed'), 'true');
+    // the Media Router: put on one more there, take one off there; the sponsor's page shows both
+    await page.evaluate(() => { UI.goTo({ tab:'e-byevent' }); const m = C.byEventMedia(App.M).find(x => x.ad && x.ad.key === 'CKAD'); BYEV.saveMany('check', C.byEventSelDrop(App.M, ['CK4'], m, '').plans); BYEV.saveMany('check', C.byEventSelRemove(App.M, ['CK3'], m.ids).plans); SPON.open('CKSP'); });
+    assert.equal(await says(), '1001');
+    await page.click('[data-act="spPickSchool"][data-v=""]'); await page.click('[data-act="spPickView"][data-v="list"]');
+    assert.deepEqual(await page.$$eval('[data-change="spPickGame"]', x => x.map(e => e.checked)), [true, false, false, true]);
+    await page.click('[data-act="spGameOff"][data-event="CK4"]'); assert.equal(await says(), '1000');
+    await page.setViewportSize({ width:390, height:844 }); await page.click('[data-act="spPickView"][data-v="dates"]');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'the calendar fits a phone');
+    assert.deepEqual(errors, []);
+    console.log('Sponsor games passed', file);
+  } finally { await page.close(); }
+}
 // The real app's page with a stub server: Today shows from the copy kept in the browser, nothing can be changed until the Sheet's data is in,
 // a failed read can be tried again, and only what the Sheet holds is ever kept.
 async function opening(browser) {
@@ -343,5 +386,6 @@ async function searching(browser, file) {
     if (!process.argv.includes('--dev')) await gameDay(browser);
     await searching(browser, process.argv.includes('--dev') ? 'dev.html' : 'test.html');
     await screens(browser, process.argv.includes('--dev') ? 'dev.html' : 'test.html');
+    await sponsorGames(browser, process.argv.includes('--dev') ? 'dev.html' : 'test.html');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e.message); process.exitCode = 1; });

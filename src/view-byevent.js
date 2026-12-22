@@ -39,7 +39,7 @@ const BYEV = {
     return x && x.from && x.from.button === bk ? f : () => {};
   },
   allYear(x) { const b = x.from && x.from.button ? (App.M.boardButtons || []).find(y => y.key === x.from.button) : null, bd = b && App.M.boardByKey[b.board]; return bd ? ' · All year on ' + bd.name : ''; },
-  adLine(x) { return x.ad ? ' · Sponsor ad · ' + x.ad.sponsor + (x.ad.approved ? '' : ' · Not approved yet') : ''; },
+  adLine(x) { return x.ad ? ' · Sponsor ad · ' + x.ad.sponsor : ''; },
   adToast(plan, n) { return C.byEventAdToast(App.M, plan, n); },
   word(x) { const s = BYEV.show(x), k = x.kind; return s === 'deck' ? 'Slideshow from Google Slides' : s === 'pictures' ? 'Slideshow of pictures' : BYEV.KIND_WORD[k]; },
   DBL_MS: 400,  // Q-151: two clicks on a bubble this close are a double click
@@ -279,17 +279,15 @@ const BYEV = {
       (cols ? '<div class="byev-cols">' + cols + '</div>' : '<p class="muted">No playback systems at these games.</p>') + (ro ? '' : BYEV.zone('sel|', 'Drop on selected games (' + n + ')')) + '</div></section>';
   },
   /** Q-151: one save for several games' plans (Core.byEventSel*: [{ ev, plan }]), so one Undo restores them all. */
-  saveMany(what, plans) {
-    const used = [], now = App.now();
-    Store.commit(what, tx => {
-      plans.forEach(({ ev, plan }) => {
-        const year = (ev && App.M.eventByKey[ev] && App.M.eventByKey[ev].row['School Year']) || App.M.year;
-        (plan.add || []).forEach(a => { const key = H.newKey('Event Files', used); used.push(key); tx.put('Event Files', C.byEventNewRow({ key, year, event: ev || '', kind: a.kind || a.from.Kind, name: a.from.Name, link: a.from.Link, driveId: a.from['Drive ID'], now, from: a.from, data: a.data })); });
-        C.byEventAdRows(App.M, plan, () => { const key = H.newKey('Event Files', used); used.push(key); return key; }, now).forEach(r => tx.put('Event Files', r));
-        (plan.patch || []).forEach(x => tx.patch('Event Files', x.key, { Data: x.Data }));
-        (plan.remove || []).forEach(k => tx.del('Event Files', k));
-      });
-    });
+  /** One game's ad put there by hand: its sponsor stops asking for the rest of its games (SPON.picked). A group's drop doesn't count. */
+  adPicked(tx, plan, ev) { const r = ev && plan.adOn && plan.adOn.length ? (App.M.db['Event Files'] || []).find(x => x['Ad Key'] === plan.ad && x['Sponsor Key']) : null; if (r) SPON.picked(tx, r['Sponsor Key']); },
+  saveMany(what, plans, fill) { Store.commit(what, tx => BYEV.putPlans(tx, plans, [], fill)); },
+  putPlans(tx, plans, used, fill) {
+    const ops = C.adPlanOps(App.M, plans, () => { const key = H.newKey('Event Files', used); used.push(key); return key; }, App.now());
+    ops.puts.forEach(r => tx.put('Event Files', r));
+    ops.patches.forEach(x => tx.patch('Event Files', x.key, x.fields));
+    ops.dels.forEach(k => tx.del('Event Files', k));
+    if (!fill) plans.forEach(({ ev, plan }) => BYEV.adPicked(tx, plan, ev));
   },
   /** Q-151: media on the selection (zone: BYEV.selZone's), one save, one toast with Undo that says how many games. */
   placeSel(z, id) {
@@ -386,6 +384,7 @@ const BYEV = {
       C.byEventAdRows(App.M, plan, () => { const key = H.newKey('Event Files', used); used.push(key); return key; }, now).forEach(r => tx.put('Event Files', r));
       (plan.patch || []).forEach(x => tx.patch('Event Files', x.key, { Data: x.Data }));
       (plan.remove || []).forEach(k => tx.del('Event Files', k));
+      BYEV.adPicked(tx, plan, ev);
     });
   },
   /** Q-073 part 6: media on a group's bubble is a rule for every coming game under it, games added later too. */
@@ -521,7 +520,7 @@ Object.assign(Act, {
     BYEV.save('Off ' + name + ': ' + (x ? x.label : 'media'), plan, ev);  // a rule's media: this game's own copy (Q-073 part 6)
     UI.render();
     const left = x && x.on.length === 1;
-    UI.toast((x ? x.label : 'It') + ' is off ' + name + '.' + (left ? ' It stays on the game, not playing.' : ''), '', 6000, { label: 'Undo', run: () => Store.undoStep() });
+    UI.toast((x ? x.label : 'It') + ' is off ' + name + '.' + (plan.adOff ? ' It’s off the game’s run of show and its sponsor’s games too.' : left ? ' It stays on the game, not playing.' : ''), '', 6000, { label: 'Undo', run: () => Store.undoStep() });
     const z = $('[data-byev-sys="' + cssv(sys) + '"] .byev-dz'); if (z) z.focus();
   },
   /** Q-108: a piece's output on an NDI Playback Engine: for one game, or for every game a group's media reaches (no data-event). */

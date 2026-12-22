@@ -599,7 +599,8 @@ Object.assign(Act, {
   async libCopyLink(el) { UI.closePop(); try { await navigator.clipboard.writeText(el.dataset.url); UI.toast('Link copied.'); } catch (e) { UI.toast('Couldn’t copy the link here.', 'err'); } },
   libRemovePop(el) {
     UI.closePop(); const row = Store.get('Event Files', el.dataset.key); if (!row) return;
-    Store.commit('Remove file: ' + (row.Name || 'file'), tx => tx.del('Event Files', row['File Key']));
+    const off = SPON.offPlans(row);
+    if (off.length) BYEV.saveMany('Remove file: ' + (row.Name || 'file'), off); else Store.commit('Remove file: ' + (row.Name || 'file'), tx => tx.del('Event Files', row['File Key']));
     UI.toast('Removed from the game. The file stays in Google Drive.', '', 6000, { label: 'Undo', run: () => Store.undoStep() });
   },
   /** A file: its line on the game's Files tab, an ad not on a game on its sponsor. */

@@ -7,7 +7,7 @@
 /* PiRaiders Scheduler 2.46.1 — Add sponsors from a file… shows each new sponsor's Plays on, When and Inactive (1373, 1374).
  * 2.46.0 — Sponsors and organizations (R-56, decisions 1328–1348 and the calls made while building).
  * Scheduler › Setup › Sponsors: the list (Active, Inactive or All; Sponsors or Organizations), a sponsor's page (details, contacts, preferences,
- * this year's ads with their checks and games, history), Put on games…, Copy ad from last year, Copy returning sponsors…, Add sponsors from a
+ * this year's ads with their checks, the games they play at, history), Copy ad from last year, Copy returning sponsors…, Add sponsors from a
  * file…, and making a sponsor Inactive. The rules are in core.js (sponsorList, sponsorFits, sponsorAdIndex, adChecks, adGameChoices, adOnGameRows,
  * adRow, sponsorRenameOps, sponsorUpcomingRows, sponsorCopyPlan, adCopiedRow, sponsorFilePlan/Ops). An ad is a Media file (R-35): the Files panel's
  * own actions (efMedia, efAdCopy, efRemove) work on it too. Every change is an ordinary unsaved change (Undo works); files go to Drive at once. */
@@ -77,7 +77,7 @@ const SPON = {
       '<div class="panel-b stack" style="gap:8px"><div class="row" style="gap:8px;flex-wrap:wrap">' + seg('spFilter', f, [['active', 'Active (' + nAct + ')'], ['inactive', 'Inactive (' + (all.length - nAct) + ')'], ['all', 'All']]) +
       seg('spKind', kind, [['', 'Both kinds'], ['Sponsor', 'Sponsors'], ['Organization', 'Organizations']]) + '<span class="grow"></span>' + btns + FIND.box('sponsors', 'a sponsor') + '</div>' + body +  // 2.59.0 (R-81)
       // R-45 part 4b (3741): the explanation folds under How this works (open or shut is kept for the visit: data-set-more)
-      '<details class="set-how" data-set-more="sp-how" data-sp-how' + ((App.tmp.setMore || {})['sp-how'] ? ' open' : '') + ' style="margin-top:0"><summary>How this works</summary><div class="note" style="font-size:13px">An ad is a Media file: open a sponsor to add its ads, approve them and put them on games. A sponsor’s page shows where its ads play, dot by dot; <b>In the Media Router</b> on an ad lets you drag it onto games, groups and playback systems. When <b>Remind me when a game that fits is missing its ad</b> is ticked, a game that fits without its ad shows a problem with <b>Add</b> (the app never adds one by itself). The To-do checks each game’s ads ' + plural(C.todoOptions(M.settings).adDays, 'day') + ' before. <b>Inactive</b> keeps a sponsor and its history but takes it off the games to come.</div></details></div></section>';
+      '<details class="set-how" data-set-more="sp-how" data-sp-how' + ((App.tmp.setMore || {})['sp-how'] ? ' open' : '') + ' style="margin-top:0"><summary>How this works</summary><div class="note" style="font-size:13px">An ad is a Media file: open a sponsor to add its media and tick the games it plays at. A sponsor’s page shows where its ads play, dot by dot; <b>In the Media Router</b> on an ad lets you drag it onto games, groups and playback systems, and both places show the same games. When <b>Remind me when a game that fits is missing its ad</b> is ticked, a game that fits without its ad shows a problem with <b>Add</b> (the app never adds one by itself). The To-do checks each game’s ads ' + plural(C.todoOptions(M.settings).adDays, 'day') + ' before. <b>Inactive</b> keeps a sponsor and its history but takes it off the games to come.</div></details></div></section>';
   },
   /** An ad's picture (Drive's thumbnail, filled in by BOARD.thumbs), or its kind's icon. */
   pic(a, small) { return a.driveId ? BOARD.thumb({ driveId: a.driveId, name: a.playsAs === 'Video' ? 'a.mp4' : a.name }, a.name, small) : '<span class="bd-thumb' + (small ? ' sm' : '') + '" role="img" aria-label="' + esc(a.name) + '">' + icon(a.playsAs === 'Read' ? 'doc' : a.playsAs === 'Video' ? 'film' : 'clip', 'ico-sm') + '</span>'; },
@@ -155,7 +155,7 @@ const SPON = {
     const strip = pl.strip.length ? '<span class="lib-strip sp-strip" data-sp-strip role="img" aria-label="' + esc(pl.words) + '">' + pl.strip.map(d => '<span class="lib-dot' + (d.on ? ' on' : '') + (d.past ? ' past' : '') + '" data-dot="' + esc(d.key) + '" style="--dc:' + esc(d.color) + '" title="' + esc(stripTip(d)) + '"></span>').join('') + '</span>' : '';
     const placeable = ads.filter(a => !a.retired && a.playsAs !== 'Read' && a.playsAs !== 'Audio' && (a.driveId || a.url)).length;
     const plays = '<div class="stack sp-plays" data-sp-plays style="gap:8px"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">' + strip + '<span data-sp-plays-words>' + esc(pl.words + '.') + '</span></div>' +
-      '<div class="muted" style="font-size:13px">' + (ads.length ? 'Put its ads on games with <b>Put on games…</b> on an ad' + (placeable && !ro && sp.active ? ', or drag them onto games and playback systems with <b>In the Media Router</b>' : '') + '.' : 'Add an ad below, then put it on games.') + '</div>' +
+      '<div class="muted" style="font-size:13px">' + (ads.length ? 'Tick its games above' + (placeable && !ro && sp.active ? ', or drag its media onto games and playback systems with <b>In the Media Router</b>' : '') + '.' : 'Add its media above, then tick its games.') + '</div>' +
       '<label class="check" title="A game that fits without its ad shows a problem with Add, and the To-do checks its ads before the game"><input type="checkbox" data-change="spEvery" data-key="' + esc(k) + '"' + (sp.every ? ' checked' : '') + fid('playson') + dis + '>Remind me when a game that fits is missing its ad</label></div>';
     const prefs = plays + '<div class="row sp-fit-h" data-sp-fit-h style="gap:8px;flex-wrap:wrap;align-items:baseline"><b>Which games fit</b><span class="muted" style="font-size:13px">' + esc(C.sponsorCovers(sp)) + '</span></div><div class="sp-grid">' +
       '<div class="field"><span>Event types</span><div class="sp-types">' + types.map(t => '<label class="check"><input type="checkbox" data-change="spType" data-key="' + esc(k) + '" data-type="' + esc(t) + '"' + (sp.types.some(x => C.norm(x) === C.norm(t)) ? ' checked' : '') + dis + '>' + esc(t) + '</label>').join('') + '</div><span class="hint">None ticked = every game type</span></div>' +
@@ -203,6 +203,7 @@ const SPON = {
     const sec = (id, title, sub, body) => '<div class="sp-sec" data-sp-sec="' + esc(id) + '"><div class="sp-sec-h"><b>' + esc(title) + '</b>' + (sub ? '<span class="muted">' + esc(sub) + '</span>' : '') + '</div>' + body + '</div>';  // bug-check: the preferences' words are typed text
     return '<section class="panel" data-sp-page="' + esc(k) + '"><div class="panel-b stack" style="gap:12px">' + head +
       more + sec('ads', M.year + ' media', ads.length ? plural(ads.length, 'ad') + (ups ? ' · on ' + plural(ups, 'game') + ' to come' : '') : '', adsHtml) +
+      (ro || !sp.active || !ads.length ? '' : sec('pick', 'Which games does it play at?', '', this.picker(sp, ads))) +
       sec('prefs', 'Where its ads play', '', prefs) + sec('contacts', 'Contacts', 'They live in People › Contacts too', contacts) + sec('history', 'History', '', history) + '</div></section>';
   },
   /** R-181 part 2 (row 24u): On games, not linked yet: files already on games with no sponsor that look like this sponsor's (C.sponsorUnlinked),
@@ -214,22 +215,20 @@ const SPON = {
       list.map((u, i) => '<div class="row sp-unl-row" data-sp-unl="' + esc(u.id) + '" style="gap:8px;flex-wrap:wrap;align-items:center"><span><b>' + esc(u.name || '(no name)') + '</b> <span class="muted">On ' + esc(plural(u.events.length, 'game')) + ': ' + esc(games(u)) + '</span></span><span class="grow"></span>' +
         '<button class="btn xs" data-act="spLink" data-key="' + esc(sp.key) + '" data-id="' + esc(u.id) + '" data-fid="sp-unl-' + esc(String(i)) + '" title="It becomes ' + esc(sp.name) + '’s ad on the games it’s on. Undo brings it back.">Make it ' + esc(sp.name) + '’s ad</button></div>').join('') + '</div>';
   },
-  /** One ad: its file or read, settings, the four checks (1334), the games it's on, Put on games…, Replace…, Remove. */
+  /** One ad: its file or read, settings, the checks (1334), the games it's on, Choose games, Replace…, Remove. */
   adCard(a, ro) {
     const M = App.M, dis = ro ? ' disabled' : '', k = a.key, r = a.base, today = M.now.slice(0, 10);
     const f = { key: k, kind: 'Media', name: a.name, url: a.url, demo: a.demo };
     const noCopy = a.checks.missing.some(c => c.id === 'copy');  // 2.95.3 (R-119 #6): the Ad copy… button moves beside "Ad copy missing"
-    const chk = a.checks.list.filter(c => c.applies).map(c => c.id === 'approved'
-      ? '<label class="check sp-ck' + (c.done ? ' on' : '') + '" title="' + esc(c.done ? 'Approved ' + C.fmtDate(a.approved) : 'Tick it once the sponsor (or you) has OK’d it') + '"><input type="checkbox" data-change="spApprove" data-key="' + esc(k) + '" data-fid="sp-ad-' + esc(k) + '-approved"' + (c.done ? ' checked' : '') + dis + '>Approved' + (c.done ? ' ' + esc(C.fmtDate(a.approved, { weekday: false })) : '') + '</label>'      : '<span class="sp-ck' + (c.done ? ' on' : '') + '" title="' + esc(c.id === 'copy' ? 'Ticks itself when Ad copy is filled' : 'Ticks itself when a file is attached or linked') + '">' + (c.done ? '✓ ' : '○ ') + esc(c.label) + '</span>').join('');
-    const games = a.events.map(ev => { const row = a.rows.find(x => x['Event Key'] === ev.key);
-      return '<span class="sp-game' + (ev.date < today ? ' past' : '') + '">' + H.cov(ev, '') + esc(C.fmtDate(ev.date, { weekday: false }) + ' ' + ev.name) + (ro || !row || ev.date < today ? '' : '<button class="icon-btn xs" data-act="efRemove" data-key="' + esc(row['File Key']) + '" aria-label="' + esc('Remove from ' + ev.name) + '" title="Remove from this game">' + icon('minus', 'ico-sm') + '</button>') + '</span>'; }).join('');
+    const chk = a.checks.list.filter(c => c.applies).map(c => '<span class="sp-ck' + (c.done ? ' on' : '') + '" title="' + esc(c.id === 'copy' ? 'Ticks itself when Ad copy is filled' : 'Ticks itself when a file is attached or linked') + '">' + (c.done ? '✓ ' : '○ ') + esc(c.label) + '</span>').join('');
+    const games = a.events.map(ev => '<span class="sp-game' + (ev.date < today ? ' past' : '') + '">' + H.cov(ev, '') + esc(C.fmtDate(ev.date, { weekday: false }) + ' ' + ev.name) + (ro || ev.date < today ? '' : '<button class="icon-btn xs" data-act="spGameOff" data-key="' + esc(k) + '" data-event="' + esc(ev.key) + '" data-fid="sp-ad-' + esc(k) + '-off-' + esc(ev.key) + '" aria-label="' + esc('Remove it ' + ev.name) + '" title="Remove it this game">' + icon('minus', 'ico-sm') + '</button>') + '</span>').join('');
     return '<div class="sp-ad" data-sp-ad="' + esc(k) + '"><div class="sp-ad-pic">' + this.pic(a) + '</div><div class="sp-ad-b">' +
       '<div class="row sp-ad-l1"><input class="inp sm sp-ad-name" value="' + esc(a.name) + '" data-change="spAdName" data-key="' + esc(k) + '" data-fid="sp-ad-' + esc(k) + '-name" maxlength="120" aria-label="Ad name"' + dis + '>' +
         (a.retired ? tag('Retired', 'outline') : a.ready ? tag('Ready', 'ok') : tag(a.missing.join(', ') + ' missing', 'warn')) +  // Q-053
         (noCopy ? '<button class="btn xs" data-act="efAdCopy" data-key="' + esc(k) + '" data-fid="sp-ad-' + esc(k) + '-copy" title="The words the PA reads">Ad copy…</button>' : '') + '<span class="grow"></span>' +  // 2.95.3 (R-119 #6, 2453): beside what's missing
         (a.playsAs === 'Read' && !a.driveId && !a.url ? '' : FILES.open(f)) +
         (ro || a.playsAs === 'Read' ? '' : '<button class="btn xs ghost" data-act="spAdReplace" data-key="' + esc(k) + '" title="A new version from this computer: it replaces the file on its games still to come; the old one retires">' + (a.driveId || a.url ? 'Replace…' : 'Attach the file…') + '</button>') +
-        (ro || !(App.M.sponsorByKey[a.sponsor] || {}).active ? '' : '<button class="btn xs primary" data-act="spPut" data-key="' + esc(k) + '" data-fid="sp-ad-' + esc(k) + '-put">Put on games…</button>') +
+        (ro || !(App.M.sponsorByKey[a.sponsor] || {}).active ? '' : '<button class="btn xs primary" data-act="spPickAd" data-key="' + esc(k) + '" data-fid="sp-ad-' + esc(k) + '-put">Choose games</button>') +
         (ro || a.retired || a.playsAs === 'Read' || a.playsAs === 'Audio' || !(a.driveId || a.url) || !(App.M.sponsorByKey[a.sponsor] || {}).active ? '' : '<button class="btn xs" data-act="spRouter" data-ad="' + esc(a.adKey) + '" data-fid="sp-ad-' + esc(k) + '-router" title="Opens the Media Router with this ad picked up: press a game, a group or a playback system to put it there">In the Media Router</button>') +
         (ro || !a.driveId || a.retired || !C.dlOn(M.settings) ? '' : '<button class="linkish" data-act="spRetire" data-key="' + esc(k) + '" data-fid="sp-ad-' + esc(k) + '-retire" title="Moves its file to Persistent Library › Retired. It stays on the games it’s on; Undo brings it back.">Retire</button>') +  // Q-046
         (ro ? '' : '<button class="linkish" data-act="spAdDel" data-key="' + esc(k) + '" title="Takes the ad off the sponsor and every game. The file stays in Drive.">Remove</button>') + '</div>' +
@@ -262,22 +261,70 @@ const SPON = {
     plan.forEach(r => { const g = by.find(x => x.ev.key === r.event.key); if (g) g.rows.push(r); else by.push({ ev: r.event, rows: [r] }); });
     const line = r => '<label class="check sp-put-row"><input type="checkbox" data-change="spFillPick" data-id="' + esc(r.id) + '"' + (t.pick[r.id] ? ' checked' : '') + '><span>' + esc(r.sponsor.name) + '</span><span class="muted">' + esc(r.ad.name) + '</span></label>';
     UI.modal('<div class="modal-h"><div class="modal-t">Put sponsor ads on every game that fits</div><button class="icon-btn" data-act="closeModal" aria-label="Close">' + icon('x') + '</button></div>' +
-      '<div class="modal-b stack" data-sp-fill><div class="muted">Games still to come that fit a sponsor who asked to be reminded, but are missing its ad. Other sponsors aren’t here: use Put on games… on their ad.</div>' +
+      '<div class="modal-b stack" data-sp-fill><div class="muted">Games still to come that fit a sponsor who asked to be reminded, but are missing its ad. Other sponsors aren’t here: tick their games on their page.</div>' +
       '<div class="sp-put-list">' + by.map(g => '<div class="sp-put-g" data-find-group><b>' + esc(C.fmtDate(g.ev.date) + ' · ' + g.ev.name) + '</b> <span class="muted">' + esc(g.ev.type) + '</span></div>' + g.rows.map(line).join('')).join('') + '</div></div>' +
       '<div class="modal-f"><span class="grow muted" data-sp-fill-why>' + (n ? '' : 'Tick a game to add its ad.') + '</span><button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="spFillSave" data-sp-fill-save' + (n ? '' : ' disabled') + '>Add ' + plural(n, 'ad') + '</button></div>', { wide: true });
   },
-  /* ---- Put on games… (1337) */
-  putDraw() {
-    const t = App.tmp.spPut, a = t && this.ad(t.key); if (!a) { UI.closeModal(); return; }
-    const ch = C.adGameChoices(App.M, a, { past: true }), fits = ch.filter(c => !c.past && (c.fits || c.has)), other = ch.filter(c => !c.past && !c.fits && !c.has), past = ch.filter(c => c.past).reverse();  // R-181 part 2: past games, newest first
-    const n = Object.keys(t.pick).filter(k => t.pick[k]).length;
-    const line = c => '<label class="check sp-put-row' + (c.has ? ' has' : '') + '"><input type="checkbox" data-change="spPutPick" data-event="' + esc(c.key) + '"' + (c.has ? ' checked disabled' : t.pick[c.key] ? ' checked' : '') + '><span class="tnum">' + esc(C.fmtDate(c.date)) + '</span><span>' + esc(c.name) + '</span><span class="muted">' + esc(c.type) + (c.has ? ' · has it' : '') + '</span></label>';
-    UI.modal('<div class="modal-h"><div class="modal-t">Put “' + esc(a.name) + '” on games</div><button class="icon-btn" data-act="closeModal" aria-label="Close">' + icon('x') + '</button></div>' +
-      '<div class="modal-b stack" data-sp-put><div class="muted" style="font-size:13px">' + esc(a.sponsorName) + ': ' + esc(C.sponsorCovers(App.M.sponsorByKey[a.sponsor] || { types: [], school: '' })) + '. Games still to come; the ones that fit are ticked. Games already played are under Past games.</div>' +
-      '<div class="sp-put-list">' + (fits.length ? '<div class="sp-put-g"><b>Fits</b></div>' + fits.map(line).join('') : '<div class="muted">No game still to come fits its preferences.</div>') +
-      (other.length ? '<details' + (fits.length ? '' : ' open') + '><summary>Other events (' + other.length + ')</summary>' + other.map(line).join('') + '</details>' : '') +
-      (past.length ? '<details data-sp-past><summary>Past games (' + past.length + ')</summary>' + past.map(line).join('') + '</details>' : '') + '</div></div>' +  // R-181 part 2 (decision 3914): closed, never ticked for you
-      '<div class="modal-f"><span class="grow muted" style="font-size:13px">The same ad, its words and its checks on each game.</span><button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="spPutSave" data-sp-save' + (n ? '' : ' disabled') + '>Put on ' + plural(n, 'game') + '</button></div>', { wide: true });
+  /* ---- Which games does it play at? (2026-12-22, his pick of the mockup): one ad's games as ticks, or as days on a calendar. A tick is a drop in the
+   * Media Router and an untick takes it off there too (C.adOnPlan, C.adOffPlan), so the two always show the same games. */
+  pick(sp, ads) {
+    const all = ads.filter(a => !a.retired), t = App.tmp.spPick && App.tmp.spPick.sponsor === sp.key ? App.tmp.spPick : (App.tmp.spPick = { sponsor: sp.key, ad: '', view: 'list', school: sp.school || '', type: null });
+    const ad = all.find(a => a.key === t.ad) || all.find(a => a.driveId || a.url) || all[0] || null;
+    if (!ad) return null;
+    const types = C.adPickGames(App.M, ad, {}).types;
+    if (t.type === null || (t.type && types.indexOf(t.type) < 0)) t.type = types.find(x => sp.types.some(y => C.norm(x) === C.norm(y))) || '';
+    return { t, ad, all, types, P: C.adPickGames(App.M, ad, { school: t.school, type: t.type }) };
+  },
+  picker(sp, ads) {
+    const p = this.pick(sp, ads); if (!p) return '<div class="muted">Add its media first.</div>';
+    const { t, ad, all, types, P } = p, L = P.games, n = L.filter(g => g.has).length, schools = CT.schools().slice(0, 4);
+    if (t.school && schools.indexOf(t.school) < 0) schools.push(t.school);
+    const seg = (act, cur, opts, label) => '<span class="seg" role="group" aria-label="' + esc(label) + '">' + opts.map(([v, l]) => '<button class="' + (cur === v ? 'on' : '') + '" data-act="' + act + '" data-v="' + esc(v) + '" data-fid="' + act + '-' + esc(v || 'both') + '" aria-pressed="' + (cur === v) + '">' + esc(l) + '</button>').join('') + '</span>';
+    const line = g => '<label class="sp-pick-g' + (g.has ? ' on' : '') + '"><input type="checkbox" data-change="spPickGame" data-event="' + esc(g.key) + '" data-fid="sp-pick-' + esc(g.key) + '"' + (g.has ? ' checked' : '') + '><span><b>' + esc(g.name) + '</b><span class="muted">' + esc(C.fmtDate(g.date) + (t.type ? '' : ' · ' + g.type)) + '</span></span></label>';
+    const month = d => C.fmtMonth(d.slice(0, 7));
+    let m = '';
+    const list = () => '<div class="sp-pick-list">' + L.map(g => { const k = g.date.slice(0, 7), h = k === m ? '' : '<div class="sp-pick-m">' + esc(month(g.date)) + '</div>'; m = k; return h + line(g); }).join('') + '</div>';
+    const body = !L.length ? '<div class="empty">No ' + (t.type ? esc(t.type) + ' ' : '') + 'games still to come' + (t.school ? ' for ' + esc(C.byEventSchool(App.M, t.school)) : '') + '.</div>' : t.view === 'dates' ? this.pickDates(L, month) : list();
+    return '<div class="stack sp-pick" data-sp-pick="' + esc(ad.key) + '" style="gap:12px"><div class="row sp-pick-f">' +
+      (all.length > 1 ? '<label class="field">Media<select class="sel" data-change="spPickMedia" data-fid="sp-pick-media">' + all.map(a => opt(a.key, a.name, ad.key)).join('') + '</select></label>' : '') +
+      '<div class="field"><span>School</span>' + seg('spPickSchool', t.school, schools.map(s => [s, C.byEventSchool(App.M, s)]).concat([['', 'Both']]), 'School') + '</div>' +
+      '<label class="field">Sport<select class="sel" data-change="spPickType" data-fid="sp-pick-type">' + types.map(x => opt(x, x, t.type)).join('') + opt('', 'Every sport', t.type) + '</select></label>' +
+      '<div class="field"><span>Show</span>' + seg('spPickView', t.view, [['list', 'Checkboxes'], ['dates', 'Dates']], 'Show games as') + '</div></div>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap"><span class="grow" data-sp-pick-n aria-live="polite"><b>' + esc('On ' + plural(P.on, 'game') + ' to come') + '</b>' + (P.on !== n ? ' <span class="muted">' + n + ' of them listed here</span>' : '') + '</span>' +
+      (L.length ? '<button class="btn sm" data-act="spPickAll" data-fid="sp-pick-all"' + (n === L.length ? ' disabled' : '') + '>Tick all ' + L.length + '</button><button class="btn sm" data-act="spPickNone" data-fid="sp-pick-none"' + (n ? '' : ' disabled') + '>Clear</button>' : '') + '</div>' + body +
+      (P.past.length ? '<details data-set-more="sp-pick-past" data-sp-past' + ((App.tmp.setMore || {})['sp-pick-past'] ? ' open' : '') + '><summary>Past games (' + P.past.length + ')</summary><div class="sp-pick-list" style="margin-top:8px">' + P.past.slice().reverse().map(line).join('') + '</div></details>' : '') +
+      '<div class="muted" style="font-size:13px">The Media Router and each game’s run of show follow these ticks, and a drop in the Media Router ticks the game here.</div></div>';
+  },
+  /** The Dates view: each month with a game, its game days as buttons (every listed game that day goes on or off together). */
+  pickDates(L, month) {
+    const by = {}; L.forEach(g => { (by[g.date] = by[g.date] || []).push(g); });
+    const cal = k => {
+      const y = +k.slice(0, 4), m = +k.slice(5), lead = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate(); let h = '';
+      for (let i = 0; i < lead; i++) h += '<span></span>';
+      for (let d = 1; d <= days; d++) {
+        const date = k + '-' + String(d).padStart(2, '0'), g = by[date];
+        h += !g ? '<span class="sp-cal-d">' + d + '</span>' : '<button data-act="spPickDay" data-date="' + date + '" data-fid="sp-pick-' + date + '" aria-pressed="' + g.every(x => x.has) + '" title="' + esc(g.map(x => x.name).join(', ')) + '" aria-label="' + esc(C.fmtDate(date) + ', ' + g.map(x => x.name).join(', ')) + '"><b>' + d + '</b><small>' + esc(g.length > 1 ? g.length + ' games' : g[0].both ? 'Both' : g[0].home) + '</small></button>';
+      }
+      return '<div class="sp-cal-m"><b>' + esc(month(k + '-01')) + '</b><div class="sp-cal">' + ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => '<i aria-hidden="true">' + d + '</i>').join('') + h + '</div></div>';
+    };
+    return '<div class="sp-cals">' + Array.from(new Set(L.map(g => g.date.slice(0, 7)))).map(cal).join('') + '</div>';
+  },
+  /** His own picks say which games: a sponsor he picks games for stops asking for the rest. */
+  picked(tx, key) { const s = App.M.sponsorByKey[key]; if (s && s.every) tx.patch('Sponsors', key, { 'Plays On': C.PLAYS_ON[1], 'Updated At': App.now() }); },
+  /** The ad a row is, on its game or on a playback system there, and what takes it off that game everywhere at once ([] when it isn't an ad's). */
+  adOf(row) {
+    if (C.fileKind(row.Kind) === 'Media') return row['Sponsor Key'] ? this.ad(row['File Key']) : null;
+    const idx = this.idx(), url = row['Drive ID'] ? '' : row.Link;
+    for (const k in idx) { const a = idx[k].find(x => row['Drive ID'] ? x.driveId === row['Drive ID'] : url && !x.driveId && x.base.Link === url); if (a) return a; }
+    return null;
+  },
+  offPlans(row) { const a = row && row['Event Key'] ? this.adOf(row) : null; return a ? C.adOffPlan(App.M, a, [row['Event Key']]).plans : []; },
+  setGames(adKey, keys, on) {
+    const ad = this.ad(adKey); if (!ad || App.readOnly() || !keys.length) return;
+    const P = on ? C.adOnPlan(App.M, ad, keys) : C.adOffPlan(App.M, ad, keys); if (!P.plans.length) { UI.render(); return; }
+    const what = P.n === 1 ? (App.M.eventByKey[P.plans[0].ev] || {}).name || '1 game' : plural(P.n, 'game');
+    BYEV.saveMany((on ? 'Put “' : 'Take “') + ad.name + (on ? '” on ' : '” off ') + what, P.plans); UI.render();
+    UI.toast('“' + ad.name + '” is ' + (on ? 'on ' : 'off ') + what + '. Save to keep it.' + (P.no ? ' ' + plural(P.no, 'game') + ' couldn’t take it on a playback system: ' + P.why : ''), P.no ? 'err' : '', 6000, { label: 'Undo', run: () => Store.undoStep() });
   },
 
   wizDraw() {
@@ -322,7 +369,7 @@ const SPON = {
       const ch = C.adGameChoices(M, { sponsor: sp.key, events: [] }), fits = ch.filter(c => c.fits), other = ch.filter(c => !c.fits);
       const others = SPON.wizOthers(t, sp);
       const line = c => '<label class="check sp-put-row"><input type="checkbox" data-change="spWizPick" data-event="' + esc(c.key) + '"' + (t.pick[c.key] ? ' checked' : '') + '><span class="tnum">' + esc(C.fmtDate(c.date)) + '</span><span>' + esc(c.name) + '</span><span class="muted">' + esc(c.type) + '</span></label>';
-      body = '<div class="muted">' + esc(sp.name) + ': ' + esc(C.sponsorCovers(sp)) + '. Games still to come; the ones that fit are ticked.</div>' +
+      body = '<div class="muted">' + esc(sp.name) + ': ' + esc(C.sponsorCovers(sp)) + '. Tick the games it plays at, or leave them for later.</div>' +
         (others.length ? '<label class="check sp-wiz-opt"><input type="checkbox" data-change="spWizReplace"' + (t.replace ? ' checked' : '') + ' data-fid="sp-wiz-replace"><span class="stack sp-wiz-optt"><span>It takes the place of ' + esc(others.map(a => '“' + a.name + '”').join(', ')) + '</span><span class="muted">On games still to come; the old file retires. Untick to keep both.</span></span></label>' : '') +
         '<div class="sp-put-list">' + (fits.length ? '<div class="sp-put-g"><b>Fits</b></div>' + fits.map(line).join('') : '<div class="muted">No game still to come fits its preferences.</div>') +
         (other.length ? '<details' + (fits.length ? '' : ' open') + '><summary>Other events (' + other.length + ')</summary>' + other.map(line).join('') + '</details>' : '') + '</div>';
@@ -435,14 +482,14 @@ Object.assign(Act, {
   },
   spFillSave() {
     const t = App.tmp.spFill; if (!t) return;
-    const plan = Views['e-sponsors'].plan().filter(r => t.pick[r.id]), used = [], byAd = {};
+    const plan = Views['e-sponsors'].plan().filter(r => t.pick[r.id]), byAd = {};
     plan.forEach(r => { (byAd[r.ad.key] = byAd[r.ad.key] || { ad: r.ad, keys: [] }).keys.push(r.event.key); });
     let rows = [];
-    Object.keys(byAd).forEach(k => { rows = rows.concat(C.adOnGameRows(App.M, byAd[k].ad, byAd[k].keys, () => { const nk = H.newKey('Event Files', used); used.push(nk); return nk; }, App.now())); });
+    Object.keys(byAd).forEach(k => { rows = rows.concat(C.adOnPlan(App.M, byAd[k].ad, byAd[k].keys).plans); });
     App.tmp.spFill = null; UI.closeModal(); if (!rows.length) return;
-    const evs = []; rows.forEach(r => { if (evs.indexOf(r['Event Key']) < 0) evs.push(r['Event Key']); });
+    const evs = []; rows.forEach(r => { if (evs.indexOf(r.ev) < 0) evs.push(r.ev); });
     evs.sort((a, b) => String((App.M.eventByKey[a] || {}).date).localeCompare(String((App.M.eventByKey[b] || {}).date)));
-    Store.commit('Put sponsor ads on ' + plural(evs.length, 'game'), tx => rows.forEach(r => tx.put('Event Files', r)));
+    BYEV.saveMany('Put sponsor ads on ' + plural(evs.length, 'game'), rows, true);
     const first = App.M.eventByKey[evs[0]];
     // DESIGN.md › Job chains, 19 (2330): Next: Media checks on the first of those games (its event page's Files tab).
     UI.toast(plural(rows.length, 'ad') + ' on ' + plural(evs.length, 'game') + '. Save to keep them.', '', 9000, [{ label: 'Undo', run: () => Store.undoStep() }].concat(first ? [{ label: 'Next: Media checks (' + C.fmtDate(first.date) + ')', run: () => Act.openEvent({ dataset: { event: first.key, etab: 'files' } }) }] : []));
@@ -587,8 +634,8 @@ Object.assign(Act, {
   },
   spOffGo(el) {
     const t = App.tmp.spOff, sp = t && App.M.sponsorByKey[t.key]; App.tmp.spOff = null; UI.closeModal(); if (!sp) return;
-    const take = el.dataset.v === 'take', ups = take ? C.sponsorUpcomingRows(App.M, sp) : [];
-    Store.commit('Sponsor inactive: ' + sp.name + (take ? ' (off ' + plural(ups.length, 'game') + ')' : ''), tx => { tx.patch('Sponsors', t.key, { Active: false, 'Updated At': App.now() }); ups.forEach(u => tx.del('Event Files', u.key)); });
+    const take = el.dataset.v === 'take', ups = take ? C.sponsorUpcomingRows(App.M, sp) : [], off = new Set(); if (take) C.sponsorAds(App.M, sp).forEach(a => C.adGoneKeys(App.M, a, App.M.now.slice(0, 10)).forEach(k => off.add(k)));
+    Store.commit('Sponsor inactive: ' + sp.name + (take ? ' (off ' + plural(ups.length, 'game') + ')' : ''), tx => { tx.patch('Sponsors', t.key, { Active: false, 'Updated At': App.now() }); off.forEach(k => tx.del('Event Files', k)); });
     UI.toast(sp.name + ' is inactive' + (take ? ' and off ' + plural(ups.length, 'game') : '') + '. Save to keep it.', '', 7000, { label: 'Undo', run: () => Store.undoStep() });
   },
   spDel(el) { const r = Store.get('Sponsors', el.dataset.key); Store.commit('Remove sponsor' + (r ? ': ' + r.Name : ''), tx => tx.del('Sponsors', el.dataset.key)); SPON.open(''); UI.toast('Removed. Undo brings it back.', '', 6000, { label: 'Undo', run: () => Store.undoStep() }); },
@@ -608,7 +655,7 @@ Object.assign(Act, {
     if (want.replace) {
       const row = Store.get('Event Files', want.replace); if (!row) return;
       const r = await FILES.save({ year: row['School Year'] || App.M.year, name: row.Sponsor || '', sponsor: row['Sponsor Key'] || '', kind: 'Media', mime: got.mime, data: got.data, own: row.Name || own }, 'Saving the new version in Google Drive…'); if (!r) return;
-      const games = RETIRE.replaceAd(want.replace, r);  // Q-053: the games already played keep the old file, which retires by itself
+      const games = RETIRE.replaceAd(want.replace, Object.assign({ mime: got.mime }, r));  // Q-053: the games already played keep the old file, which retires by itself
       UI.toast('New version saved' + (r.where ? ' in ' + r.where : '') + (games ? ', on ' + plural(games, 'game') + ' still to come' : '') + '. Save to keep it.', '', 9000);
       return;
     }
@@ -627,7 +674,7 @@ Object.assign(Act, {
     Act._spWizFresh(App.tmp.spWiz); SPON.wizDraw();
   },
   /** The answers that go by the sponsor and the file start over when either changes. */
-  _spWizFresh(t) { Object.assign(t, { copy: '', copied: false, pick: {}, picked: false, where: '', placed: false, whenAt: '', whenFrom: '', replace: true, sys: {}, len: '' }); },
+  _spWizFresh(t) { Object.assign(t, { copy: '', copied: false, pick: {}, where: '', placed: false, whenAt: '', whenFrom: '', replace: true, sys: {}, len: '' }); },
   _spWizKeep() {
     const t = App.tmp.spWiz; if (!t) return null;
     $$('#overlay [data-sp-wiz]').forEach(x => { const f = x.dataset.spWiz; if (['url', 'sponsor', 'name', 'len', 'copy'].indexOf(f) >= 0) t[f] = x.value; });
@@ -675,8 +722,6 @@ Object.assign(Act, {
       const len = C.adLength(t.len); if (len === null) return no('Type a length like :30 or 1:15.');
       t.len = len;
       if (!t.copied) { t.copied = true; const w = SPON.wizHints(t, sp).words.find(x => x.auto); if (w) t.copy = w.copy; }
-    } else if (t.step === 3 && !t.picked) {
-      t.picked = true; C.adGameChoices(M, { sponsor: sp.key, events: [] }).forEach(c => { if (c.fits) t.pick[c.key] = true; });
     } else if (t.step === 4 && !t.placed) {
       t.placed = true; const h = SPON.wizHints(t, sp);
       if (h.when && C.sponsorAdSpots(M, sp, { events: Object.keys(t.pick).filter(k => t.pick[k]) }).times.some(c => c.when === h.when)) { t.where = 'when:' + h.when; t.whenAt = h.when; t.whenFrom = h.whenFrom; }
@@ -755,24 +800,30 @@ Object.assign(Act, {
     if (copies.every(c => c.Name === v)) return;
     Store.commit('Rename ad: ' + v, tx => copies.forEach(c => tx.patch('Event Files', c['File Key'], { Name: v })));
   },
-  /** Approved (1334): the day you ticked it, on every copy of the ad. */
-  spApprove(el) {
-    const copies = SPON.copies(el.dataset.key); if (!copies.length) return;
-    const v = el.checked ? App.now().slice(0, 10) : '';
-    Store.commit((el.checked ? 'Approved: ' : 'Not approved: ') + (copies[0].Name || 'ad'), tx => copies.forEach(c => tx.patch('Event Files', c['File Key'], { Approved: v })));
-  },
   async spAdDel(el) {
     const copies = SPON.copies(el.dataset.key); if (!copies.length) return;
     const games = copies.filter(c => c['Event Key']).length;
     if (games && !await UI.confirm('Remove “' + (copies[0].Name || 'this ad') + '”?', 'It’s on ' + plural(games, 'game') + '. Remove takes it off the sponsor and every game; the file stays in Google Drive.', 'Remove', 'danger')) return;
-    Store.commit('Remove ad: ' + (copies[0].Name || 'ad'), tx => copies.forEach(c => tx.del('Event Files', c['File Key'])));
+    const ad = SPON.ad(el.dataset.key), gone = new Set(copies.map(c => c['File Key']).concat(C.adGoneKeys(App.M, ad, '')));
+    Store.commit('Remove ad: ' + (copies[0].Name || 'ad'), tx => gone.forEach(k => tx.del('Event Files', k)));
     UI.toast('Removed. The file stays in Google Drive.', '', 6000, { label: 'Undo', run: () => Store.undoStep() });
   },
-  spPut(el) {
+  /** Choose games on an ad: the picker below, on this ad. */
+  spPickAd(el) {
     const a = SPON.ad(el.dataset.key); if (!a) return;
-    const pick = {}; C.adGameChoices(App.M, a).forEach(c => { if (c.fits && !c.has) pick[c.key] = true; });
-    App.tmp.spPut = { key: el.dataset.key, pick }; SPON.putDraw();
+    SPON.pick(App.M.sponsorByKey[a.sponsor], SPON.idx()[a.sponsor] || []); App.tmp.spPick.ad = a.key; UI.render();
+    const s = $('[data-sp-sec="pick"]'); if (s) { s.scrollIntoView({ block: 'start', behavior: 'smooth' }); const b = $('input, button, select', s); if (b) b.focus({ preventScroll: true }); }
   },
+  spPickMedia(el) { App.tmp.spPick.ad = el.value; UI.render(); },
+  spPickSchool(el) { App.tmp.spPick.school = el.dataset.v; UI.render(); },
+  spPickType(el) { App.tmp.spPick.type = el.value; UI.render(); },
+  spPickView(el) { App.tmp.spPick.view = el.dataset.v; UI.render(); },
+  _spPick() { const sp = App.M.sponsorByKey[App.ui.sponsorKey]; return sp ? SPON.pick(sp, SPON.idx()[sp.key] || []) : null; },
+  spPickGame(el) { const p = Act._spPick(); if (p) SPON.setGames(p.ad.key, [el.dataset.event], el.checked); },
+  spPickDay(el) { const p = Act._spPick(), L = p ? p.P.games.filter(g => g.date === el.dataset.date) : []; if (L.length) { const on = !L.every(g => g.has); SPON.setGames(p.ad.key, L.filter(g => g.has !== on).map(g => g.key), on); } },
+  spPickAll() { const p = Act._spPick(); if (p) SPON.setGames(p.ad.key, p.P.games.filter(g => !g.has).map(g => g.key), true); },
+  spPickNone() { const p = Act._spPick(); if (p) SPON.setGames(p.ad.key, p.P.games.filter(g => g.has).map(g => g.key), false); },
+  spGameOff(el) { SPON.setGames(el.dataset.key, [el.dataset.event], false); },
   /** R-181 part 2 (row 24u): Make it <sponsor>'s ad on a file of On games, not linked yet (joins its ad of the same name when there is one). */
   spLink(el) {
     const sp = App.M.sponsorByKey[el.dataset.key]; if (!sp) return;
@@ -780,19 +831,6 @@ Object.assign(Act, {
     const used = [], r = C.sponsorLinkOps(App.M, sp, it.id, () => { const k = H.newKey('Event Files', used); used.push(k); return k; }, App.now()); if (!r) return;
     Store.commit('Ad for ' + sp.name + ': ' + (it.name || 'ad') + ' (on ' + plural(it.events.length, 'game') + ')', tx => { r.patches.forEach(p => tx.patch('Event Files', p.key, p.fields)); if (r.put) tx.put('Event Files', r.put); r.del.forEach(k => tx.del('Event Files', k)); });
     UI.toast('“' + (it.name || 'The file') + '” is now ' + sp.name + '’s ad on ' + plural(it.events.length, 'game') + '. Save to keep it.', '', 8000, { label: 'Undo', run: () => Store.undoStep() });
-  },
-  spPutPick(el) {
-    const t = App.tmp.spPut; if (!t) return; t.pick[el.dataset.event] = el.checked;
-    const n = Object.keys(t.pick).filter(k => t.pick[k]).length, b = $('#overlay [data-sp-save]');
-    if (b) { b.disabled = !n; b.textContent = 'Put on ' + plural(n, 'game'); }
-  },
-  spPutSave() {
-    const t = App.tmp.spPut, a = t && SPON.ad(t.key); if (!a) return;
-    const keys = Object.keys(t.pick).filter(k => t.pick[k]), used = [];
-    const rows = C.adOnGameRows(App.M, a, keys, () => { const k = H.newKey('Event Files', used); used.push(k); return k; }, App.now());
-    App.tmp.spPut = null; UI.closeModal(); if (!rows.length) return;
-    Store.commit('Put “' + a.name + '” on ' + plural(rows.length, 'game'), tx => rows.forEach(r => tx.put('Event Files', r)));
-    UI.toast('On ' + plural(rows.length, 'game') + '. Save to keep it.', '', 6000, { label: 'Undo', run: () => Store.undoStep() });
   },
   spPrint(el) {
     const sp = App.M.sponsorByKey[el.dataset.key]; if (!sp) return;
@@ -833,7 +871,7 @@ Object.assign(Act, {
       rows.push(C.adCopiedRow(App.M, sp, x.ad, g, k, App.now()));
     });
     if (rows.length) Store.commit('Copy ' + plural(rows.length, 'ad') + ' from ' + C.sponsorPrevYear(App.M.year), tx => rows.forEach(r => tx.put('Event Files', r)));
-    UI.toast((rows.length ? plural(rows.length, 'ad') + ' copied' + (got.where ? ' (files in ' + got.where + ')' : '') + '. Approve each, then Put on games…. Save to keep them.' : '') + (failed.length ? ' Not copied: ' + failed.join(', ') + '.' : '') + (got.message ? ' ' + got.message : ''), failed.length || got.message ? 'err' : '', 10000);
+    UI.toast((rows.length ? plural(rows.length, 'ad') + ' copied' + (got.where ? ' (files in ' + got.where + ')' : '') + '. Tick the games they play at. Save to keep them.' : '') + (failed.length ? ' Not copied: ' + failed.join(', ') + '.' : '') + (got.message ? ' ' + got.message : ''), failed.length || got.message ? 'err' : '', 10000);
   },
   /* ---- Import sponsors… (1345; 2.78.0 the one import window) */
   async spFile() {
@@ -886,7 +924,7 @@ Object.assign(Act, {
     Store.commit((sp ? 'Sponsor: ' + sp.name : 'No sponsor') + ' · ' + (cur.Name || 'media'), tx => { if (newRow) tx.put('Sponsors', newRow); r.patches.forEach(p => tx.patch('Event Files', p.key, p.fields)); if (r.put) tx.put('Event Files', r.put); r.del.forEach(k => tx.del('Event Files', k)); });
   }
 });
-['spFill', 'spFillPick', 'spFillSave', 'spNew', 'spField', 'spEvery', 'spType', 'spSeason', 'spActive', 'spOffGo', 'spDel', 'spContactAdd', 'spAdAttach', 'spAdReplace', 'spAdFile', 'spWiz', 'spWizNext', 'spWizBack', 'spWizPick', 'spWizWhere', 'spWizWords', 'spWizReplace', 'spWizSys', 'spWizGo', 'spAdRead', 'spAdName', 'spApprove', 'spAdDel', 'spPut', 'spPutSave', 'spLink', 'spCopy', 'spReturning', 'spCopyGo', 'spFile', 'spFileRead', 'spFileApply', 'spFileLink', 'spFileTab', 'efSponsor', 'usSlot', 'usReset', 'vnAdd', 'vnWords', 'vnKind', 'vnDel'].forEach(a => EDIT_ACTS.add(a));
+['spFill', 'spFillPick', 'spFillSave', 'spNew', 'spField', 'spEvery', 'spType', 'spSeason', 'spActive', 'spOffGo', 'spDel', 'spContactAdd', 'spAdAttach', 'spAdReplace', 'spAdFile', 'spWiz', 'spWizNext', 'spWizBack', 'spWizPick', 'spWizWhere', 'spWizWords', 'spWizReplace', 'spWizSys', 'spWizGo', 'spAdRead', 'spAdName', 'spAdDel', 'spPickGame', 'spPickDay', 'spPickAll', 'spPickNone', 'spGameOff', 'spLink', 'spCopy', 'spReturning', 'spCopyGo', 'spFile', 'spFileRead', 'spFileApply', 'spFileLink', 'spFileTab', 'efSponsor', 'usSlot', 'usReset', 'vnAdd', 'vnWords', 'vnKind', 'vnDel'].forEach(a => EDIT_ACTS.add(a));
 /* Q-046 (Q-027 row 3, his chat Dec 2): Retire. A Persistent Library file moves to Persistent Library › Retired › <year>; the server checks it
  * is in Persistent Library and not retired yet (Api.driveRetire); a move keeps its link, so the games it's on still open it.
  * Q-053 (his Dec 4 answer: "I want the process to be automatic and it to just prompt me to check and fix it if it got it wrong. I don't need a
@@ -964,15 +1002,15 @@ const RETIRE = {
     if (!sp || !key || App.readOnly()) return;
     const ad = SPON.ad(key); if (!ad) return;
     const used = [], plan = C.adGiveWayPlan(App.M, sp, ad, () => { const k = H.newKey('Event Files', used); used.push(k); return k; }, App.now(), o);
-    if (plan.dels.length || plan.puts.length) Store.commit('“' + ad.name + '” takes the old ad’s place on ' + plural(new Set(plan.puts.map(r => r['Event Key']).concat(plan.dels.map(k => (Store.get('Event Files', k) || {})['Event Key']))).size, 'game'),
-      tx => { plan.dels.forEach(k => tx.del('Event Files', k)); plan.puts.forEach(r => tx.put('Event Files', r)); });
+    if (plan.dels.length || plan.puts.length || (plan.swaps || []).length) Store.commit('“' + ad.name + '” takes the old ad’s place on ' + plural(new Set(plan.puts.map(r => r['Event Key']).concat(plan.dels.map(k => (Store.get('Event Files', k) || {})['Event Key']))).size, 'game'),
+      tx => { plan.dels.forEach(k => tx.del('Event Files', k)); (plan.swaps || []).forEach(x => tx.patch('Event Files', x.key, x.fields)); plan.puts.forEach(r => tx.put('Event Files', r)); });
     RETIRE.auto(plan.retire);
   },
   /** Replace… on an ad: the new file on its sponsor and its games still to come; the games already played keep the old one, which retires. */
   replaceAd(adKey, r) {
     const ad = SPON.ad(adKey); if (!ad || !r) return 0;
-    const plan = C.adReplacePlan(App.M, ad, r.id, r.url), games = plan.patches.filter(p => (Store.get('Event Files', p.key) || {})['Event Key']).length;
-    Store.commit('Replace ad: ' + ad.name, tx => plan.patches.forEach(p => tx.patch('Event Files', p.key, p.fields)));  // 2.49.1 (1440): a new version waits for your OK
+    const plan = C.adReplacePlan(App.M, ad, r.id, r.url, r.mime), games = new Set(plan.patches.map(p => (Store.get('Event Files', p.key) || {})['Event Key']).filter(Boolean)).size;
+    Store.commit('Replace ad: ' + ad.name, tx => plan.patches.forEach(p => tx.patch('Event Files', p.key, p.fields)));
     RETIRE.auto(plan.retire);
     return games;
   }

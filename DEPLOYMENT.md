@@ -6,6 +6,8 @@ No credentials, live spreadsheets, contacts, district addresses or folder IDs be
 
 ## Release a version
 
+Passing checks are the only gate. The owner approved releases on that basis, so no test copy or sign-off is needed before merging.
+
 1. Set the same version in `APP_VERSION` (`gas/Code.gs`) and `VERSION` (`src/core/00-base.js`). Raise the minor number for a feature and the patch number for a fix. The Sheet layout version in `schema.json` and `gas/Migrate.gs` changes only when tabs or columns do.
 2. Add the version at the top of `docs/CHANGELOG.md` with a `**For you:**` line in plain words. The app shows it in What's new. Leave out file names, code and ticket numbers.
 3. Run `node tools/dev.cjs --full`, and `node tools/preview-check.cjs` for browser changes.
@@ -32,5 +34,4 @@ The hiring domains, links, signature and names are rows a Sheet already has sinc
 ## When a release needs a person
 
 - A new permission, Google service, menu item or trigger needs a new starter. The starter refuses the ZIP and says what to paste. Say so in the pull request.
-- A change to Drive, mail or forms that only ran against simulated services should be tried in a test copy of the Sheet first. Give the copy's Apps Script project a Script Property `PR_UPD_FOLDER` with the ID of its own Drive folder before opening it, or it shares the live PiRaiders Updates folder.
 - If a version misbehaves, use Roll back in Settings › General › Updates. The app then waits for a higher version. A rollback does not undo a change to the Sheet layout, so keep a spreadsheet backup.

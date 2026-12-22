@@ -1,3 +1,7 @@
+## [2.283.0] – 2026-12-22
+
+**For you:** When you turn on shifts on calendars, Independent filmers get the games they signed up for too. A game moves when its time changes, and goes to a substitute once you confirm them. Only games still to come are added.
+
 ## [2.282.0] – 2026-12-22
 
 **For you:** Game day is a new page made for your phone: one page for tonight's event. Tap each student as they arrive, fill an open seat, tick the media as it is loaded, follow the run of show with one big Next button, and write down problems. Once the event is over, the same page takes you through attendance, hours, the gear check and notes for next time, and those notes show at the top of the next event of the same kind. On a phone the app opens there by itself from 3 hours before call until the event is over. It is also in the menu, and Today has a line to it on the day.

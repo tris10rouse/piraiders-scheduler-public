@@ -1,3 +1,7 @@
+## [2.276.0] – 2026-12-22
+
+**For you:** In the Media Router, media on an NDI Playback Engine has an Output 1, 2 or 3 choice. Pick it on a game for that game, or on a group’s media (On every coming game of a group) for every game it reaches. Everything you have now stays on Output 1. Outputs 2 and 3 start once every paired Engine is up to date; until then it all plays on Output 1, and the app says so there.
+
 ## [2.275.1] – 2026-12-22
 
 **For you:** Events has an Unstaffed events button on Grid, List, Calendar and Attendance. It lists the events with nothing but media to load, coming then past, and Open takes you to one in the Media Router. You can add a new one there too.

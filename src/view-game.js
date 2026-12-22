@@ -97,7 +97,7 @@ const GD = {
     const all = !!App.tmp.gdAllCues, cur = R.cues[R.cur], end = R.cur >= R.cues.length - 1; let sec = '';
     const list = all ? R.cues.map(c => { const h = c.section !== sec ? '<h3>' + esc(c.section) + '</h3>' : ''; sec = c.section; return h + this.cue(c, c.i === R.cur ? 'now' : c.i < R.cur ? 'past' : '', true); }).join('')
       : (cur ? this.cue(cur, 'now') : '') + R.cues.slice(R.cur + 1, R.cur + 3).map(c => this.cue(c, '')).join('');
-    return this.part('show', 'Run of show', '<div class="gd-cues">' + list + '</div>' + (C.gamePhase(ev, now) === 'before' ? '' : '<div class="gd-cue-b">' +
+    return this.part('show', 'Run of show', '<div class="gd-cues' + (all ? ' all' : '') + '">' + list + '</div>' + (C.gamePhase(ev, now) === 'before' ? '' : '<div class="gd-cue-b">' +
       '<button class="btn gd-back" data-act="gdCue" data-i="' + (R.cur - 1) + '" data-fid="gd-prev"' + (R.cur < 0 ? ' disabled' : '') + ' aria-label="Back one cue">' + icon('left') + '</button>' +
       '<button class="btn primary gd-next" data-act="gdCue" data-i="' + (R.cur + 1) + '" data-fid="gd-next"' + (end ? ' aria-disabled="true"' : '') + '>' + (end ? 'Last cue' : R.cur < 0 ? 'Start' : 'Next') + '</button></div>') +
       (R.cues.length > 3 ? '<button class="gd-link" data-act="gdAllCues" data-fid="gd-cues-all" aria-expanded="' + all + '">' + (all ? 'Show less' : 'See all ' + R.cues.length + ' cues') + '</button>' : ''), { sub: cur ? cur.section : '' });

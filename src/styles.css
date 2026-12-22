@@ -4027,7 +4027,8 @@ button.gd-cue { cursor: pointer; }
 .gd-cue.now b { font-family: var(--font-display); font-size: 24px; line-height: 1.1; font-weight: 700; color: var(--ink); }
 .gd-cue.past b { color: var(--muted); font-weight: 500; }
 .gd-next[aria-disabled="true"] { opacity: .5; }
-.gd-cue-b { position: sticky; bottom: 0; background: var(--surface); border-radius: var(--radius); display: flex; gap: var(--sp2); padding: var(--sp2) var(--sp4); }
+.gd-cues.all + .gd-cue-b { position: sticky; bottom: 0; background: var(--surface); border-radius: var(--radius); }  /* the whole list open: Next stays in reach */
+.gd-cue-b { display: flex; gap: var(--sp2); padding: var(--sp2) var(--sp4); }
 .gd-cue-b .btn { min-height: 52px; font-size: 16px; }
 .gd-back { width: 64px; padding: 0; }
 .gd-next { flex: 1; }

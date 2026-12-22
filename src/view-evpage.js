@@ -108,7 +108,7 @@ const EVP = {
     if (t === 'files') { const html = ASSISTF.wrap(ev, FILES.panel(ev, { addTop: true })); return this.one(html, html.indexOf('data-fid="ef-import"') >= 0 ? 'data-fid="ef-import"' : html.indexOf('data-fid="ef-add"') >= 0 ? 'data-fid="ef-add"' : 'data-fid="ef-attach"'); }
     if (t === 'board') {
       // R-158 part 1 (decision 3081): Board and media: the summary line, the Board section without Add a button…, the TriCaster media as a
-      // short list in play order, and Open the Board in the Library as the blue button (Add board work… while the event has none).
+      // short list in play order, and Open it in the Media Router as the blue button (Add board work… while the event has none).
       const w = C.boardWork(M, ev), sum = C.mediaSummary(M, ev);
       const med = ev.boardOnly ? [] : C.libraryGameLines(M, ev).attached.filter(l => l.kind === 'Media');
       const list = med.length ? '<section class="panel evp-media" data-evp-media><div class="panel-h"><span class="lbl">TriCaster media</span><span class="muted">' + plural(med.length, 'file') + ', in play order</span><span class="grow"></span>' +
@@ -116,10 +116,10 @@ const EVP = {
         med.slice(0, 5).map(l => '<li><b' + MEDIAGO.attr('key:' + l.key) + '>' + esc(l.name) + '</b>' + (l.when ? ' <span class="muted">· ' + esc(l.when) + '</span>' : '') + '</li>').join('') + '</ol>' +
         (med.length > 5 ? '<div class="muted">and ' + (med.length - 5) + ' more</div>' : '') + '</div></section>' : '';
       // 5-second test (3153): one button here; the media's way to the Library is a link in the TriCaster media head
-      // Q-021: every sport is on Library › Board now; the event page still sends you there only when it holds something for this game (its own
+      // Q-021: the event page sends you to the Media Router only when it holds something for this game (its own
       // buttons, its sport's set, or board work on another of its games), so a bare game keeps Add board work as its one blue button
       const sp = w.any ? null : C.boardSportById(M, C.boardSportOf(M, ev));
-      const go = w.any || (sp && (sp.set.length || sp.rows.some(r => r.work.any))) ? '<button class="btn primary" data-act="libOpen" data-tab="board" data-event="' + esc(ev.key) + '" data-fid="evp-lib-board">Open the Board in the Library</button>' : '';
+      const go = w.any || (sp && (sp.set.length || sp.rows.some(r => r.work.any))) ? '<button class="btn primary" data-act="pbsGo" data-event="' + esc(ev.key) + '" data-fid="evp-lib-board">Open it in the Media Router</button>' : '';
       const top = (sum || go) ? '<div class="row evp-bm-top" style="flex-wrap:wrap;gap:8px;align-items:center">' + (sum ? '<b data-evp-sum>' + esc(sum) + '</b>' : '') + '<span class="grow"></span>' + go + '</div>' : '';
       const html = top + BOARD.panel(ev, { page: true }) + list;
       return this.one(html, ['data-fid="evp-lib-board"', 'data-fid="bd-add"'].filter(x => html.indexOf(x) >= 0)[0] || '');

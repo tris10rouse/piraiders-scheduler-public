@@ -183,16 +183,36 @@ const BOARD = {
         (b.slideshow ? '' : '<label class="check" title="On the board"><input type="checkbox" data-change="bdOnBoard" data-keys="' + keys(b) + '" data-fid="bd-' + esc(b.key) + '-on"' + (b.onBoard ? ' checked' : '') + dis + '>Loaded</label>') +  // Q-070: nothing of a slideshow is loaded on Daktronics
         '<button class="btn sm icon-only" data-act="bdBtnMore" data-event="' + esc(ev.key) + '"' + (o && o.system ? ' data-system="' + esc(o.system) + '"' : '') + ' data-key="' + esc(b.key) + '" data-fid="bd-' + esc(b.key) + '-more"' + (!many && !ro && (b.url || b.file.driveId) && C.slideDeckLike(b.file) ? ' data-deck="1"' : '') + ' aria-haspopup="true" aria-label="More for ' + esc(b.label) + '" title="Rename, add pictures, open, remove">…</button></div></div>';
   },
+  /** One quiet line: the season's media already on its board (R-158 part 1), or ''. */
+  season(ev, w) {
+    const M = App.M;
+    return !w.season.length ? '' : '<div class="muted bd-season">Also on this board all year: ' + w.season.map(b => '<b>' + esc(b.label) + '</b>' + (M.boardByKey[b.board] && M.boardByKey[b.board].key !== ev.boardKey ? ' (' + esc(M.boardByKey[b.board].name) + ')' : '') + (ENG.tag(ev.key, b, true) ? ' ' + ENG.tag(ev.key, b, true) : '')).join(' · ') +
+      ' (loaded once a school year: the sport’s set in the Media Router)</div>';
+  },
+  /** Q-073 (last part): media a group rule puts on this game (dropped on its sport, school or boys or girls bubble in the Media Router), one
+   * quiet line like the season's: its name, its group, the playback systems it plays on. rules: C.boardRuleMedia(M, ev). */
+  ruled(ev, rules) {
+    return !rules.length ? '' : '<div class="muted bd-rules" data-bd-rules>Also on this ' + (ev.boardOnly || !ev.independent ? 'event' : 'game') + ' from a group: ' + rules.map(r => '<b' + MEDIAGO.attr(r.id) + '>' + esc(r.label) + '</b> (every ' + esc(r.group) + ' game · ' +
+      (r.on.length ? esc(r.on.join(', ')) : 'on no playback system') + ')').join(' · ') + '. Change it in the Media Router.</div>';
+  },
+  /** Who sends the graphics for it. */
+  contact(ev) {
+    const who = C.boardWho(App.M, ev), what = ev.boardOnly || !ev.independent ? 'event' : 'game';
+    return '<div class="muted bd-contact"><b>Contact for this ' + what + '’s graphics:</b> ' + (who.length ? esc(who.map(c => c.name).join(', ')) : 'nobody yet: add who sends you the graphics under Contacts on this ' + what + ' (People › Contacts)') + '</div>';
+  },
+  /** Mark all loaded, Download for the board and the email, for all of an event's own media: on its Board part and on its game in the Media Router. */
+  tools(ev, w) {
+    const M = App.M, all = w.dak; if (App.readOnly()) return '';
+    return (!all || (w.loaded && !w.buttons.some(b => b.updated)) || !C.boardMarkAll(M, ev).length ? '' : '<button class="btn sm" data-act="bdMarkAll" data-event="' + esc(ev.key) + '" data-fid="bd-markall" title="Ticks its media Loaded (one Undo). Media you put only on a Switcher or Replay is left for you to tick.">' + icon('check', 'ico-sm') + 'Mark all loaded</button>') +
+      (!w.board || w.board.kind !== 'Board' || !w.buttons.some(b => !b.slideshow && b.files.some(f => f.driveId || f.row['Drive ID'])) ? '' : '<button class="btn sm" data-act="bdZip" data-event="' + esc(ev.key) + '" data-fid="bd-zip" title="One zip of all its media’s files, named in play order, for loading on the Daktronics computer">' + icon('down', 'ico-sm') + 'Download for the board</button>') +  // R-94 part 2a (3493)
+      (!w.loaded || !w.board || (w.buttons.length && !all) ? '' : '<button class="btn sm" data-act="bmOpen" data-event="' + esc(ev.key) + '" data-fid="bd-mail" title="A reminder to whoever plays the media: the media in order and the playback system’s how-to video">' + icon('mail', 'ico-sm') + BOARD.mailWord(w.board) + '</button>');  // R-96 (5-second test: the pusher's name, not a second plain Email)
+  },
+  /** The … of board work with no media yet: No board work after all. */
+  noWork(ev) { return App.readOnly() ? '' : '<button class="btn sm icon-only" data-act="bdSecMore" data-event="' + esc(ev.key) + '" data-fid="bd-sec-more" aria-haspopup="true" aria-label="More for the board work" title="No board work after all">…</button>'; },
   /** The Board part on an event's details (any event, 1877). */
   panel(ev, o) {
     const M = App.M, w = C.boardWork(M, ev), ro = App.readOnly(), dis = ro ? ' disabled' : '', what = ev.boardOnly ? 'event' : ev.independent ? 'game' : 'event';
-    const season = w.season.length && !(o && o.sport) ? '<div class="muted bd-season">Also on this board all year: ' + w.season.map(b => '<b>' + esc(b.label) + '</b>' + (M.boardByKey[b.board] && M.boardByKey[b.board].key !== ev.boardKey ? ' (' + esc(M.boardByKey[b.board].name) + ')' : '') + (ENG.tag(ev.key, b, true) ? ' ' + ENG.tag(ev.key, b, true) : '')).join(' · ') +
-      ' (loaded once a school year: the sport’s set in Library › Board)</div>' : '';  // R-158 part 1: one quiet line under the cards
-    // Q-073 (last part): media a group rule puts on this game (dropped on its sport, school or boys or girls bubble in Library › By event),
-    // one quiet line like the season's: its name, its group, the playback systems it plays on. It is changed in By event, not here.
-    const rules = C.boardRuleMedia(M, ev);
-    const ruled = rules.length ? '<div class="muted bd-rules" data-bd-rules>Also on this ' + what + ' from a group: ' + rules.map(r => '<b' + MEDIAGO.attr(r.id) + '>' + esc(r.label) + '</b> (every ' + esc(r.group) + ' game · ' +
-      (r.on.length ? esc(r.on.join(', ')) : 'on no playback system') + ')').join(' · ') + '. Change it in the Media Router.</div>' : '';
+    const season = BOARD.season(ev, w), rules = C.boardRuleMedia(M, ev), ruled = BOARD.ruled(ev, rules);
     if (!w.any) {
       return '<section class="panel" data-board="' + esc(ev.key) + '"><div class="panel-h"><span class="lbl">Board</span><span class="muted" style="font-size:13px">' + (rules.length ? 'No media of its own' : 'Nothing to load on a scoreboard for this ' + what) + '</span><span class="grow"></span>' +
         (ro ? '' : '<button class="btn sm" data-act="bdAdd" data-event="' + esc(ev.key) + '" data-fid="bd-add" title="Pick the playback system and add the graphics or videos it plays, for a senior night or a group whose media plays there">' + icon('plus', 'ico-sm') + 'Add board work…</button>') +
@@ -203,30 +223,23 @@ const BOARD = {
     // order, one Loaded tick, "Updated <date> · reload it" when a file came after it was loaded, and a … menu. On an event's page (o.page) there
     // is no Add a button…: the Library does adding, removing and reordering.
     o = o || {};
-    const st = C.libraryStatus(M, ev, 'board'), by = C.boardLoadBy(M, ev), who = C.boardWho(M, ev), today = M.now.slice(0, 10), all = w.dak;  // Q-070: a slideshow is nothing to load
+    const st = C.libraryStatus(M, ev, 'board'), by = C.boardLoadBy(M, ev), today = M.now.slice(0, 10), all = w.dak;  // Q-070: a slideshow is nothing to load
     const left = ev.cancelled || (C.isDate(ev.date) && ev.date < today) ? '' : !all ? (by && !w.buttons.length ? 'Load by ' + C.fmtDate(by) : '') : (by && !w.loaded ? 'Load by ' + C.fmtDate(by) + ' · ' : '') + (w.loaded ? all : all - w.left) + ' of ' + all + ' loaded';
     const head = '<div class="panel-h bd-head"><span class="lbl">Board</span>' +
       '<span class="bd-which">' + BOARD.boardPick(ev.boardKey, 'class="sel sm" data-change="bdBoard" data-event="' + esc(ev.key) + '" data-fid="bd-board" aria-label="Board"' + dis) + '</span>' +
       (left ? '<span class="bd-left" data-bd-left title="' + esc(by && !w.loaded ? 'The To-do asks you on ' + C.fmtDate(by) + ' (Settings › General › Your to-do)' : '') + '">' + esc(left) + '</span>' : '') +
       (st.level === 'warn' || st.level === 'late' ? tag(st.text, BOARD.tagCls(st.level)) : '') + (w.fix ? '<span data-bd-fix>' + tag(w.fix === 1 ? 'To fix: ' + w.buttons.find(b => b.check.fix).label : plural(w.fix, 'button') + ' to fix', 'warn') + '</span>' : '') + '<span class="grow"></span>' +  // R-94 part 1 (3490)
-      (ro || !all || (w.loaded && !w.buttons.some(b => b.updated)) || !C.boardMarkAll(M, ev).length ? '' : '<button class="btn sm" data-act="bdMarkAll" data-event="' + esc(ev.key) + '" data-fid="bd-markall" title="Ticks its media Loaded (one Undo). Media you put only on a Switcher or Replay is left for you to tick.">' + icon('check', 'ico-sm') + 'Mark all loaded</button>') +
-      (ro || !w.board || w.board.kind !== 'Board' || !w.buttons.some(b => !b.slideshow && b.files.some(f => f.driveId || f.row['Drive ID'])) ? '' : '<button class="btn sm" data-act="bdZip" data-event="' + esc(ev.key) + '" data-fid="bd-zip" title="One zip of all its media’s files, named in play order, for loading on the Daktronics computer">' + icon('down', 'ico-sm') + 'Download for the board</button>') +  // R-94 part 2a (3493)
-      (ro || !w.loaded || !w.board || (w.buttons.length && !all) ? '' : '<button class="btn sm" data-act="bmOpen" data-event="' + esc(ev.key) + '" data-fid="bd-mail" title="A reminder to whoever plays the media: the media in order and the playback system’s how-to video">' + icon('mail', 'ico-sm') + BOARD.mailWord(w.board) + '</button>') +  // R-96 (5-second test: the pusher's name, not a second plain Email)
+      BOARD.tools(ev, w) +
       (ro || o.page ? '' : '<button class="btn sm" data-act="bdAddBtn" data-event="' + esc(ev.key) + '" data-fid="bd-attach">' + icon('plus', 'ico-sm') + 'Add media…</button>') +
       (ro ? '' : '<input type="file" hidden multiple data-change="bdFiles" data-fid="bd-file" accept="image/*,.heic,.heif,.mp4,.mov,.ppt,.pptx,.pdf">') +  // Add pictures… uses it on the event page too
-      (ro || o.page || w.buttons.length || ev.boardOnly ? '' : '<button class="btn sm icon-only" data-act="bdSecMore" data-event="' + esc(ev.key) + '" data-fid="bd-sec-more" aria-haspopup="true" aria-label="More for the board work" title="No board work after all">…</button>') + '</div>';
-    // R-158 part 1, 5-second test (3153): on the event page the blue Open the Board in the Library above says where; no second link here.
-    const pageNote = '';
+      (o.page || w.buttons.length || ev.boardOnly ? '' : BOARD.noWork(ev)) + '</div>';
     return '<section class="panel bd-sec" data-board="' + esc(ev.key) + '">' + head +
       '<div class="panel-b stack" style="gap:8px">' + (w.buttons.length ? '' : BUSUAL.line(ev)) +  // R-109 part 3 (3054)
       (w.buttons.length ? '<div class="stack bd-btns" style="gap:8px">' + w.buttons.map(b => BOARD.card(ev, w, b)).join('') + '</div>' : '<div class="muted">No media yet. ' + (o.page ? 'Add it in the Library.' : C.boardStillsOnly(M, ev) ? 'Add media… for each still or video to load: one file each.' : 'Add media… for each graphic or video to load. Pick several pictures at once for a slideshow: they play as one.') + '</div>') +
-      pageNote + ruled + season +
-      '<div class="muted bd-contact"><b>Contact for this ' + what + '’s graphics:</b> ' + (who.length ? esc(who.map(c => c.name).join(', ')) : 'nobody yet: add who sends you the graphics under Contacts on this ' + what + ' (People › Contacts)') + '</div>' +
-      '</div></section>';
+      ruled + season +
+      BOARD.contact(ev) + '</div></section>';
   },
-  /** The details of an event with nothing but board work (a Board only type), on the Board view. */
-  detail(ev) { return BOARD.facts(ev) + CT.panel(ev) + BOARD.panel(ev) + FILES.panel(ev); },
-  /** Its name, type, date, venue, times, roll-over and notes, on the Board view and in the Media Router (Q-172 step 4). */
+  /** Its name, type, date, venue, times, roll-over and notes, in the Media Router (Q-172 step 4). */
   facts(ev) {
     const M = App.M, r = ev.row, ro = App.readOnly(), types = Object.keys(M.types).filter(t => M.types[t].board).concat(M.types[ev.type] && M.types[ev.type].board ? [] : [ev.type]);
     const f = (label, k, type) => '<label class="field">' + label + '<input class="inp" type="' + type + '" value="' + esc(r[k] || '') + '" data-change="evField" data-event="' + esc(ev.key) + '" data-k="' + esc(k) + '" data-fid="bd-ev-' + esc(k) + '"' + (/^(date|time)$/.test(type) ? ' data-hold="1"' : '') + (ro ? ' disabled' : '') + '></label>';
@@ -243,91 +256,14 @@ const BOARD = {
         opt('', 'Same as ' + ev.type + ' (' + C.typeRollWord(M, ev.type) + ')', C.rollMarkOf(r['Rolls Over'])) + C.ROLL_CHOICES.map(v => opt(v, C.rollMarkLabel(v), C.rollMarkOf(r['Rolls Over']))).join('') + '</select></label>' +  // 2.75.0 (R-95, 1983)
       '<label class="field">Notes<textarea class="inp" data-change="evField" data-event="' + esc(ev.key) + '" data-k="Notes" data-fid="bd-ev-notes" style="min-height:56px"' + (ro ? ' disabled' : '') + '>' + esc(r.Notes) + '</textarea></label></div></section>';
     return main;
-  },
-  /** A crew event or a game with board work: what it is, and its Board part. */
-  other(ev, o) {
-    return '<section class="panel" data-bd-detail="' + esc(ev.key) + '"><div class="panel-h"><span style="font-size:20px;font-weight:700">' + esc(ev.name) + '</span>' + tag(BOARD.kindOf(ev), 'outline') + (ev.cancelled ? tag('Cancelled', 'bad') : '') + '<span class="grow"></span>' +
-      '<button class="btn sm" data-act="openEvent" data-etab="board" data-event="' + esc(ev.key) + '" data-fid="bd-open">Open the ' + (ev.independent ? 'game' : 'event') + '</button></div>' +
-      '<div class="panel-b"><div class="facts"><div><span class="k">When </span><b>' + esc(C.fmtDate(ev.date) + (C.isTime(ev.start) ? ', ' + C.fmtTime(ev.start) : '')) + '</b></div><div><span class="k">Where </span><b>' + esc(ev.venue || 'No venue') + '</b></div><div><span class="k">Type </span><b>' + esc(ev.type) + '</b></div></div></div></section>' +
-      BOARD.panel(ev, o);
   }
 };
 
-/* ---------------- Board (1864); 2.103.0 (R-121 part 2, decision 2582): its own place in the side menu (was Events › Board) */
-Views.board = {
-  after() { BOARD.thumbs(); },  // R-158 part 1 (3077)
-  /** The title row: Board, List or Grid, Find, and New board event (its blue button). */
-  head(seg, find) {
-    return '<div class="page-head"><h1 class="page-title">Board</h1>' + seg + '<span class="grow"></span>' + (find || '') +
-      '<button class="btn primary" data-act="bdNew" data-fid="bd-new"' + (App.readOnly() ? ' disabled' : '') + '>' + icon('plus') + 'New unstaffed event</button></div>';
-  },
-  /** R-180 part 1 (row 24t; decisions 3858–3860, 3863, 3866, 3867, 3870): Library › Board by sport (option B). The sports that play home games
-   * in front of a scoreboard on the left (one status chip each), Other events (Board only events and the rest) under them (Q-021: every sport its
-   * own row under its board's heading, finished seasons behind a tick); the picked sport on the right: its season's set (the recurring buttons, loaded once a school year), then its
-   * games, each with only what it adds. Open on a game shows its own buttons, the set as one line. The rules are C.boardSports. */
-  render() {
-    const M = App.M, u = App.ui, B = C.boardSports(M);
-    let open = M.eventByKey[u.boardKey] || null; const where = open ? C.boardSportOf(M, open, B) : '';
-    if (open && !where) { open = null; u.boardKey = ''; }
-    if (open) u.boardSport = where;  // a jump to a game (the To-do, the event page, Find) lands on its sport with the game opened
-    const logoBoard = /^logos:/.test(u.boardSport || '') ? B.sports.map(x => x.board).find(bd => 'logos:' + bd.key === u.boardSport && C.boardLogos(M, bd.key).rows.length) || null : null;  // Q-042
-    const machRows = (M.boards || []).filter(b => C.boardHasCourier(b) && b.active);  // Q-073 part 3: Daktronics Playback, NDI Playback Engine (a courier)  // Q-057: the Health check shows once a machine has a row
-    let pick = u.boardSport === 'other' ? (B.other.length ? 'other' : '') : u.boardSport === 'health' ? (machRows.length ? 'health' : '') : logoBoard ? u.boardSport : Views.board.sportById(B, u.boardSport) ? u.boardSport : '';
-    if (!pick) { pick = (B.sports.find(s => /^(warn|late)$/.test(s.status.level)) || B.sports[0] || {}).id || (B.other.length ? 'other' : ''); u.boardSport = pick; }
-    const waits = [B.toLoad ? plural(B.toLoad, 'sport') : '', B.otherWait ? plural(B.otherWait, 'event') : ''].filter(Boolean);
-    let lead = '<p class="bd-lead" data-bd-lead style="margin:0 0 12px"><b>What goes on the scoreboards, sport by sport.</b> ' + (waits.length ? waits.join(' and ') + ' to load. ' : 'Nothing left to load. ') +
-      'Load a sport’s set once for its season; a game only needs its own extras.</p>';
-    const mode = u.boardGrid ? 'grid' : 'list';
-    const seg = '<div class="seg" role="group" aria-label="Board view">' + [['list', 'By sport'], ['grid', 'Grid']].map(([k, l]) => '<button class="' + (mode === k ? 'on' : '') + '" data-act="bdMode" data-v="' + esc(k) + '" aria-pressed="' + (mode === k) + '">' + l + '</button>').join('') + '</div>';
-    const head = Views.board.head(seg, FIND.box('board', mode === 'grid' ? 'a game or event' : 'a sport or game'));
-    lead += HYPE.lead();  // Q-022: new videos in the Hype Videos folder
-    if (mode === 'grid') return head + lead + Views.board.grid(B) + '<div style="margin-top:8px">' + Views.board.side() + '</div>';
-    // Q-021 (his chat, Dec 1): every sport its own row, under its board's heading; two lines (the sport and its chip, then when it plays next);
-    // a finished season only on the tick below the list (or when it is the one picked, so the picked row always shows).
-    const item = (id, name, chip, sub, find, cls) => '<div class="ev-wrap" data-find-row="1" data-find-text="' + esc(find) + '"><button class="ev-item bd-item' + (cls ? ' ' + cls : '') + (id === pick ? ' on' : '') + '" data-act="bdSport" data-sport="' + esc(id) + '"' + (id === pick ? ' aria-current="true"' : '') + '>' +
-      '<span class="bd-item-main"><span class="tl-name">' + esc(name) + '</span><span class="muted bd-sub">' + esc(sub) + '</span></span><span class="tl-chips" data-bd-chips>' + chip + '</span></button></div>';
-    const range = s => s.from ? C.fmtDate(s.from, { weekday: false }) + (s.to && s.to !== s.from ? ' – ' + C.fmtDate(s.to, { weekday: false }) : '') : '';
-    const sportItem = s => item(s.id, s.sport, tag(s.status.text.replace(/ · season starts .*$/, ''), BOARD.tagCls(s.status.level)),  // the second line says when it starts
-      s.coming.length ? [s.next ? 'next ' + C.fmtDate(s.next) : '', s.coming.length + ' to come'].filter(Boolean).join(' · ') : [range(s), plural(s.games.filter(e => !e.cancelled).length, 'home game')].filter(Boolean).join(' · '),
-      s.sport + ' ' + s.board.name + ' ' + s.games.map(e => e.name + ' ' + C.fmtDate(e.date)).join(' '), s.coming.length ? '' : 'bd-done');
-    // Q-042: each board's Logos part is its first row (logos aren't buttons: Allsport shows them from the code)
-    const logoItem = bd => { const L = C.boardLogos(M, bd.key); if (!L.rows.length) return '';
-      return item('logos:' + bd.key, 'Logos', tag(L.left ? L.left + ' not in the folder' : L.coming ? 'All in the folder' : 'Season over', L.left ? 'warn' : L.coming ? 'ok' : 'outline'),
-        plural(L.rows.length, 'opponent') + ' · ' + C.boardLogoWhere(L), 'Logos ' + bd.name + ' ' + L.rows.map(r => r.name + ' ' + r.code).join(' '), 'bd-logos-item'); };
-    const group = (key, title, list, bd) => '<div class="bd-group" data-bd-group="' + esc(key) + '"><div class="lbl bd-group-h">' + esc(title) + '</div>' + (bd ? logoItem(bd) : '') + list.map(sportItem).join('') + '</div>';
-    const boardsIn = []; B.sports.forEach(s => { if (boardsIn.indexOf(s.board) < 0) boardsIn.push(s.board); });
-    const showDone = B.done.length && (!!u.boardShowDone || B.done.some(s => s.id === pick));
-    // Q-057 (decision J): the machines' Health check, the first row (what each playback machine has, board by board)
-    const healthItem = () => { if (!machRows.length) return ''; const L = Views.board.healthInUse(MACH.list()), H = C.courierHealthSum(L || []), bad = H.buttons + H.logos + H.colours;
-      const words = [H.buttons ? plural(H.buttons, 'button') + ' missing a file' : '', H.logos ? plural(H.logos, 'logo') + ' not copied' : '', H.colours ? 'colours not copied' : ''].filter(Boolean);
-      return '<div class="bd-group" data-bd-group="machines"' + (L ? '' : ' data-bd-health-reading') + '><div class="lbl bd-group-h">Machines</div>' + item('health', 'Health check', !L ? tag('Reading…', 'outline') :(!bad && !H.known ? tag('Nothing sent yet', 'outline') : tag(bad ? words[0] : 'All there', bad ? 'warn' : 'ok')),
-        plural(machRows.length, 'playback machine') + (words.length > 1 ? ' · ' + words.slice(1).join(' · ') : ''), 'Health check machines ' + machRows.map(b => b.name).join(' '), 'bd-health-item') + '</div>'; };
-    const items = healthItem() + boardsIn.map(bd => group(bd.key, bd.name, B.sports.filter(s => s.board === bd), bd)).join('') +
-      (showDone ? group('done', 'Finished seasons', B.done) : '') +
-      (B.other.length ? '<div class="bd-group" data-bd-group="other">' + item('other', 'Other events', tag(B.otherWait ? plural(B.otherWait, 'event') + ' to load' : 'Nothing to load', B.otherWait ? 'warn' : 'outline'),
-        B.other.slice(0, 2).map(e => e.name).join(' · ') + (B.other.length > 2 ? ' and ' + (B.other.length - 2) + ' more' : ''), 'Other events ' + B.other.map(e => e.name + ' ' + C.fmtDate(e.date)).join(' ')) + '</div>' : '');
-    const doneTick = B.done.length ? '<label class="check bd-done-tick"><input type="checkbox" data-change="bdShowDone" data-fid="bd-done"' + (showDone ? ' checked' : '') + '>Show finished seasons (' + B.done.length + ')</label>' : '';
-    const s = Views.board.sportById(B, pick);
-    let right;
-    if (open && s) right = Views.board.game(s, open);
-    else if (s) right = Views.board.sport(s);
-    else if (logoBoard) right = Views.board.logos(logoBoard);
-    else if (pick === 'health') right = Views.board.health(machRows);
-    else if (pick === 'other') right = Views.board.others(B, open);
-    else right = '<div class="panel empty">No sport plays at a scoreboard yet. Add your boards in Settings › General › Playback Systems, or add an unstaffed event.</div>';
-    return head + lead +
-      '<div class="split"><section class="panel ev-panel bd-list" style="flex:1 1 360px;max-width:100%;overflow:hidden"><div class="ev-list" data-keep="bdlist" data-find-scope="board">' +
-        (items || '<div class="empty">' + (B.done.length ? 'Every season is over. Show finished seasons brings them back.' : 'Nothing to load on a scoreboard yet. <b>New unstaffed event</b> is for one with nothing else (a group whose media plays on the playback system); a sport shows here once its games play at a board in Settings › General › Playback Systems.') + '</div>') + '</div>' + doneTick + Views.board.side() + '</section>' +
-      '<div style="flex:999 1 620px;min-width:0;display:flex;flex-direction:column;gap:16px" data-bd-right>' + right + '</div></div>';
-  },
+/* ---------------- What Library › Board drew and the Media Router draws since Q-172 (step 5 retired the screen, Views.board): the status chip, a
+ * set's card, a scoreboard's Logos, the machines' Health check and All board work. */
+Object.assign(BOARD, {
   /** R-45 part 3 (3737): one status chip; buttons to fix join it in amber (it waits on you), never once played or cancelled. */
   chip(st, fix) { const f = fix && !/^(past|cancel)$/.test(st.level); return tag(st.text + (f ? ' · ' + fix + ' to fix' : ''), f && st.level !== 'late' ? 'warn' : BOARD.tagCls(st.level)); },
-  /** The note under the list: your boards and recurring buttons, and where they're kept. */
-  side() {
-    const M = App.M, boards = (M.boards || []).filter(b => b.active), season = (M.boardButtons || []).filter(b => b.active);
-    return '<div class="note" style="font-size:13px;margin:8px">' + (boards.length ? plural(boards.length, 'board') + (season.length ? ' · ' + plural(season.length, 'recurring media', 'recurring media') : '') + '. ' : '') +
-      '<button class="linkish" data-act="go" data-tab="hm-settings" data-ui-hm-set="playback" data-to="[data-bd-boards]">Boards: Settings › Playback Systems ›</button></div>';  // Q-077  // R-180 part 2 (3868): the sets are edited here, on each sport
-  },
   /** A set button (a recurring button) as a card: its picture, its name big, what it is, the board check, one Loaded tick (this school year). */
   setCard(b) {
     const M = App.M, ro = App.readOnly(), on = b.loadedFor === M.year, has = !!(b.url || b.driveId), upd = C.boardSetUpdated(M, b);
@@ -343,20 +279,18 @@ Views.board = {
   },
   /** A sport on the screen by its id: a listed sport or a folded one (R-180 part 2: a folded sport opens, so Add to the set… is there). */
   sportById(B, id) { return B.all.find(s => s.id === id) || null; },
-  /** Q-042 (row 2): under a sport's buttons, its opponents' logos as a part of their own (never pressed), opening the board's Logos part. */
-  logoLine(s, ev) {
-    const L = C.boardLogos(App.M, s.board.key);
-    const rows = L.rows.filter(r => ev ? r.games.some(g => g.key === ev.key) : r.sports.indexOf(s.sport) >= 0 && r.next);
-    if (!rows.length) return '';
-    const words = ev ? rows.map(r => r.name + (r.code ? ' (' + r.code + ')' : '') + ': ' + (r.state === 'in' ? 'in ' + C.boardLogoWhere(L) : r.state === 'new' ? 'needs the new logo' : r.state === 'none' ? 'not in Library › Schools yet' : 'not in ' + C.boardLogoWhere(L) + ' yet')).join(' · ')
-      : rows.filter(r => r.state === 'in').length + ' of ' + plural(rows.length, 'opponent') + ' in ' + C.boardLogoWhere(L);
+  /** Q-042 (rows 2, 3): where this game's opponent's logo stands in its scoreboard's logos folder (never pressed), opening that Logos part. */
+  logoLine(ev) {
+    const s = BOARD.sportById(C.boardSports(App.M), C.boardSportOf(App.M, ev)); if (!s) return '';
+    const L = C.boardLogos(App.M, s.board.key), rows = L.rows.filter(r => r.games.some(g => g.key === ev.key)); if (!rows.length) return '';
+    const words = rows.map(r => r.name + (r.code ? ' (' + r.code + ')' : '') + ': ' + (r.state === 'in' ? 'in ' + C.boardLogoWhere(L) : r.state === 'new' ? 'needs the new logo' : r.state === 'none' ? 'not in Library › Schools yet' : 'not in ' + C.boardLogoWhere(L) + ' yet')).join(' · ');
     return '<div class="row bd-logo-line" data-bd-logo-line style="gap:8px;flex-wrap:wrap;align-items:center"><span class="lbl">Logos (Allsport shows them from the code)</span><span class="muted">' + esc(words) + '</span>' +
-      '<button class="linkish" data-act="bdSport" data-sport="' + esc('logos:' + s.board.key) + '" data-fid="bd-logos-open">Open Logos ›</button></div>';
+      '<button class="linkish" data-act="pbsGo" data-logos="' + esc(s.board.key) + '" data-fid="bd-logos-open">Open Logos ›</button></div>';
   },
   /** Q-042 (rows 1, 2, 9–11): a board's Logos part. This school year's opponents at the board, each with its code and colours and one tick "in
    * the logos folder" (per school per board per year, not per game). A new logo or code in Library › Schools reads "Needs the new logo". */
-  logos(bd, o) {
-    const M = App.M, ro = App.readOnly(), L = C.boardLogos(M, bd.key), where = C.boardLogoWhere(L), inner = !!(o && o.inner);
+  logos(bd) {
+    const M = App.M, ro = App.readOnly(), L = C.boardLogos(M, bd.key), where = C.boardLogoWhere(L);
     const row = r => {
       const s = r.school, fid = 'bd-logo-' + bd.key + '-' + (s ? s.key : r.key), on = r.state === 'in';
       const games = r.next ? 'next ' + C.fmtDate(r.next.date) + (r.coming.length > 1 ? ' · ' + r.coming.length + ' to come' : '') : 'Played (' + plural(r.games.length, 'game') + ')';
@@ -369,21 +303,15 @@ Views.board = {
         '<td class="bd-logo-code">' + (r.code ? '<b>' + esc(r.code) + '</b>' : s ? tag('No code yet', 'warn') : '') + '</td>' +
         '<td>' + (s ? SCH.swatches(s, true) : '') + '</td><td>' + esc(games) + '</td><td>' + tick + '</td></tr>';
     };
-    const head = '<div class="panel-h bd-head"><span style="font-size:20px;font-weight:700">Logos</span><span class="muted">' + esc([bd.name, plural(L.rows.length, 'opponent') + ' this school year'].join(' · ')) + '</span><span class="grow"></span>' +
-      // Q-043: Download for the board › Logos: one zip of the logos named by their codes (Logos/ROW.png), for the board's logos folder
-      (ro || !L.rows.length ? '' : '<button class="btn sm" data-act="bdLogoZip" data-board="' + esc(bd.key) + '" data-fid="bd-logos-zip" title="One zip of this school year’s logos, named by their Shorthand codes (ROW.png), to copy into ' + esc(where) + '">' + icon('down', 'ico-sm') + 'Download for the board</button>') + '</div>';
     const lead = '<p class="bd-logos-lead" data-bd-logos-lead style="margin:0"><b>Logos (Allsport shows them from the code).</b> ' +
       (L.left ? plural(L.left, 'logo') + ' to put in ' + esc(where) + '. ' : L.coming ? 'Every logo is in ' + esc(where) + '. ' : '') +
       'Nobody presses these: tick a school once its logo is in the folder under its code. One tick covers every game here this school year.</p>';
     const folder = L.folder ? '' : '<div class="note" data-bd-logos-folder style="font-size:13px">Give this board’s logos folder its real name (Media › RTD, say): <button class="linkish" data-act="go" data-tab="hm-settings" data-ui-hm-set="playback" data-to="[data-fid=&quot;bd-set-' + esc(bd.key) + '-logos&quot;]">Settings › General › Playback Systems › Logos folder ›</button></div>';
     const tbl = '<div class="scroll-x"><table class="tbl bd-logo-tbl"><thead><tr><th aria-label="Logo"></th><th>School</th><th>Code</th><th>Colours</th><th>Games here</th><th>' + esc(L.folder || 'Logos folder') + '</th></tr></thead><tbody>' +
       L.rows.map(row).join('') + '</tbody></table></div>';
-    if (inner) {  // Q-172 step 1: inside the Media Router's system panel, a part of it (no panel in a panel)
-      const zip = ro || !L.rows.length ? '' : '<button class="btn sm" data-act="bdLogoZip" data-board="' + esc(bd.key) + '" data-fid="pbs-logos-zip-' + esc(bd.key) + '" title="One zip of this school year’s logos, named by their Shorthand codes (ROW.png), to copy into ' + esc(where) + '">' + icon('down', 'ico-sm') + 'Download for the board</button>';
-      return '<div class="stack pbs-part" style="gap:8px" data-pbs-logos="' + esc(bd.key) + '"><div class="row" style="gap:8px;align-items:baseline;flex-wrap:wrap"><h3 class="byev-h3">Logos</h3><span class="muted ds-2">' + esc([bd.name, plural(L.rows.length, 'opponent') + ' this school year'].join(' · ')) + '</span><span class="grow"></span>' + zip + '</div>' +
-        lead + folder + tbl + '</div>';
-    }
-    return '<section class="panel bd-logos" data-bd-logos="' + esc(bd.key) + '">' + head + '<div class="panel-b stack" style="gap:8px">' + lead + folder + tbl + '</div></section>';
+    const zip = ro || !L.rows.length ? '' : '<button class="btn sm" data-act="bdLogoZip" data-board="' + esc(bd.key) + '" data-fid="pbs-logos-zip-' + esc(bd.key) + '" title="One zip of this school year’s logos, named by their Shorthand codes (ROW.png), to copy into ' + esc(where) + '">' + icon('down', 'ico-sm') + 'Download for the board</button>';
+    return '<div class="stack pbs-part" style="gap:8px" data-pbs-logos="' + esc(bd.key) + '"><div class="row" style="gap:8px;align-items:baseline;flex-wrap:wrap"><h3 class="byev-h3">Logos</h3><span class="muted ds-2">' + esc([bd.name, plural(L.rows.length, 'opponent') + ' this school year'].join(' · ')) + '</span><span class="grow"></span>' + zip + '</div>' +
+      lead + folder + tbl + '</div>';
   },
   /** Q-096 review 6: Today › Needs you's line for this machine (Core.engineServesNothingRows), its words, or ''. Health check shows it first,
    * table or not (a stale tick on a scoreboard with In use unticked leaves a table and still sends the Engine nothing). */
@@ -404,7 +332,7 @@ Views.board = {
    * an Engine is sent games with nothing ticked unless that line says otherwise (its own, or under catalog version 1 what any Engine row serves); a Daktronics copies only for the scoreboards it serves. */
   healthNone(b, m, L) {
     // Q-096 review 4: Today's line first, whatever the row's Kind (an Engine heard on a Daktronics row gets "Set the Kind of…" here too)
-    const r = Views.board.healthToday(m, L);
+    const r = BOARD.healthToday(m, L);
     if (r) return r;
     if (C.boardKindOf(b.kind) === 'NDI Playback Engine') {  // Q-096 review: by the row's Kind, heard from or not
       return m.engine ? 'It serves no scoreboard: the Engine is still sent games, so there is nothing here to check.'
@@ -413,21 +341,8 @@ Views.board = {
     return MACH.servesShown() ? 'It serves no scoreboard yet: tick the ones it copies for in Settings › General › Playback Systems › Serves.'
       : 'It copies only for a scoreboard, and none is in use: add a row of Kind Board in Settings › General › Playback Systems.';
   },
-  /** Q-057 (decision J): Library › Board › Health check. Per playback machine: when it was last heard, then per scoreboard it serves its logos
-   * n of n (home teams too), its colours where the machine takes them, and the Daktronics buttons whose file is missing, by their names (a key
-   * the app doesn't know is "made on the machine"). The numbers are the server's (Core.courierHealth); Check now reads the reports first. */
-  health(rows) {
-    const M = App.M, L = Views.board.healthInUse(MACH.list()), t = App.tmp.machines || {}, busy = !!App.tmp.healthChecking, H = C.courierHealthSum(L || []);
-    const head = '<div class="panel-h bd-head"><span style="font-size:20px;font-weight:700">Health check</span><span class="muted">' + esc(plural(rows.length, 'playback machine')) + '</span><span class="grow"></span>' +
-      '<button class="btn sm" data-act="bdHealthCheck" data-fid="bd-health-check"' + (busy ? ' disabled' : '') + ' title="Reads what the machines sent just now (the app reads them every 10 minutes by itself)">' + icon('refresh', 'ico-sm') + (busy ? 'Checking…' : 'Check now') + '</button></div>';
-    const left = [H.buttons ? plural(H.buttons, 'button') + ' missing a file' : '', H.logos ? plural(H.logos, 'logo') + ' not copied yet' : '', H.colours ? plural(H.colours, 'colours file') + ' not copied yet' : ''].filter(Boolean);
-    const lead = '<p class="bd-health-lead" data-bd-health-lead style="margin:0"><b>What each machine has, board by board.</b> ' + (!L ? 'Asking the machines…' : left.length ? esc(left.join(', ')) + '. ' : H.known ? 'Everything is there. ' : 'No machine has sent anything yet. ') +
-      'The machines send this on their own; Check now reads it right away.</p>';
-    const err = Views.board.healthErr(t);
-    return '<section class="panel bd-health" data-bd-health="1">' + head + '<div class="panel-b stack" style="gap:16px">' + lead + err + rows.map(b => Views.board.healthMachine(b, L)).join('') + '</div></section>';
-  },
-  /** Q-172 step 1: one machine's part of the Health check (last heard, then a row per scoreboard it serves), drawn by Library › Board's
-   * Health check and by the Media Router's system panel (o.bare: no name, the panel already says it). L: the machines, Health check's cut. */
+  /** Q-172 step 1: one machine's part of the Health check (last heard, then a row per scoreboard it serves), in the Media
+   * Router: in its system's panel (o.bare: no name, the panel already says it) or under Other scoreboards and machines. L: the machines, Health check's cut. */
   healthMachine(b, L, o) {
     const M = App.M;
     const bname = k => { const b = M.boardByKey[k]; return b ? b.name : k; };
@@ -451,8 +366,8 @@ Views.board = {
     if (!L) body = '<p class="muted" style="margin:0">Reading…</p>';
     else if (!m) body = '<p class="muted" style="margin:0">Not paired yet. <button class="linkish" data-act="go" data-tab="hm-settings" data-ui-hm-set="playback" data-to="[data-fid=&quot;bd-set-' + esc(b.key) + '-pair&quot;]" data-fid="' + esc(fid) + '-pair">Pair it in Settings › General › Playback Systems ›</button></p>';
     else if (!m.health) body = '<p class="muted" style="margin:0">Not checked yet.</p>';  // bug-check: an answer from before 2.223.0
-    else if (!m.health.length) body = '<p class="muted" style="margin:0" data-bd-health-none>' + esc(Views.board.healthNone(b, m, L)) + '</p>';
-    else body = (today => today ? '<p class="muted" style="margin:0" data-bd-health-none>' + esc(today) + '</p>' : '')(Views.board.healthToday(m, L)) +  // Q-096 review 6: Today's line first, table or not
+    else if (!m.health.length) body = '<p class="muted" style="margin:0" data-bd-health-none>' + esc(BOARD.healthNone(b, m, L)) + '</p>';
+    else body = (today => today ? '<p class="muted" style="margin:0" data-bd-health-none>' + esc(today) + '</p>' : '')(BOARD.healthToday(m, L)) +  // Q-096 review 6: Today's line first, table or not
       '<div class="scroll-x"><table class="tbl bd-health-tbl"><thead><tr><th>Scoreboard</th><th>Logos</th><th>Colours</th><th>Daktronics buttons</th></tr></thead><tbody>' + m.health.map(boardRow).join('') + '</tbody></table></div>';
     const silent = m && C.machineSilentRows([m], App.now()).length, heard = !m ? '' : m.heard ? 'Last heard ' + MACH.when(m.heard) : 'Not heard from yet';
     return '<div class="stack bd-health-machine" style="gap:8px" data-bd-health-machine="' + esc(b.key) + '"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">' + (o && o.bare ? '' : '<span style="font-weight:600">' + esc(b.name) + '</span>') +
@@ -464,61 +379,12 @@ Views.board = {
     return t.error ? '<div class="note bad" data-bd-health-err>' + icon('warn') + ' Couldn’t read the machines: ' + esc(t.error) + '. Press Check now to try again.</div>'
       : t.readError ? '<div class="note bad" data-bd-health-err>' + icon('warn') + ' Couldn’t read the machines’ reports just now: ' + esc(t.readError) + '. This is what they sent before; press Check now to try again.</div>' : '';
   },
-  /** The picked sport: its set on top, its games below (3858, 3860, 3863). */
-  sport(s) {
-    const M = App.M, u = App.ui, ro = App.readOnly(), today = M.now.slice(0, 10), past = !!u.boardShowPast;
-    const range = s.from ? C.fmtDate(s.from, { weekday: false }) + (s.to && s.to !== s.from ? ' – ' + C.fmtDate(s.to, { weekday: false }) : '') : '';
-    const set = '<section class="panel bd-sport" data-bd-sport="' + esc(s.id) + '"><div class="panel-h bd-head"><span class="bd-sp-title" style="font-size:20px;font-weight:700">' + esc(s.sport) + '</span>' +
-        '<span class="muted">' + esc([s.board.name, range, plural(s.games.filter(e => !e.cancelled).length, 'home game')].filter(Boolean).join(' · ')) + '</span><span class="grow"></span>' +
-        // Q-014: Download for the board and Email the buttons… for the set, as on an event (the zip once a set button has a Drive file; the email once it's all loaded)
-        (ro || !s.set.some(b => b.driveId) ? '' : '<button class="btn sm" data-act="bdZip" data-sport="' + esc(s.id) + '" data-fid="bd-set-zip" title="One zip of the set’s files, named in play order, for loading on the Daktronics computer">' + icon('down', 'ico-sm') + 'Download for the board</button>') +
-        (ro || !s.set.length || s.left ? '' : '<button class="btn sm" data-act="bmOpen" data-sport="' + esc(s.id) + '" data-fid="bd-set-mail" title="A reminder to whoever plays the media: the set in order, the home games to come and the board’s how-to video">' + icon('mail', 'ico-sm') +
-          BOARD.mailWord(s.board) + '</button>') +
-        (ro || !s.left ? '' : '<button class="btn sm" data-act="bdSetLoaded" data-sport="' + esc(s.id) + '" data-fid="bd-set-markall" title="Ticks all the media in the set Loaded for this school year (one Undo)">' + icon('check', 'ico-sm') + 'Mark the set loaded</button>') +
-        (ro ? '' : '<button class="btn sm" data-act="bdSetAdd" data-sport="' + esc(s.id) + '" data-fid="bd-set-add" title="A graphic or video loaded once and played at every ' + esc(s.sport) + ' home game at ' + esc(s.board.name) + '">' + icon('plus', 'ico-sm') + 'Add to the set…</button>' +
-          '<input type="file" hidden data-change="bdSetFile" data-fid="bd-set-file" accept="image/*,.mp4,.mov,.ppt,.pptx,.pdf">') + '</div>' +  // R-180 part 2 (3868)
-      '<div class="panel-b stack" style="gap:8px"><div class="row" style="gap:8px;flex-wrap:wrap"><span class="lbl" data-bd-buttons-h>Media (played by the operator)</span><span class="muted" data-bd-set-left>' +
-        (s.set.length ? s.loaded + ' of ' + s.set.length + ' on the board · stays there all season' + (s.due && s.left ? ' · load by ' + C.fmtDate(s.due) : '') : 'Empty') + '</span></div>' +
-        (s.set.length ? '<div class="stack bd-btns" style="gap:8px">' + s.set.map(b => Views.board.setCard(b)).join('') + '</div>'
-          : '<div class="muted" data-bd-set-empty>No media in ' + esc(s.sport) + '’s set yet. Add to the set… puts a graphic or video here; it plays at every home game at ' + esc(s.board.name) + ', loaded once a season.</div>') +
-        Views.board.logoLine(s) + '</div></section>';
-    const rows = s.rows.filter(r => past || r.ev.cancelled || r.ev.date >= today), hidden = s.rows.length - rows.length;
-    const own = r => r.own.length ? esc(r.own.map(b => b.label + (b.files.length > 1 ? ' (' + plural(b.files.length, 'picture') + ')' : '')).join(' · ')) : '<span class="muted">' + (r.work.any && !r.work.season.length ? 'No media yet' : 'none: the set plays') + '</span>';
-    const games = '<section class="panel bd-games" data-bd-games><div class="panel-h"><span class="lbl">Games</span><span class="muted">Each game shows only what it adds to the set.</span><span class="grow"></span>' +
-        (s.rows.some(r => !r.ev.cancelled && r.ev.date < today) ? '<label class="check"><input type="checkbox" data-change="bdPast" data-fid="bd-past"' + (past ? ' checked' : '') + '>Show past games</label>' : '') + '</div>' +
-      '<div class="scroll-x"><table class="tbl bd-gtbl"><thead><tr><th>Date</th><th>Game</th><th>This game’s own media</th><th>Where it stands</th><th></th></tr></thead><tbody>' +
-      (rows.map(r => '<tr data-bd-game="' + esc(r.ev.key) + '"' + (r.ev.date < today || r.ev.cancelled ? ' class="muted"' : '') + '><td>' + esc(C.fmtDate(r.ev.date)) + '</td><td><b>' + esc(r.ev.name) + '</b></td><td>' + own(r) + '</td>' +
-        '<td data-bd-chips>' + Views.board.chip(r.status, r.work.fix) + '</td><td><button class="btn xs" data-act="bdOpen" data-event="' + esc(r.ev.key) + '" data-fid="bd-gm-' + esc(r.ev.key) + '-open">Open</button></td></tr>').join('') ||
-        '<tr><td colspan="5" class="muted">' + (hidden ? 'Every game has been played. Show past games brings them back.' : 'No home games yet.') + '</td></tr>') + '</tbody></table></div></section>';
-    return set + games;
-  },
-  /** A game opened under its sport (3863, 3864): the set as one line, then the game's own buttons (today's Board part). */
-  game(s, ev) {
-    const M = App.M, set = s.set.length ? '<div class="note bd-already" data-bd-already><b>Already on the board for the season:</b> ' + s.set.map(b => esc(b.label) + (b.loadedFor === M.year ? '' : ' <span class="muted">(not loaded yet)</span>')).join(' · ') + ' <span class="muted">— ' + esc(s.sport) + '’s set</span></div>' : '';
-    // Q-042 (row 3): + Add the visitor's logo is gone (a logo is never a button); the opponent's logo shows as where it stands in the board's logos folder.
-    // Logo buttons added before stay until he removes them (they are ordinary buttons now).
-    const vis = Views.board.logoLine(s, ev);
-    return '<div class="row bd-crumb" data-bd-crumb style="gap:8px;flex-wrap:wrap"><button class="linkish" data-act="bdSport" data-sport="' + esc(s.id) + '" data-fid="bd-back">‹ ' + esc(s.sport) + '</button><span class="muted">' + esc(C.fmtDate(ev.date) + ' · ' + ev.name) + '</span></div>' +
-      set + vis + BOARD.other(ev, { sport: s.id });
-  },
-  /** Other events (3866): Board only events and any other event with board work, as a short table; the opened one below it. */
-  others(B, open) {
-    const M = App.M, today = M.now.slice(0, 10);
-    let cur = open && B.other.indexOf(open) >= 0 ? open : null;
-    if (!cur) { cur = B.other.find(e => !e.cancelled && e.date >= today) || B.other[B.other.length - 1] || null; App.ui.boardKey = cur ? cur.key : ''; }
-    const rows = B.other.map(e => { const st = C.libraryStatus(M, e, 'board');
-      return '<tr data-bd-other="' + esc(e.key) + '"' + (cur && e.key === cur.key ? ' class="on"' : e.date < today ? ' class="muted"' : '') + '><td>' + esc(C.fmtDate(e.date)) + '</td><td><b>' + esc(e.name) + '</b> <span class="muted">' + esc([BOARD.kindOf(e), (C.boardWork(M, e).board || {}).name].filter(Boolean).join(' · ')) + '</span></td><td data-bd-chips>' + Views.board.chip(st, C.boardWork(M, e).fix) + '</td>' +
-        '<td><button class="btn xs" data-act="bdOpen" data-event="' + esc(e.key) + '" data-fid="bd-ot-' + esc(e.key) + '-open">Open</button></td></tr>'; }).join('');
-    return '<section class="panel" data-bd-others><div class="panel-h"><span style="font-size:20px;font-weight:700">Other events</span><span class="muted">Unstaffed events, and events that aren’t a sport’s home game</span></div>' +
-      '<div class="scroll-x"><table class="tbl"><thead><tr><th>Date</th><th>Event</th><th>Where it stands</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></section>' +
-      (cur ? (cur.boardOnly ? BOARD.detail(cur) : BOARD.other(cur)) : '');
-  },
-  /** 2.68.0 (your note on 1894): the Board view as a grid, one row per game and event by date, like a spreadsheet: the board and Loaded change in
+  /** 2.68.0 (your note on 1894): All board work, one row per game and event by date, like a spreadsheet: the board and Loaded change in
    * place; Open shows its details. R-180 (3867): every home game of a sport with something to load is a row too, with its Sport and the set. */
-  grid(B) {
+  grid(B, hidePast) {
     const M = App.M, ro = App.readOnly(), dis = ro ? ' disabled' : '', today = M.now.slice(0, 10), rowOf = {}, sportOf = {};
     B.all.forEach(s => s.rows.forEach(r => { rowOf[r.ev.key] = r; sportOf[r.ev.key] = s; }));
-    const list = B.other.concat(B.all.reduce((a, s) => a.concat(s.games), [])).sort((a, b) => (a.startDT || a.date).localeCompare(b.startDT || b.date) || a.key.localeCompare(b.key));
+    const list = B.other.concat(B.all.reduce((a, s) => a.concat(s.games), [])).filter(e => !hidePast || e.date >= today).sort((a, b) => (a.startDT || a.date).localeCompare(b.startDT || b.date) || a.key.localeCompare(b.key));
     const rows = list.map(e => {
       const w = C.boardWork(M, e), r = rowOf[e.key], s = sportOf[e.key], st = r ? r.status : C.boardStatus(M, e, w), by = C.boardLoadBy(M, e), who = C.boardWho(M, e).map(c => c.name).join(', '), done = w.buttons.filter(b => b.onBoard && !b.slideshow).length;  // Q-070: a slideshow is nothing to load
       const own = !!w.buttons.length || (w.any && !(s && s.set.length));
@@ -527,12 +393,12 @@ Views.board = {
         '<td>' + (w.dak ? done + ' of ' + w.dak + ' loaded' + (s && s.set.length ? ' + the set' : '') : w.buttons.length ? '<span class="muted">Nothing to load</span>' : s && s.set.length ? 'the set' : '<span class="muted">None yet</span>') + '</td>' +
         '<td>' + (own ? '<label class="cbx"><input type="checkbox" data-change="bdLoaded" data-event="' + esc(e.key) + '" data-fid="bd-g-' + esc(e.key) + '-loaded"' + (w.loaded ? ' checked' : '') + (w.loaded && !w.ticked ? ' disabled title="All its media is ticked Loaded"' : '') + dis + ' aria-label="' + esc(e.name) + ' loaded on the board"></label>' : '') + '</td>' +
         '<td>' + tag(st.text, BOARD.tagCls(st.level)) + '</td><td>' + esc(own && by && !w.loaded && e.date >= today ? C.fmtDate(by, { weekday: false }) : '') + '</td><td>' + esc(who) + '</td>' +
-        '<td><button class="btn xs" data-act="bdOpen" data-event="' + esc(e.key) + '" data-fid="bd-g-' + esc(e.key) + '-open">Open</button></td></tr>';
+        '<td><button class="btn xs" data-act="pbsGame" data-event="' + esc(e.key) + '" data-fid="bd-g-' + esc(e.key) + '-open">Open</button></td></tr>';
     }).join('');
-    return '<section class="panel"><div class="scroll-x" data-keep="bdgrid" data-find-scope="board"><table class="tbl bd-grid"><thead><tr><th>Date</th><th>Event</th><th>Sport</th><th>Kind</th><th>Board</th><th>Media</th><th title="Loaded on the board">Loaded</th><th>Where it stands</th><th title="The To-do asks this day">Load by</th><th title="Who sends you the graphics">Contact</th><th></th></tr></thead><tbody>' +
-      (rows || '<tr><td colspan="11" class="muted">No board work yet.</td></tr>') + '</tbody></table></div></section>';
+    return '<div class="scroll-x" data-keep="bdgrid" data-find-scope="board"><table class="tbl bd-grid"><thead><tr><th>Date</th><th>Event</th><th>Sport</th><th>Kind</th><th>Board</th><th>Media</th><th title="Loaded on the board">Loaded</th><th>Where it stands</th><th title="The To-do asks this day">Load by</th><th title="Who sends you the graphics">Contact</th><th></th></tr></thead><tbody>' +
+      (rows || '<tr><td colspan="11" class="muted">No board work yet.</td></tr>') + '</tbody></table></div>';
   }
-};
+});
 
 /* ---------------- Settings › General › Playback Systems (1867, 1878; Q-077: was Places › Boards). `mid` goes between the list and the
  * recurring buttons (the Engine's setup). */
@@ -563,7 +429,7 @@ BOARD.setupPart = function (mid) {
       '<td><label class="cbx"><input type="checkbox" data-change="bdSetActive" data-key="' + esc(b.key) + '"' + (b.active ? ' checked' : '') + dis + ' aria-label="' + esc(b.name) + ' in use"></label></td>' +
       '<td>' + (ro ? '' : '<button class="icon-btn sm" data-act="bdDelBoard" data-key="' + esc(b.key) + '" aria-label="Remove ' + esc(b.name) + '"' + (used[b.key] ? ' disabled title="Events or recurring media use it: untick In use instead"' : '') + '>' + icon('minus', 'ico-sm') + '</button>') + '</td></tr>').join('')
       : '<tr><td colspan="' + (sv ? 12 : 11) + '" class="muted">No boards yet. Add the scoreboard you load graphics on (the stadium’s Daktronics board, say).</td></tr>') + '</tbody></table></div>' + MACH.loose(boards, ro) + MACH.courierKey(boards, ro);  // Q-095: Courier updates, his GitHub key
-  // R-180 part 2 (3868): a sport's set is added to and changed on Library › Board; here only the buttons no sport's set holds (a Board only
+  // R-180 part 2 (3868): a sport's set is added to and changed in the Media Router; here only the buttons no sport's set holds (a Board only
   // event's, a board no sport plays at), so nothing becomes unreachable.
   const BS = C.boardSports(M), inSet = {}; BS.all.forEach(s => s.set.forEach(b => { inSet[b.key] = 1; }));
   const all = M.boardButtons || [], btns = all.filter(b => !inSet[b.key]), contacts = (M.contacts || []).filter(c => c.active && !c.sponsor);
@@ -590,8 +456,8 @@ BOARD.setupPart = function (mid) {
     '<input class="inp" style="flex:1 1 300px" value="' + esc(hv) + '" placeholder="Paste the Google Drive folder’s link" data-change="hypeFolder" data-fid="hype-folder" aria-label="Hype Videos folder link"' + dis + '></div>';
   return Views.setup.panel('Playback Systems', 'Scoreboards and playback machines you load graphics and videos on', boardTbl + '<p class="muted ds-2" style="margin:8px 0 0">Picture size is what the board check goes by: every graphic in its media is checked against it (the wrong shape, too small, too big).</p>' + auto + hype, ro ? '' : '<button class="btn sm" data-act="bdNewBoard" data-fid="bd-new-board">' + icon('plus') + 'Add board</button>') +
     (mid || '') + Views.setup.panel('Recurring media', 'Loaded once a school year, played at every event that fits',
-      '<div class="row" data-bd-season-link style="gap:8px;flex-wrap:wrap;align-items:center"><span>' + (all.length ? plural(all.length, 'recurring media', 'recurring media') + '. ' : '') + 'Each sport’s set is added to and changed on the sport, in Library › Board.</span>' +
-        '<button class="btn sm" data-act="go" data-tab="board" data-fid="bd-sb-open">Open Library › Board</button></div>' + seasonTbl);
+      '<div class="row" data-bd-season-link style="gap:8px;flex-wrap:wrap;align-items:center"><span>' + (all.length ? plural(all.length, 'recurring media', 'recurring media') + '. ' : '') + 'Each sport’s set is added to and changed on the sport, in the Media Router, Sort by playback.</span>' +
+        '<button class="btn sm" data-act="go" data-tab="e-byevent" data-ui-byev-sort="playback" data-fid="bd-sb-open">Open the Media Router</button></div>' + seasonTbl);
 };
 
 /* R-168 (decisions 3006–3010): the Slides to pictures window. The deck's name, a bar on the real count with the time left from the pace so far,
@@ -636,10 +502,6 @@ const SLW = {
   },
 };
 Object.assign(Act, {
-  bdPick(el) { App.ui.boardKey = el.dataset.event; App.persistUI(); UI.render(true); },
-  /** R-180 part 1: a sport (or Other events) on the left list; no game opened. */
-  bdSport(el) { App.ui.boardSport = el.dataset.sport; App.ui.boardKey = ''; App.persistUI(); UI.render(true); },
-  bdPast(el) { App.ui.boardShowPast = !!el.checked; App.persistUI(); UI.render(); },
   /** Q-057 (decision J): Health check › Check now: the server reads the machines' reports, then answers as the 10-minute look does. */
   async bdHealthCheck() {
     if (App.tmp.healthChecking) return;
@@ -650,18 +512,16 @@ Object.assign(Act, {
     } catch (e) { MACH.put(Object.assign({ machines: [] }, App.tmp.machines, { got: Date.now(), error: (e && e.message) || String(e) })); UI.toast('Couldn’t check the machines: ' + ((e && e.message) || e), 'err'); }
     finally { App.tmp.healthChecking = false; UI.render(); }
   },
-  /** Q-021: Show finished seasons (a sport with no home game to come) on Library › Board's list. Unticking it while one is picked picks the first sport. */
-  bdShowDone(el) { App.ui.boardShowDone = !!el.checked; if (!el.checked) { const B = C.boardSports(App.M); if (B.done.some(s => s.id === App.ui.boardSport)) { App.ui.boardSport = ''; App.ui.boardKey = ''; } } App.persistUI(); UI.render(); },
-  /** R-180 part 1 (3860): Mark the set loaded: every button in the sport's set Loaded for this school year, one commit (one Undo). */
+  /** R-180 part 1 (3860): Mark the set loaded: every button in the sport's set that has a file, one commit (one Undo). */
   bdSetLoaded(el) {
     const M = App.M, s = C.boardSports(M).all.find(x => x.id === el.dataset.sport); if (!s) return;
-    const left = s.set.filter(b => b.loadedFor !== M.year); if (!left.length) return;
+    const left = s.set.filter(b => b.loadedFor !== M.year && (b.url || b.driveId)); if (!left.length) { UI.toast('Nothing to mark: what is left has no file yet.'); return; }
     Store.commit('Loaded this year: ' + s.sport + '’s set', tx => left.forEach(b => tx.patch('Board Buttons', b.key, { 'Loaded For': M.year })));
     UI.toast(plural(left.length, 'button') + ' of ' + s.sport + '’s set ticked Loaded.', '', 5000, { label: 'Undo', run: () => Store.undoStep() });
   },
   /* R-180 part 2 (row 24t; decisions 3861, 3862, 3865, 3868): the set edited on the sport. Add to the set… and Replace… share one window: the name
    * on the button (Add only), then where the file comes from; the main button follows the pick (as an event's Add a button…). */
-  _bdSetSport(id) { return Views.board.sportById(C.boardSports(App.M), id); },
+  _bdSetSport(id) { return BOARD.sportById(C.boardSports(App.M), id); },
   _bdSetBtn(key) { return (App.M.boardButtons || []).find(b => b.key === key) || null; },
   bdSetAdd(el) {
     const s = Act._bdSetSport(el.dataset.sport), rb = el.dataset.replace ? Act._bdSetBtn(el.dataset.replace) : null; if (!s && !rb) return;
@@ -784,8 +644,6 @@ Object.assign(Act, {
     if (v === String(M.settings[k] || '')) return;
     Store.commit('Logos folder: ' + bd.name, tx => { if (tx.get('Settings', k)) tx.patch('Settings', k, { Value: v }); else if (v) tx.put('Settings', { Setting: k, Value: v, Notes: '' }); });
   },
-  bdMode(el) { App.ui.boardGrid = el.dataset.v === 'grid'; App.persistUI(); UI.render(); },
-  bdOpen(el) { App.ui.boardKey = el.dataset.event; App.ui.boardGrid = false; App.persistUI(); UI.render(); },
   /** Board work on an event: the board at its venue (or your only board), else a new one. */
   async bdAdd(el) {
     const M = App.M, ev = M.eventByKey[el.dataset.event]; if (!ev) return;
@@ -1029,8 +887,8 @@ Object.assign(Act, {
         (one ? '' : ch('link', 'A link', 'Google Slides, Canva or any web page (https://…).')) + '</div></div>' +
       '<div class="modal-f"><button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="bdAddGo" data-event="' + esc(ev.key) + '" data-fid="bd-add-go">' + BOARD.addWord(from) + '</button></div>');
   },
-  /** "Open the Board in the Library" / "Media in the Library" from an event's page (3081): the Library's tab, on this game. */
-  libOpen(el) { const ev = App.M.eventByKey[el.dataset.event]; if (ev) { App.ui.boardKey = ev.key; if ((el.dataset.tab || 'board') === 'board') App.ui.boardGrid = false; if ((el.dataset.tab || 'board') === 'e-library') { App.ui.libF = { game: ev.key }; App.ui.libKind = 'all'; } } UI.goTo({ tab: el.dataset.tab || 'board' }); },  // bug-check: Media in the Library opens on this game; R-179: filtered to it
+  /** "See them in the Library" from an event's page (3081): Library › Media, filtered to this game (R-179). */
+  libOpen(el) { const ev = App.M.eventByKey[el.dataset.event]; if (ev) { App.ui.libF = { game: ev.key }; App.ui.libKind = 'all'; } UI.goTo({ tab: 'e-library' }); },
   bdFromPick(el) { App.tmp.bdFrom = el.value; const b = $('[data-fid="bd-add-go"]'); if (b) b.textContent = BOARD.addWord(el.value); },
   bdWhatPick(el) { App.tmp.bdWhat = el.value; },
   bdAddGo(el) {
@@ -1227,7 +1085,7 @@ Object.assign(Act, {
     UI.closeModal();
     const rows = C.newEventRows(M, { name, type, date, start: C.isTime(st) ? st : '', end: C.isTime(en) ? en : '', home: '', away: '', venue }, { event: ek, shift: 'none' }, App.now());
     Store.commit('Add ' + name, tx => tx.put('Events', Object.assign(rows.event, { Board: board, 'Board Loaded': false, 'Broadcast Needed': false })));  // never a shift: board work only
-    App.ui.boardKey = ek; if (PBS.on()) { App.ui.pbsGame = ek; PBS.st().unfold = 'game:' + ek; } App.rebuild(); App.persistUI(); UI.render();  // Q-172 step 4: it opens where he made it
+    App.ui.pbsGame = ek; PBS.st().unfold = 'game:' + ek; App.rebuild(); App.persistUI(); UI.render();  // Q-172 step 4: it opens where he made it
     UI.toast(name + ' created. Add its media, and add who sends you the graphics under Contacts.', '', 8000);
   }
 });
@@ -1343,14 +1201,14 @@ Object.assign(Act, {
       r.files.forEach(f => tx.put('Event Files', f));
       r.events.forEach(e => { if (tx.get('Events', e.key)) tx.patch('Events', e.key, e.fields); });
     }));
-    const said = plural(nb, 'button') + ' added to ' + plural(rows.length, 'event') + ': attach this year’s files on the Board';
+    const said = plural(nb, 'button') + ' added to ' + plural(rows.length, 'event') + ': attach this year’s files in the Media Router';
     if (done) IMPW.saved(said); else UI.toast(said + '.');  // one Undo, as Find dates' Set
   }
 });
 ['buOpen', 'buSkip', 'buAdd', 'buTick'].forEach(a => EDIT_ACTS.add(a));
 
 /* Q-022 (his plan, Dec 1): hype videos from the Hype Videos folder onto their laptop buttons. The page asks the server for the folder's videos
- * (names and dates only) once when the app opens and again when Library › Board opens (at most every 10 minutes); Core.hypeFound reads each name
+ * (names and dates only) once when the app opens and again on the Media Router's Sort by playback (at most every 10 minutes); Core.hypeFound reads each name
  * and puts it on the button of its sport's set at its school's board. One check screen: each video → board › tab › button, ticked; a name the app
  * can't place waits on a Pick a sport… box (never a guess); Use N videos saves at once with Undo. On a hype button's card: the loading checklist,
  * whose last tick ticks Loaded, then Next: Email the buttons…. */
@@ -1358,7 +1216,7 @@ const HYPE = {
   busy: false,
   maybe() {
     const M = App.M; if (!M || HYPE.busy || App.readOnly() || typeof Api === 'undefined' || !Api.hypeVideos) return;
-    const t = App.tmp.hype, board = App.ui.tab === 'board', now = Date.now();
+    const t = App.tmp.hype, board = PBS.on(), now = Date.now();
     if (t && t.year === M.year && !(board && now - t.ms > 600000)) return;
     HYPE.look();
   },
@@ -1374,7 +1232,7 @@ const HYPE = {
     } catch (e) { App.tmp.hype = { year: M.year, files: [], folders: [], from: '', message: 'Couldn’t read the Hype Videos folder: ' + (e.message || e), ms: Date.now() }; }
     finally { HYPE.busy = false; }
   },
-  /** The line on Library › Board when new videos wait: "2 new hype videos in Hype Videos · Check them…". */
+  /** The line in the Media Router when new videos wait: "2 new hype videos in Hype Videos · Check them…". */
   lead() {
     const f = (App.M.hypeFound || []).filter(x => !x.older); if (!f.length || App.readOnly()) return '';
     return '<div class="note warn row" data-hype-lead style="gap:8px;align-items:center;margin:0 0 12px"><span>' + esc(plural(f.length, 'new hype video')) + ' in your Hype Videos folder.</span><span class="grow"></span>' +
@@ -1471,7 +1329,7 @@ Object.assign(Act, {
     const first = plan.used[0];
     const said = n ? plural(n, 'hype video') + ' on ' + (n === 1 ? 'its media' : 'their media') + (plan.skip.length ? ', ' + plan.skip.length + ' left out' : '') : plural(plan.skip.length, 'video') + ' left out';
     const sport = first ? C.boardSports(App.M).all.find(s => s.board.name === first.board && s.sport === first.sport) : null;
-    IMPW.saved(said, { next: sport ? { label: 'Next: load ' + sport.sport + '’s set', run: () => UI.goTo({ tab: 'board', ui: { boardSport: sport.id, boardKey: '' }, to: '[data-bd-sport]' }) } : null });
+    IMPW.saved(said, { next: sport ? { label: 'Next: load ' + sport.sport + '’s set', run: () => UI.goTo(PBS.spec({ sport: sport.id })) } : null });
   },
   hypeStep(el) {
     const M = App.M, b = (M.boardButtons || []).find(x => x.key === el.dataset.key); if (!b) return;

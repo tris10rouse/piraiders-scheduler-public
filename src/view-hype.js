@@ -33,7 +33,7 @@ const HYPEP = {
     const bits = [plural(list.length, 'program'), done ? done + ' done' : '', reused ? reused + ' keep' + (reused === 1 ? 's' : '') + ' last year’s' : '', now ? now + ' due now' : '', late ? late + ' late' : ''].filter(Boolean);
     return '<p class="set-lead" data-hp-lead><b>' + esc(bits.join(' · ')) + '.</b> Click a program to see its next step and tick each step as it happens. Each video is due 2 weeks to 8 days before its first home game.</p>';
   },
-  /** Q-066 (his pick, Dec 3): a program opens in the side panel beside the list (no window). Every old way in (the To-do, Library › Board's
+  /** Q-066 (his pick, Dec 3): a program opens in the side panel beside the list (no window). Every old way in (the To-do, the Media Router's
    * card, Act.hypeProjOpen) calls this. */
   open(key, more) {
     if (UI.modalIs('hypeproj')) UI.closeModal();
@@ -79,7 +79,7 @@ const HYPEP = {
       '<div class="muted">No coach for ' + esc([p.school, p.sport].join(' ')) + ' in People › Contacts. Import contacts… › From Rank One brings in head coaches and varsity assistants.</div>';
     const firstWords = p.first ? (p.first.typed ? 'You typed ' + C.fmtDate(p.first.date) : (p.first.football ? 'The first home football game: ' : 'From the schedule: ') + C.fmtDate(p.first.date) + (ev ? ' · ' + ev.name : '')) : C.hypeFollowsFootball(p.sport) ? 'No home football game at ' + p.school + ' on the schedule: type the date.' : 'No home game of ' + p.sport + ' at ' + p.school + ' on the schedule: type the date.';
     const lk = C.hypeLinks(App.M).byProject[p.key];  // Q-049: once the video is on its board button
-    const onBoard = lk ? '<div data-hp-board><button class="linkish" data-act="hypeProjBoard" data-sport="' + esc(lk.sport) + '" data-button="' + esc(lk.button) + '" data-fid="hp-board">Show it on Library › Board</button> <span class="muted">' + esc(lk.label + ' · ' + lk.board) + '</span></div>' : '';
+    const onBoard = lk ? '<div data-hp-board><button class="linkish" data-act="hypeProjBoard" data-sport="' + esc(lk.sport) + '" data-button="' + esc(lk.button) + '" data-fid="hp-board">Show it in the Media Router</button> <span class="muted">' + esc(lk.label + ' · ' + lk.board) + '</span></div>' : '';
     const more = '<details class="hp-more" data-hp-more' + (App.tmp.hpMore ? ' open' : '') + '><summary data-fid="hp-more">Coach’s form, Tang Drop Off, dates, emails and notes for ' + esc(kody) + '</summary><div class="stack" style="gap:12px;margin-top:12px">' + onBoard +
       '<div class="stack" style="gap:4px" data-hp-coaches>' + coaches + '</div>' +
       '<label class="field">First home game <span class="hint">' + esc(firstWords) + '. Blank = from the schedule.</span><input class="inp" type="date" style="max-width:200px" value="' + esc(String(row['First Game'] || '').slice(0, 10)) + '" data-change="hypeProjFirst" data-key="' + esc(p.key) + '" data-fid="hp-first"' + dis + '></label>' +
@@ -295,8 +295,8 @@ Views['e-hype'] = {
 };
 Object.assign(Act, {
   hypeProjOpen(el) { HYPEP.open(el.dataset.key); },
-  /** Q-049: a program's window → its button on Library › Board; the button's card → its program here. */
-  hypeProjBoard(el) { const d = el.dataset; UI.closeModal(); UI.goTo({ tab: 'board', ui: { boardSport: d.sport, boardKey: '', boardGrid: false }, to: '[data-bd-set-btn="' + cssv(d.button) + '"]' }); },
+  /** Q-049: a program's window → its button on the Media Router; the button's card → its program here. */
+  hypeProjBoard(el) { const d = el.dataset; UI.closeModal(); UI.goTo(PBS.spec({ sport: d.sport, button: d.button })); },
   hypeProjFrom(el) { const k = el.dataset.key; UI.goTo({ tab: 'e-hype', to: '[data-hp="' + cssv(k) + '"]' }); HYPEP.open(k); },
   hypeProjClose() { HYPEP.close(); },
   hypeProjTick(el) { HYPEP.tick(el.dataset.key, el.dataset.step, el.checked); },

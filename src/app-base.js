@@ -757,6 +757,7 @@ const App = {
     else if (MOVED.OVERVIEW_TO[h]) { const x = MOVED.overviewTo(h); UI.setMode(UI.modeOf(x.tab)); this.ui.tab = x.tab; }  // 2.85.0: a bookmark of an Overview
     else if (h === 'e-engine') { UI.setMode('home'); this.ui.tab = 'hm-settings'; this.ui.hmSet = 'playback'; }  // Q-077: a bookmark of Library › Engine
     else if (h === 'e-pbs') { UI.setMode('sched'); this.ui.tab = 'e-byevent'; this.ui.byevSort = 'playback'; }  // Q-150: a bookmark of Playback Systems opens the Media Organizer on Sort by playback
+    else if (h === 'board') { UI.setMode('sched'); this.ui.tab = 'e-byevent'; this.ui.byevSort = 'playback'; }  // Q-172: a bookmark of Library › Board opens the Media Router on Sort by playback
     else if (UI.allTabs().some(x => x[0] === h)) { UI.setMode(UI.modeOf(h)); this.ui.tab = h; } else { UI.setMode('home'); this.ui.tab = 'home'; }
     LAND.quiet = false;
     if (!UI.tabs.some(x => x[0] === this.ui.tab)) this.ui.tab = UI.tabs[0][0];
@@ -938,7 +939,7 @@ const Act = {};
 const HOME_TABS = [['home', 'Today'], ['hm-students', 'Roster'], ['hm-contacts', 'Contacts'], ['hm-settings', 'General settings'], ['x-notes', 'Scratch pad'], ['x-charts', 'Charts and numbers'], ['x-training', 'Training'], ['x-season', 'Season in review'], ['x-themes', 'Themes']];  // R-164 part 1: Themes; R-165: Extras' screens are Home's inside (like People's), lit as Extras  // 2.48.0 (R-44, 1385); 2.85.0 (R-118 slice 2, 2244): the first tab is Today
 /* 2.84.0 (R-118 slice 1, decision 2188): Export split into Tell people and Files; Hours report went to Hours, New hire forms to Hiring › Offers (EXPORT_TO). */
 /* 2.85.0 (R-118 slice 2, 2186): the four Overviews are gone; Today has their Needs you, each workspace's first tab its strip (NEEDS). */
-const SCHED_TABS = [['schedule', 'Schedule'], ['availability', 'Availability'], ['events', 'Events'], ['people', 'Skills'], ['tell', 'Tell people'], ['files', 'Files'], ['e-sponsors', 'Sponsors'], ['e-schools', 'Schools'], ['e-library', 'Library'], ['e-byevent', 'Media Router'], ['board', 'Board'], ['e-hype', 'Hype videos'], ['trips', 'Field trips'], ['setup', 'Crews settings']];  // 2.88.0 (R-118 slice 5, 2289): People is Skills
+const SCHED_TABS = [['schedule', 'Schedule'], ['availability', 'Availability'], ['events', 'Events'], ['people', 'Skills'], ['tell', 'Tell people'], ['files', 'Files'], ['e-sponsors', 'Sponsors'], ['e-schools', 'Schools'], ['e-library', 'Library'], ['e-byevent', 'Media Router'], ['e-hype', 'Hype videos'], ['trips', 'Field trips'], ['setup', 'Crews settings']];  // 2.88.0 (R-118 slice 5, 2289): People is Skills
 /* 2.91.0 (R-118 slice 8, 2326): Events is its own button (EVT_TABS: Events and Sponsors, 2328) and Hours is a Crews tab (2331). Like Settings and
  * People (2.88.0), the screens keep their inside names and their workspace (Events' are the Crews workspace's, Hours' the hours one's), so
  * Independent's games, Hours' year and every link, bookmark and Back step are unchanged; UI.face says which button is lit. */
@@ -951,10 +952,10 @@ const EVT_VIEWS = [['grid', 'Grid'], ['list', 'List'], ['cal', 'Calendar'], ['at
  * UI.face says which is lit. Old links, the weekly email, To-do rows, Back and bookmarks land on them (MOVED.settle). */
 /* R-158 part 1 (decisions 3068, 3069): one Library place, Media · Board · Schools · Sponsors; the screens keep their inside names
  * (e-library, board, e-schools, e-sponsors), so every old link, To-do row, bookmark and Back step lands on its tab unchanged. */
-const LIB_TABS = [['e-library', 'Media'], ['board', 'Board'], ['e-schools', 'Schools']];  // Q-150: By event is the Media Organizer's  // Q-073 part 5: By event  // Q-039 (D): Engine is Settings › General › Event feed's place now  // Q-049: Hype videos (a Library tab since Q-024) is its own place
+const LIB_TABS = [['e-library', 'Media'], ['e-schools', 'Schools']];  // Q-150: By event is the Media Organizer's  // Q-073 part 5: By event  // Q-039 (D): Engine is Settings › General › Event feed's place now  // Q-049: Hype videos (a Library tab since Q-024) is its own place
 const TRIPS_TABS = [['trips', 'Field trips']];
 /* Q-049 (his words, Dec 2): Hype videos is a place of its own, right after the Library; the screen keeps its inside name (e-hype), so every old
- * link, To-do row, Needs you button, bookmark and Back step lands on it unchanged. The videos themselves still land in Library › Board. */
+ * link, To-do row, Needs you button, bookmark and Back step lands on it unchanged. The videos themselves still land in their sport's set. */
 const HYPE_TABS = [['e-hype', 'Hype videos']];
 const SPON_TABS = [['e-sponsors', 'Sponsors']];
 /* Q-074 (his Dec 3 approval): Playback Systems is a place of its own, right before the Library (the mockup's bar); its setup stays in
@@ -989,7 +990,7 @@ const SET_OF = { sched: 'setup', evt: 'setup', trip: 'setup', lib: 'setup', spon
  * event's page pick by the view or tab on screen (GEAR.to). The ui test checks every entry names a section that exists. */
 const GEAR_TO = {
   home: 'hm-settings:homeov', schedule: 'setup:autofill', availability: 'setup:reminder', people: 'setup:skills', tell: 'setup:messages',
-  trips: 'setup:trips', 'files:boxcast': 'setup:boxcast', events: 'setup:types', board: 'hm-settings:playback', 'e-sponsors': 'setup:ros', 'e-schools': 'hm-settings:places', 'e-library': 'setup:ros', 'e-byevent': 'hm-settings:playback', 'e-pbs': 'hm-settings:playback', 'e-hype': 'hm-settings:places',
+  trips: 'setup:trips', 'files:boxcast': 'setup:boxcast', events: 'setup:types', 'e-sponsors': 'setup:ros', 'e-schools': 'hm-settings:places', 'e-library': 'setup:ros', 'e-byevent': 'hm-settings:playback', 'e-pbs': 'hm-settings:playback', 'e-hype': 'hm-settings:places',
   'evp:summary': 'setup:types', 'evp:crew': 'setup:crew', 'evp:files': 'setup:ros', 'evp:board': 'hm-settings:playback', 'evp:prep': 'setup:tasks',
   'i-games': 'i-setup:sports', 'i-signups': 'i-setup:sheet', 'i-equipment': 'i-setup:equip', 'i-students': 'i-setup:clear',
   'h-applicants': 'h-setup:scorecard', 'h-interviews': 'h-setup:times', 'h-references': 'h-setup:forms', 'h-offers': 'h-setup:offers', 'h-season': 'h-setup:season'
@@ -1120,6 +1121,7 @@ const MOVED = {
     if (u.filesView === 'trips') { if (u.tab === 'files') u.tab = 'trips'; u.filesView = 'boxcast'; }
     if (u.evView === 'board' && u.mode !== 'ind') { if (u.tab === 'events') u.tab = 'board'; u.evView = 'grid'; }
     if (u.schedUi && u.schedUi.evView === 'board') u.schedUi.evView = 'grid';
+    if (u.tab === 'board') { const x = PBS.fromBoard(u); UI.setMode(UI.modeOf(x.tab)); u.tab = x.tab; Object.assign(u, x.ui); return; }  // Q-172: Library › Board (Back, a remembered tab, a helper) is in the Media Router
     const k = MOVED.KEY[u.tab]; if (!k) return;
     const view = Views[u.tab], has = view && (view.sections || []).some(x => x[0] === u[k]);
     if (has) return;
@@ -1367,7 +1369,7 @@ const UI = {
     if (!kept) { UI._redrawing = true; try { $('#main').innerHTML = html; } finally { UI._redrawing = false; } }
     if (v.after) v.after();
     if (typeof BOARD !== 'undefined' && BOARD.sizes && document.querySelector('[data-bd-size-f],[data-bd-size-b]')) BOARD.sizes();  // R-94 part 1: any screen showing a board check with a size not read yet
-    if (typeof HYPE !== 'undefined') HYPE.maybe();  // Q-022: the Hype Videos folder, once when the app opens and again on Library › Board
+    if (typeof HYPE !== 'undefined') HYPE.maybe();  // Q-022: the Hype Videos folder, once when the app opens and again on the Media Router's Sort by playback
     SETBACK.note(face, true);  // R-162
     PINHEAD.run();  // 2.54.0: a redrawn table's header starts where the page is
     FIND.apply();  // 2.59.0 (R-81): every Find box filters the rows just drawn
@@ -1832,6 +1834,7 @@ const UI = {
     // 2.48.0 (R-44, 1411): an old Setup place opens its new place; with a box to land on, each new place is tried until the box is found.
     // 2.73.0 (R-92, 1948): Usual ad slots and Video names moved from Sponsors to Run of show; an old link to them lands there.
     if (spec.tab === 'e-pbs') spec = Object.assign({}, spec, { tab: 'e-byevent', ui: Object.assign({}, spec.ui, { byevSort: 'playback' }) });  // Q-150: an old Playback Systems link opens the Media Organizer on Sort by playback
+    if (spec.tab === 'board') spec = PBS.fromBoard(spec.ui);  // Q-172: an old Library › Board link opens its part of the Media Router
     if ((spec.tab || App.ui.tab) === 'setup' && spec.ui && spec.ui.setupView === 'sponsors' && /data-(us|vn)-section|"(us|vn)-/.test(String(spec.to || ''))) spec = Object.assign({}, spec, { ui: Object.assign({}, spec.ui, { setupView: 'ros' }) });
     // 2.85.0 (R-118 slice 2): an Overview's link opens Today's rows for that workspace, or Hiring › Season.
     if (spec.tab && MOVED.OVERVIEW_TO[spec.tab]) { const x = MOVED.overviewTo(spec.tab, spec.to); spec = Object.assign({}, spec, { tab: x.home ? 'home' : x.tab, to: x.to }); }
@@ -2634,6 +2637,7 @@ window.addEventListener('hashchange', () => { const t = location.hash.slice(1); 
   if (MOVED.OVERVIEW_TO[t]) { const x = MOVED.overviewTo(t); Nav.typed = true; UI.goTo({ tab: x.tab, to: x.to }); return; }
   if (t === 'e-engine') { Nav.typed = true; UI.goTo({ tab: 'hm-settings', ui: { hmSet: 'playback' } }); return; }  // Q-077: Library › Engine is Settings › General › Playback Systems
   if (t === 'e-pbs') { Nav.typed = true; UI.goTo({ tab: 'e-byevent', ui: { byevSort: 'playback' } }); return; }  // Q-150: Playback Systems is the Media Organizer's Sort by playback
+  if (t === 'board') { Nav.typed = true; UI.goTo({ tab: 'board' }); return; }  // Q-172: Library › Board is in the Media Router
   if (UI.allTabs().some(x => x[0] === t)) { Nav.typed = true; UI.setMode(UI.modeOf(t)); App.ui.tab = t; App.persistUI(); UI.render(); } });
 
 /* ================================================================ Back and Forward (2.9.1)
@@ -2643,7 +2647,7 @@ window.addEventListener('hashchange', () => { const t = location.hash.slice(1); 
  * uses the normal history. Your unsaved edits stay as they are: Back only changes what you're looking at. */
 /* What makes a screen on each tab (QA 2.9.1: only these are steps, so a data change elsewhere never adds one). */
 const NAV_TAB_KEYS = { 'v-items': ['invItem'], 'v-repairs': [], 'v-setup': [], home: ['month', 'hcView', 'hcMonth', 'hcWeek'], schedule: ['month', 'schedView', 'shiftKey'], availability: ['month', 'availView'], events: ['month', 'eventScope', 'eventKey', 'evView', 'evTab', 'calView', 'calMonth', 'calWeek'],
-  people: ['peopleView', 'personKey'], tell: ['month', 'tellStep'], files: ['month', 'filesView'], board: ['month', 'boardSport', 'boardKey', 'boardGrid'], trips: ['month', 'ftScope'], setup: ['setupView', 'sponsorKey'], 'e-sponsors': ['sponsorKey'], 'e-schools': ['schShow', 'schPick', 'schChip', 'schOpen'], 'e-library': ['libGroup', 'libKind', 'libMade', 'libF'], 'e-byevent': ['byevSort', 'byevPath', 'byevGame', 'byevPast', 'pbsVenue', 'pbsSys', 'pbsGame', 'pbsHide'], 'h-season': [], 'h-applicants': ['hView', 'hPaper', 'hPaperView'],
+  people: ['peopleView', 'personKey'], tell: ['month', 'tellStep'], files: ['month', 'filesView'], trips: ['month', 'ftScope'], setup: ['setupView', 'sponsorKey'], 'e-sponsors': ['sponsorKey'], 'e-schools': ['schShow', 'schPick', 'schChip', 'schOpen'], 'e-library': ['libGroup', 'libKind', 'libMade', 'libF'], 'e-byevent': ['byevSort', 'byevPath', 'byevGame', 'byevPast', 'pbsVenue', 'pbsSys', 'pbsGame', 'pbsHide'], 'h-season': [], 'h-applicants': ['hView', 'hPaper', 'hPaperView'],
   'h-interviews': ['iView', 'iWeek', 'iSlot'], 'h-references': ['rView'], 'h-offers': ['oView'], 'h-setup': ['hSetup'],
   'i-games': ['month', 'eventScope', 'eventKey', 'evView', 'evTab', 'calView', 'calMonth', 'calWeek'], 'i-signups': [], 'i-equipment': [], 'i-students': [], 'i-setup': ['iSetup'], 'hm-students': [], 'hm-contacts': ['ctFor'], 'hm-settings': ['hmSet'], 'k-setup': [], 'k-checks': [], 'k-weeks': ['hrsWho', 'hrsSel', 'hrsWeek'], 'k-events': [], 'k-report': ['hoursScope', 'hrMonth'], 'k-import': [] };
 /** R-163 (row 9t): What's new. WHATS_NEW is the newest 30 versions in his words (tools/whats_new.js puts it in the page from
@@ -2845,7 +2849,7 @@ Object.assign(Act, {
     if (SIDE.open) SIDE.hide(!!(ev && typeof ev === 'object' && ev.detail === 0), false);
     if (fromMenu) setTimeout(() => { const a = document.activeElement; if (!a || a === document.body || !a.isConnected || (a.closest && a.closest('#sideMenu'))) { const t = $('#mast .menu-btn'); if (t) t.focus(); } }, 0);
     if (v === 'set' || v === 'ppl') return Act.face(v, fromMenu);
-    if (v === 'board') return Act.tab({ dataset: { tab: 'board' } });  // R-158 part 1: an old helper's Board button opens Library › Board  // 2.88.0 (R-118 slice 5): the gear and People; R-162: the side menu's Settings is told apart
+    if (v === 'board') return UI.goTo({ tab: 'board' });  // Q-172: an old helper's Board button opens the Media Router  // 2.88.0 (R-118 slice 5): the gear and People; R-162: the side menu's Settings is told apart
     // 2.103.0 (R-121 part 2, 2581, 2582): Board and Field trips are places of their own too (OWN_FACES).
     if (OWN_FACES[v]) { const fv = UI.face(), o = OWN_FACES[v]; if (fv === v) return; if (fv === 'sched' && !LAND.quiet) LAND.left('sched');  // bug-check: Events is a button of its own, so leaving Crews for it counts as leaving Crews (the landing rule)
       const t = o[1] && o[0].some(x => x[0] === App.ui[o[1]]) ? App.ui[o[1]] : o[2]; return Act.tab({ dataset: { tab: t } }); }

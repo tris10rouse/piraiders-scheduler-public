@@ -307,11 +307,11 @@ const LOGOS = {
 };
 Object.assign(Act, {
   /** Q-172 step 1: Health check › opens the Media Router on Sort by playback with the machine that is behind on logos (else the first with a
-   * courier) open; a machine in no venue (the Media Router can't show it) still opens Library › Board's Health check. */
+   * courier) open; a machine in no venue is under Other scoreboards and machines there. */
   logosGo() {
     if (!LOGOS.machines()) { UI.goTo({ tab: 'e-schools' }); return; }
     const where = LOGOS.where();
-    if (!where) { UI.goTo({ tab: 'board', ui: { boardSport: 'health', boardKey: '', boardGrid: false }, to: '[data-bd-health]' }); return; }
+    if (!where) { UI.goTo(PBS.spec({ health: true })); return; }
     UI.goTo({ tab: 'e-byevent', ui: { byevSort: 'playback', pbsVenue: where.venue, pbsSys: where.sys, pbsGame: '' }, to: '[data-pbs-check="' + cssv(where.sys) + '"]' });
   }
 });
@@ -448,19 +448,19 @@ const LIB = {
     return '<tbody data-lib-past><tr class="lib-ghr lib-pastr"><th colspan="9" scope="colgroup"><button class="linkish lib-pastb" data-act="libPast" data-fid="lib-past" aria-expanded="' + open + '">' +
       '<span class="lib-gt">Past</span> · ' + esc(plural(n, 'game')) + ' ' + (open ? '▾' : '▸') + '</button></th></tr></tbody>';
   },
-  /** One group: its header (a game's status, summary, See it on Board ›, Open the event ›, its missing files), then its files in coloured
+  /** One group: its header (a game's status, summary, See it in the Media Router ›, Open the event ›, its missing files), then its files in coloured
    * bands by type (3830), each band a tinted line with its name and count, its rows with the band's stripe. */
   groupBody(g, by, group) {
     const ev = g.ev, ro = App.readOnly(), bo = !!ev && !!(App.M.eventByKey[ev] || {}).boardOnly;
     const shut = LIB.folded(group, g.key);  // Q-153: every group folds (▾/▸), remembered per Group by
     const fold = '<button class="icon-btn sm lib-fold" data-act="libFold" data-k="' + esc(g.key) + '" data-fid="lib-fold-' + esc(g.key) + '" aria-expanded="' + !shut + '" aria-label="' + esc((shut ? 'Open ' : 'Fold ') + g.title) + '">' + (shut ? '▸' : '▾') + '</button>';
     const fico = g.folder ? '<span class="lib-fico" aria-hidden="true">' + icon('folder', 'ico-sm') + '</span>' : '';
-    const open = bo ? ' <button class="linkish" data-act="libBoard" data-event="' + esc(ev) + '" data-fid="lib-board-' + esc(ev) + '">See it on Board ›</button>' :  // R-179 part 3: a Board only event opens on Board
+    const open = bo ? ' <button class="linkish" data-act="libBoard" data-event="' + esc(ev) + '" data-fid="lib-board-' + esc(ev) + '">See it in the Media Router ›</button>' :  // R-179 part 3: an Unstaffed event opens in the Media Router
       ev ? ' <button class="linkish" data-act="openEvent" data-etab="files" data-event="' + esc(ev) + '" data-fid="lib-open-' + esc(ev) + '">Open the event ›</button>' : '';
     const st = g.status && g.status.text && g.status.level !== 'past' ? ' ' + tag(g.status.text, LIB.tagCls(g.status.level)) : '';
     const hn = ev ? C.highlightLinks(App.M, App.M.eventByKey[ev]).length : 0;  // R-161 part 2: the game has highlights linked (its Files tab › Footage)
     const hl = hn ? ' <span class="tag info" data-lib-hl title="' + esc(plural(hn, 'highlights link') + ' on the game’s Files tab › Footage') + '">Highlights</span>' : '';
-    const sum = g.summary ? '<div class="lib-gsum" data-lib-sum><span class="muted">' + esc(g.summary) + '</span>' + (g.board ? '<button class="linkish" data-act="libBoard" data-event="' + esc(ev) + '" data-fid="lib-board-' + esc(ev) + '">See it on Board ›</button>' : '') + '</div>' : '';
+    const sum = g.summary ? '<div class="lib-gsum" data-lib-sum><span class="muted">' + esc(g.summary) + '</span>' + (g.board ? '<button class="linkish" data-act="libBoard" data-event="' + esc(ev) + '" data-fid="lib-board-' + esc(ev) + '">See it in the Media Router ›</button>' : '') + '</div>' : '';
     const miss = (g.missing || []).length ? '<div class="note warn lib-miss" data-lib-miss role="status">' + icon('warn', 'ico-sm') + ' <b>Missing:</b> ' +
       esc(g.missing.map(m => m.text.replace(/: the run of show plays it, but the game has no file for it\.$/, ' (no file yet)').replace(/: it’s a PA read, but its words aren’t in Ad copy yet\.$/, ' (no words yet)')).join('; ')) + '</div>' : '';
     const mrows = (g.missing || []).filter(m => m.add).map(m => '<tr class="lib-tr lib-missing" data-lib-miss-row="' + esc(m.id) + '" data-find-follow><td class="lib-tk"></td>' +
@@ -540,7 +540,7 @@ Object.assign(Act, {
   libPut() { const keys = LIB.ticked(); if (!keys.length) return; App.tmp.efMore = { keys, pick: {}, q: '' }; Act._efMoreDraw(); },
   libKind(el) { App.ui.libKind = el.dataset.v; App.persistUI(); UI.render(); const b = $('[data-lib-kinds] [data-v="' + cssv(el.dataset.v) + '"]'); if (b) b.focus(); },
   libMade(el) { App.ui.libMade = !!el.checked; App.persistUI(); UI.render(); const b = $('[data-fid="lib-made"]'); if (b) b.focus(); },
-  libBoard(el) { UI.goTo({ tab: 'board', ui: { boardKey: el.dataset.event, boardGrid: false }, to: '[data-board]' }); },
+  libBoard(el) { UI.goTo(PBS.spec({ event: el.dataset.event })); },
   /** "v3 · 2 older ▾": the versions, newest first, the one in use marked, each Open. */
   libVersions(el) {
     const T = C.mediaTable(App.M, el.dataset.event, { made: true }), x = T.rows.find(r => r.key === el.dataset.key); if (!x) return;
@@ -552,7 +552,7 @@ Object.assign(Act, {
     const ev = App.M.eventByKey[el.dataset.event], row = Store.get('Event Files', el.dataset.key); if (!row) return;
     const id = String(row['Drive ID'] || ''), url = String(row.Link || '') || (id && !/^demo-/.test(id) ? 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/view' : '');
     const which = ev && +(el.dataset.n || 0) > 1 ? '<div class="muted lib-mwhich" style="margin-bottom:4px">' + esc((ev.date ? C.fmtDate(ev.date) + ' · ' : '') + ev.name) + '</div>' : '';  // R-179: a file on several games acts on this one
-    UI.pop(el, which + (ev && ev.boardOnly ? '<button data-act="libBoardPop" data-event="' + esc(ev.key) + '" data-fid="lib-more-board">' + icon('doc', 'ico-sm') + 'Show it on Board</button>' :  // R-179 part 3: board work has no Files tab of its own
+    UI.pop(el, which + (ev && ev.boardOnly ? '<button data-act="libBoardPop" data-event="' + esc(ev.key) + '" data-fid="lib-more-board">' + icon('doc', 'ico-sm') + 'Show it in the Media Router</button>' :  // R-179 part 3: board work has no Files tab of its own
       ev ? '<button data-act="libGoPop" data-key="' + esc(el.dataset.key) + '" data-event="' + esc(el.dataset.event || '') + '" data-fid="lib-more-files">' + icon('doc', 'ico-sm') + 'Show it on the game’s Files tab</button>' +
         '<button data-act="libRosPop" data-event="' + esc(el.dataset.event || '') + '" data-fid="lib-more-ros">' + icon('rows', 'ico-sm') + 'Show it on the run of show</button>' : '<button data-act="libGoPop" data-key="' + esc(el.dataset.key) + '" data-event="" data-sponsor="' + esc(row['Sponsor Key'] || '') + '" data-fid="lib-more-files">' + icon('doc', 'ico-sm') + 'Show it on its sponsor</button>') +
       (row['Sponsor Key'] && id && C.dlOn(App.M.settings) && !App.readOnly() ? '<button data-act="libRetire" data-id="' + esc(id) + '" data-name="' + esc(row.Name || '') + '" data-fid="lib-more-retire" title="Moves its file to Persistent Library › Retired. It stays on the games it’s on; Undo brings it back.">' + icon('archive', 'ico-sm') + 'Retire</button>' : '') +  // Q-046: a sponsor’s ad sits in Persistent Library
@@ -579,14 +579,14 @@ Object.assign(Act, {
     const bd = App.M.boardByKey[b.board], ev = !el.dataset.key ? App.M.eventByKey[el.dataset.event] : null, sport = C.seasonButtonSport(App.M, bk);
     const where = '<div class="muted lib-mwhich" style="margin-bottom:4px">' + esc('All year on ' + (bd ? bd.name : 'its board') + (ev ? ', so at ' + ev.name + ' too' : '') + '.') + '</div>';
     const url = b.url && !b.demo ? b.url : '';
-    const mid = '<button data-act="libSeasonGoPop" data-button="' + esc(bk) + '" data-fid="lib-more-season">' + icon('board', 'ico-sm') + esc(sport ? 'Show it on Library › Board' : 'Show it in Recurring media') + '</button>' +
+    const mid = '<button data-act="libSeasonGoPop" data-button="' + esc(bk) + '" data-fid="lib-more-season">' + icon('board', 'ico-sm') + esc(sport ? 'Show it in the Media Router' : 'Show it in Recurring media') + '</button>' +
       (url ? '<button data-act="libCopyLink" data-url="' + esc(url) + '" data-fid="lib-more-copy">' + icon('copy', 'ico-sm') + 'Copy the link</button>' : '');
     UI.pop(el, where + (App.readOnly() ? mid : BOARD.setItems(b, 'Remove from ' + (bd ? bd.name : 'its board'), mid)));
   },
   libSeasonGoPop(el) { UI.closePop(); Act.libSeasonGo(el); },
   libSeasonGo(el) {
     const bk = el.dataset.button, sport = C.seasonButtonSport(App.M, bk);
-    if (sport) return UI.goTo({ tab: 'board', ui: { boardSport: sport, boardKey: '', boardGrid: false }, to: '[data-bd-set-btn="' + cssv(bk) + '"]||[data-bd-sport]' });
+    if (sport) return UI.goTo(PBS.spec({ sport, button: bk }));
     return UI.goTo({ tab: 'hm-settings', ui: { hmSet: 'playback' }, to: '[data-bd-season]' });
   },
   libRosPop(el) { UI.closePop(); const ev = App.M.eventByKey[el.dataset.event]; if (!ev) return; UI.goTo({ tab: ev.independent ? 'i-games' : 'events', ui: { evView: 'list', eventKey: ev.key, eventScope: 'season', evTab: ev.independent ? 'files' : 'ros' }, to: '[data-ros-tab]||[data-files="' + cssv(ev.key) + '"]', focus: false }); },  // R-178 part 1: the Run of show tab
@@ -600,7 +600,7 @@ Object.assign(Act, {
   libGo(el) {
     const ev = App.M.eventByKey[el.dataset.event], key = el.dataset.key;
     if (!ev) { const row = Store.get('Event Files', key), sp = el.dataset.sponsor || (row && row['Sponsor Key']); if (sp && typeof SPON !== 'undefined') return UI.goTo({ tab: 'e-sponsors', ui: { sponsorKey: sp }, to: '[data-sp-page="' + cssv(sp) + '"]', focus: false }); return UI.toast('This file isn’t on a game.', 'err'); }
-    if (ev.boardOnly) return Act.libBoard({ dataset: { event: ev.key } });  // R-179 part 3 bug-check: board work has no Files tab; it opens on Board
+    if (ev.boardOnly) return Act.libBoard({ dataset: { event: ev.key } });  // R-179 part 3 bug-check: board work has no Files tab; it opens in the Media Router
     const f = C.eventFiles(App.M, ev).find(x => x.key === key);
     const rd = f && f.kind === 'Rundown' && !ev.independent;  // R-178 part 1 (3850): a rundown version is a Stored copy on the Run of show tab
     const to = rd ? '[data-stored="' + cssv(key) + '"]||[data-ros-tab]' : '[data-ef-item="' + cssv(key) + '"]||[data-files="' + cssv(ev.key) + '"]';

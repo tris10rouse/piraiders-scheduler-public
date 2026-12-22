@@ -3669,17 +3669,6 @@ html.dk-on { overflow: hidden; scrollbar-gutter: auto; }  /* the page behind the
 .feed-health td.num, .feed-health th.num { text-align: right; font-variant-numeric: tabular-nums; }
 /* R-176 part 2: the pairing code, shown once (IBM Plex Mono: a code) */
 .feed-code { font-family: var(--font-mono); font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: 0.04em; padding: 12px 16px; border-radius: 8px; background: var(--surface-2); color: var(--ink); overflow-wrap: anywhere; user-select: all; }
-/* Q-021 (his chat, Dec 1): Library › Board's list: a heading per board, two-line rows (the sport and its chip, then when it plays next), never
- * squeezed into the 54 px date column an event row has */
-.ev-item.bd-item { grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
-.ev-wrap .ev-item.bd-item { padding-right: 12px; }
-.bd-item .bd-item-main { min-width: 0; }
-.bd-item .tl-name { display: block; font-size: 14px; font-weight: 600; }
-.bd-item .tl-chips { margin-top: 0; justify-content: flex-end; max-width: 180px; }
-.bd-item.bd-done .tl-name { color: var(--muted); }
-.bd-group + .bd-group { margin-top: 8px; }
-.bd-group-h { padding: 12px 12px 4px; font-size: 12px; }
-.bd-done-tick { display: flex; margin: 8px 12px 0; font-size: 13px; }
 /* Q-066 (his pick, Dec 3): Hype videos opens a program in a side panel beside the list (as Crews › Schedule's, sticky, scrolling inside
  * itself); under 1100 px it takes the full width instead of the list, with Back to the list. The steps are fixed grid rows: the date has its
  * own column and the Next box keeps one height, so a tick never moves a row. Nothing animates. */

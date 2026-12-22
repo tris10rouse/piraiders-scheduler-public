@@ -2729,14 +2729,22 @@
   /** A new ad for a sponsor (Attach an ad…, Link an ad, Send to PiRaiders): its other ad files retire (any year, rule 1) and, this year, each
    * old ad gives way to the new one on the games still to come (its copies there go, the new ad goes on those games); the games already
    * played keep the old one. newAd: the new ad (after its row is in); M: with it. → { dels: [keys], puts: [rows], retire: [rec] }. */
-  function adGiveWayPlan(M, sp, newAd, key, now) {
+  function adGiveWayPlan(M, sp, newAd, key, now, o) {
     var out = { dels: [], puts: [], retire: [] }; if (!sp || !newAd) return out;
+    // o.systems: the playback systems he was asked about: on a game that has one the old ad's own copy comes off (a slideshow it is part of stays)
+    var systems = (o && o.systems) || [], gone = {}, today = dayOf(M.now);
     var newId = str(newAd.driveId), idx = sponsorAdIndex(M), byId = {}, evs = [], seenEv = {}, retired = retiredIds(M.settings);
     (idx[sp.key] || []).forEach(function (ad) {
       if (ad.key === newAd.key || !retireIdOk(ad.driveId) || ad.driveId === newId || retired[ad.driveId]) return;
       var back = [];
       ad.upcoming.forEach(function (e) {
         ad.rows.filter(function (r) { return str(r['Event Key']) === e.key; }).forEach(function (r) { out.dels.push(str(r['File Key'])); back.push({ t: 'Event Files', row: r }); });
+        if (systems.length && eventSystems(M, e).some(function (b) { return systems.indexOf(b.key) >= 0; })) sponsorAdOnBoards(M, e, ad.driveId).forEach(function (it) {
+          it.keys.forEach(function (k) {
+            var r = (M.db['Event Files'] || []).filter(function (x) { return str(x['File Key']) === k; })[0]; if (!r || gone[k]) return;
+            gone[k] = 1; out.dels.push(k); back.push({ t: 'Event Files', row: r });
+          });
+        });
         if (!seenEv[e.key]) { seenEv[e.key] = 1; evs.push(e.key); }
       });
       byId[ad.driveId] = { id: ad.driveId, name: ad.name, what: 'ad', label: sp.name, back: back };
@@ -2744,7 +2752,9 @@
     sponsorRetireAsk(M, sp.key, newId).forEach(function (c) { if (!byId[c.id] && !retired[c.id]) byId[c.id] = { id: c.id, name: c.name, what: 'ad', label: sp.name, back: [] }; });
     out.puts = adOnGameRows(M, newAd, evs, key, now);
     var candidates = retirementCandidates(M, Object.keys(byId), function (r) {
-      return str(r['Sponsor Key']) === sp.key && fileKind(r.Kind) === 'Media';
+      if (str(r['Sponsor Key']) === sp.key && fileKind(r.Kind) === 'Media') return true;
+      var ev = systems.length && fileKind(r.Kind) === 'Board' ? M.eventByKey[str(r['Event Key'])] : null;
+      return !!gone[str(r['File Key'])] || !!(ev && isDate(ev.date) && ev.date < today);  // a game already played keeps its copy, as the ad's own rows do
     });
     out.retire = Object.keys(candidates).map(function (id) { return byId[id]; });
     return out;
@@ -2774,6 +2784,78 @@
     o = o || {};
     var row = adRow(M, sp, { key: key(), name: cleanText(fileText(o.name)).slice(0, 120) || (sp ? sp.name : 'Ad'), driveId: o.driveId, link: o.link, playsAs: sponsorAdPlaysAs(o.mime), len: o.len, copy: str(o.copy).trim(), when: o.when ? cleanText(o.when).slice(0, 80) : undefined, now: now });
     return [row].concat(adOnGameRows(M, { events: [], base: row }, o.events || [], key, now));
+  }
+  /** An ad's own copies on a game's playback systems (one file each; never a group rule's, never a slideshow it is one picture of): byEventItems' items. */
+  function sponsorAdOnBoards(M, ev, driveId) {
+    var id = str(driveId); if (!id) return [];
+    return byEventItems(M, ev).filter(function (it) { return !it.rule && it.n === 1 && it.ids.indexOf('id:' + id) >= 0; });
+  }
+  /** Whose media a file is, from its name: the one active sponsor whose whole name is in it, else the one whose first word is (4+ letters, not a
+   * plain word, no other sponsor's first word). null when none or more than one fits: he picks. */
+  function sponsorOfFile(M, fileName) {
+    var words = function (v) { return ' ' + str(v).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' '; };
+    var n = words(str(fileName).replace(/\.[a-z0-9]{2,5}$/i, '')), flat = n.replace(/ /g, ''), list = (M.sponsors || []).filter(function (s) { return s.active && words(s.name).trim(); });
+    var full = list.filter(function (s) { var w = words(s.name); return n.indexOf(w) >= 0 || (w.trim().indexOf(' ') > 0 && w.replace(/ /g, '').length >= 6 && flat.indexOf(w.replace(/ /g, '')) >= 0); });
+    // "Maple Dental Kids" over "Maple Dental" when the file names the longer one
+    var most = full.filter(function (s) { return !full.some(function (o) { return o !== s && words(o.name).indexOf(words(s.name)) >= 0; }); });
+    if (full.length) return most.length === 1 ? most[0] : null;
+    var first = function (s) { return words(s.name).trim().split(' ')[0]; };
+    var by = list.filter(function (s) { var f = first(s); return f.length >= 4 && SPONSOR_PLAIN_WORDS.indexOf(f) < 0 && n.indexOf(' ' + f + ' ') >= 0; });
+    return by.length === 1 ? by[0] : null;
+  }
+  /** What a sponsor's other ads already say, so a new one starts filled in. past: sponsorHistory(…)[key]. o: { name, playsAs }.
+   * → { words: [{ copy, from, auto }] (each once; this year's first, then the newest year; auto: the same kind of ad, so it may be filled in),
+   * when, whenFrom (the time its newest ad with one plays; '' when the sponsor has its own) }. */
+  function sponsorAdHints(M, sp, past, o) {
+    o = o || {}; var out = { words: [], when: '', whenFrom: '' }, all = [], seen = {}; if (!sp) return out;
+    sponsorAds(M, sp).slice().sort(function (a, b) { return str(b.base['Added At']).localeCompare(str(a.base['Added At'])); }).forEach(function (a) { all.push({ name: a.name, playsAs: a.playsAs, when: a.when, copy: a.copy, year: '' }); });
+    (past || []).forEach(function (y) { y.ads.forEach(function (a) { all.push({ name: a.name, playsAs: a.playsAs, when: a.when, copy: a.copy, year: y.year }); }); });
+    all.forEach(function (a) {
+      var copy = str(a.copy).trim(), from = a.name + (a.year ? ' (' + a.year + ')' : '');
+      if (copy && !seen[norm(copy)]) { seen[norm(copy)] = 1; out.words.push({ copy: copy, from: from, auto: !!o.playsAs && a.playsAs === o.playsAs }); }
+      if (!str(sp.when).trim() && !out.when && str(a.when).trim() && !whenVague(a.when)) { out.when = str(a.when).trim(); out.whenFrom = from; }
+    });
+    return out;
+  }
+  /** The playback systems at an ad's games that can play it: [{ key, name, kind, courier, games, on }]. on: ticked to start with, where the
+   * sponsor's other ads play at those games, else every system with a courier (a drop on a game's card does the same). None for a PDF or a Read. */
+  function sponsorAdSystems(M, sp, o) {
+    o = o || {}; var by = {}, out = [], mime = str(o.mime).toLowerCase(), kind = o.web ? 'link' : /^video\//.test(mime) ? 'video' : /^image\//.test(mime) ? 'still' : ''; if (!kind) return out;
+    var olds = sponsorAds(M, sp).filter(function (a) { return a.driveId && !a.retired; }), used = false;
+    (o.events || []).forEach(function (k) {
+      var ev = M.eventByKey[k]; if (!ev) return; var on = {};
+      if (olds.length) olds.forEach(function (a) { sponsorAdOnBoards(M, ev, a.driveId).forEach(function (it) { it.on.forEach(function (s) { on[s] = 1; }); }); });
+      eventSystems(M, ev).filter(function (s) { return systemCanPlay(s, kind); }).forEach(function (s) {
+        var x = by[s.key]; if (!x) { x = by[s.key] = { key: s.key, name: s.name, kind: boardKindOf(s.kind), courier: boardHasCourier(s), games: 0, was: false }; out.push(x); }
+        x.games++; if (on[s.key]) { x.was = true; used = true; }
+      });
+    });
+    out.forEach(function (x) { x.on = used ? x.was : x.courier; delete x.was; });
+    return out.sort(function (a, b) { return PLAYBACK_ORDER.indexOf(a.kind) - PLAYBACK_ORDER.indexOf(b.kind) || a.name.localeCompare(b.name) || a.key.localeCompare(b.key); });
+  }
+  /** Putting an ad (its Ad Key) on the picked playback systems at these games: byEventDrop's plans, for one save. → { plans: [{ ev, plan }], n
+   * (games it plays at on one of them), no (games that can't take it), why }. */
+  function sponsorAdPlay(M, adKey, events, systems) {
+    var out = { plans: [], n: 0, no: 0, why: '' }, media = byEventMedia(M).filter(function (m) { return m.ad && m.ad.key === str(adKey); })[0];
+    if (!media || !(systems || []).length) return out;
+    (events || []).forEach(function (k) {
+      var ev = M.eventByKey[k]; if (!ev) return;
+      var can = eventSystems(M, ev).filter(function (s) { return systemCanPlay(s, media.kind); }), pick = can.filter(function (s) { return systems.indexOf(s.key) >= 0; }).map(function (s) { return s.key; });
+      if (!pick.length) return;
+      var usual = can.filter(boardHasCourier).map(function (s) { return s.key; }), same = usual.length === pick.length && usual.every(function (s) { return pick.indexOf(s) >= 0; });
+      var p = byEventDrop(M, k, media, '');
+      if (!p.ok) { out.no++; if (!out.why) out.why = p.msg; return; }
+      out.n++; if (p.already || !p.add.length) return;  // on this game's systems already: what he set there stays
+      if (!same) p.add.forEach(function (a) { a.data = mediaPlaysData(a.data, pick); });
+      out.plans.push({ ev: k, plan: p });
+    });
+    return out;
+  }
+  /** A length he typed as the run of show shows it (:30, 1:15; "30" is :30, "75" is 1:15); '' for a blank, null when it isn't one. */
+  function adLength(v) {
+    v = str(v).replace(/\s+/g, ''); if (!v) return '';
+    var m = /^(?:(\d{1,2}):)?:?(\d{1,3})$/.exec(v); if (!m || (m[1] && +m[2] > 59)) return null;
+    var secs = (m[1] ? +m[1] * 60 : 0) + +m[2]; return secs ? (secs >= 60 ? Math.floor(secs / 60) : '') + ':' + ('0' + (secs % 60)).slice(-2) : null;
   }
   var AD_FIXED_ROW_RE = / (band|walk ?ons?|walkons?|cheer|cheerleaders?|cheerleading|team|hype|intro) /;
   // ADR: docs/adr/sponsor-ad-where.md
@@ -2807,7 +2889,7 @@
     var n = 0, on = {}; evs.forEach(function (e) { on[e.key] = 1; });
     var made = sponsorAdNewRows(M, sp, { name: o.name, driveId: 'q175-try-file', mime: o.mime, len: o.len, copy: o.copy, when: o.when, events: evs.map(function (e) { return e.key; }) }, function () { return 'Q175-TRY-' + (++n); }, M.now);
     var mine = {}; made.forEach(function (r) { mine[str(r['File Key'])] = 1; });
-    var kept = (M.db['Event Files'] || []).filter(function (r) { return !(sp && str(r['Sponsor Key']) === sp.key && on[str(r['Event Key'])]); });
+    var kept = (M.db['Event Files'] || []).filter(function (r) { return !(sp && !o.keep && str(r['Sponsor Key']) === sp.key && on[str(r['Event Key'])]); });
     var S = M.settings;
     if (str(o.row).trim()) { S = Object.assign({}, M.settings); S[VIDEO_NAMES_KEY] = videoNamesValue(aliasPut(videoNames(M.settings), { words: aliasWordsFor(made[0].Name), row: str(o.row) }).list); }
     var M2 = Object.assign({}, M, { db: Object.assign({}, M.db, { 'Event Files': kept.concat(made) }), settings: S }), out = [], by = {};

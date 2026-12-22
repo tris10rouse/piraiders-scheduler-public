@@ -19,6 +19,14 @@ async function verify(browser, file) {
     assert.match(await page.innerText('body'), /Preview with sample data/i);
     // Q-172: Library › Board is retired; an old link to it opens the Media Router on Sort by playback
     assert.deepEqual(await page.evaluate(() => { UI.goTo({ tab: 'board' }); return [App.ui.tab, App.ui.byevSort, !!Views.board, !!document.querySelector('.pbs-page')]; }), ['e-byevent','playback',false,true]);
+    // Q-172: an unstaffed event is listed on every Events view and opens from there
+    assert.deepEqual(await page.evaluate(() => {
+      Store.commit('check', tx => { tx.put('Event Types', { 'Event Type':'Unstaffed check', 'Staffing Mode':'Unstaffed' });
+        tx.put('Events', { 'Event Key':'UNCHECK', 'School Year':App.M.year, 'Event Name':'Drumline', 'Event Type':'Unstaffed check', 'Event Date':'2026-09-29' }); });
+      const seen = ['grid','list','cal','att'].map(v => { UI.goTo({ tab:'events', ui:{ evView:v, evUnstaffed:false } }); document.querySelector('[data-act="evUnstaffed"]').click(); return !!document.querySelector('[data-pbs-un="UNCHECK"]'); });
+      document.querySelector('[data-pbs-un="UNCHECK"] button').click();
+      return [seen, App.ui.tab, App.ui.pbsGame, !!document.querySelector('[data-bd-detail="UNCHECK"]')];
+    }), [[true,true,true,true],'e-byevent','UNCHECK',true]);
     assert.deepEqual(errors, []);
     console.log('Offline preview passed', file);
   } finally { await page.close(); }

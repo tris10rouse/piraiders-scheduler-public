@@ -246,12 +246,12 @@ const PBS = {
   },
   /** Q-172 step 4: this school year's Unstaffed events, at any venue (one with no playback system shows nowhere else here): coming, then past
    * folded (hidden by Hide past games), and New unstaffed event. '' when there are none and no event type for one. */
-  unstaffed() {
-    const M = App.M, ro = App.readOnly(), U = C.playbackUnstaffed(M), hide = !!App.ui.pbsHide;
+  unstaffed(o) {  // o.events: drawn on Events (its Unstaffed events button), where Open goes to the event in the Media Router and nothing is hidden
+    const M = App.M, ro = App.readOnly(), U = C.playbackUnstaffed(M), on = !!(o && o.events), hide = !on && !!App.ui.pbsHide;
     if (!U.coming.length && !U.past.length && !Object.keys(M.types).some(t => M.types[t].board)) return '';
     const row = ev => '<li class="pbs-gd" data-pbs-un="' + esc(ev.key) + '"><span class="byev-fn"><b>' + esc(ev.name) + '</b><span>' + esc(C.fmtDate(ev.date) + ' · ' + (ev.venue || 'No venue')) + '</span></span>' + BOARD.chip(C.libraryStatus(M, ev, 'board'), C.boardWorkSized(M, ev).fix) +
-      '<button class="btn xs" data-act="pbsGame" data-event="' + esc(ev.key) + '" data-fid="pbs-un-' + esc(ev.key) + '">Open</button></li>';
-    return '<section class="panel" data-pbs-unstaffed><div class="panel-b stack" style="gap:8px"><div class="row" style="gap:8px;align-items:baseline;flex-wrap:wrap"><h2 class="ds-h2">Unstaffed events</h2><span class="muted ds-2">Nothing but media to load: no crew</span><span class="grow"></span>' +
+      '<button class="btn xs" data-act="' + (on ? 'openEvent' : 'pbsGame') + '" data-event="' + esc(ev.key) + '" data-fid="pbs-un-' + esc(ev.key) + '">Open</button></li>';
+    return '<section class="panel" id="unstaffedEvents" data-pbs-unstaffed' + (on ? ' style="margin-bottom:var(--sp4)"' : '') + '><div class="panel-b stack" style="gap:8px;padding-top:var(--sp4)"><div class="row" style="gap:8px;align-items:baseline;flex-wrap:wrap"><h2 class="ds-h2">Unstaffed events</h2><span class="muted ds-2">Nothing but media to load: no crew</span><span class="grow"></span>' +
       (ro ? '' : '<button class="btn sm" data-act="bdNew" data-fid="pbs-un-new">' + icon('plus', 'ico-sm') + 'New unstaffed event</button>') + '</div>' +
       (U.coming.length ? '<ul class="pbs-gl">' + U.coming.map(row).join('') + '</ul>' : '<p class="muted">None coming.</p>') +
       (!hide && U.past.length ? '<details class="pbs-past" data-pbs-past' + (App.ui.pbsPastOpen ? ' open' : '') + '><summary class="pbs-when" data-fid="pbs-un-past">Past · ' + U.past.length + '</summary><ul class="pbs-gl">' + U.past.map(row).join('') + '</ul></details>' : '') + '</div></section>';

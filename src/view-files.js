@@ -573,9 +573,8 @@ Object.assign(Act, {
     const k = el.dataset.k;
     let v = k === 'Plays As' ? (C.PLAYS_AS.indexOf(el.value) >= 0 ? el.value : '') : C.fileText(el.value).slice(0, k === 'Length' ? 10 : 80);
     if (k === 'Length' && v) {  // bug-check: a length the run of show can show (:30, 1:15; "30" is :30, "75" is 1:15)
-      const m = /^(?:(\d{1,2}):)?:?(\d{1,3})$/.exec(v.replace(/\s+/g, ''));
-      if (!m || (m[1] && +m[2] > 59)) { el.value = row.Length || ''; UI.toast('Type a length like :30 or 1:15.', 'err'); return; }
-      const secs = (m[1] ? +m[1] * 60 : 0) + +m[2]; v = (secs >= 60 ? Math.floor(secs / 60) : '') + ':' + ('0' + (secs % 60)).slice(-2); el.value = v;
+      const n = C.adLength(v); if (!n) { el.value = row.Length || ''; UI.toast('Type a length like :30 or 1:15.', 'err'); return; }
+      v = n; el.value = v;
     }
     if (String(row[k] || '') === v) return;
     const copies = C.fileCopies({ 'Event Files': Store.rows('Event Files') }, row);

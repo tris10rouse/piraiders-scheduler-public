@@ -18,6 +18,65 @@ test('source tests need no generated files, even for a mixed core edit', () => {
   assert.ok(choose(['tools/package.py']).package);
 });
 
+test('a matching core regression joins the standard model tests when present', t => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'core-tests-'));
+  t.after(() => fs.rmSync(cwd, {recursive:true, force:true}));
+  fs.mkdirSync(path.join(cwd, 'src/core'), {recursive:true});
+  fs.mkdirSync(path.join(cwd, 'tests'));
+  const file = 'src/core/28-sponsors.js';
+  const regression = 'tests/sponsors.test.cjs';
+  fs.writeFileSync(path.join(cwd, file), '');
+  const existing = plan(cwd, [file], true).tests;
+  fs.writeFileSync(path.join(cwd, regression), '');
+  assert.deepEqual(plan(cwd, [file], true).tests, [...existing, regression]);
+});
+
+test('quick compiles known views, keeps core tests and falls back on unknown inputs', () => {
+  const { files } = require('../tools/client.cjs');
+  assert.equal(files.length, new Set(files).size);
+  assert.ok(files.includes('view-season.js'));
+  for (const name of fs.readdirSync(path.join(__dirname, '../src')).filter(f => /^view-.*\.js$/.test(f))) {
+    assert.deepEqual(choose(['src/' + name], true).client, ['src/' + name], name);
+  }
+  const view = 'src/view-schedule.js';
+  assert.equal(choose([view]).mode, 'full');
+  const both = choose([view, 'src/core/17-saving.js', view], true);
+  assert.deepEqual(both.client, [view]);
+  assert.deepEqual(both.tests, ['tests/saves.test.cjs']);
+  assert.deepEqual(choose([view, 'src/app-base.js'], true).client, ['src/app-base.js', view]);
+  for (const file of ['src/view-new.js', 'src/vendor-qrcode.js', 'src/shell.html', 'tools/client.cjs',
+    'src/styles.css', 'src/demo-real.js', 'gas/Code.gs']) {
+    const p = choose([file, view], true);
+    assert.equal(p.mode, 'full', file);
+    assert.equal(p.client, undefined);
+  }
+});
+
+test('client check shares build guards and needs no dist or browser', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'client-'));
+  t.after(() => fs.rmSync(dir, {recursive:true, force:true}));
+  fs.mkdirSync(path.join(dir, 'tools'));
+  fs.mkdirSync(path.join(dir, 'src'));
+  for (const file of ['dev.cjs','client.cjs','strip_js.js'])
+    fs.copyFileSync(path.join(__dirname, '../tools', file), path.join(dir, 'tools', file));
+  const file = 'src/view-schedule.js';
+  const run = (...args) => spawnSync(process.execPath, ['tools/dev.cjs', '--quick', ...args, file],
+    {cwd:dir, encoding:'utf8'});
+  assert.match(run('--plan').stdout, /npm run check/);
+  const write = body => fs.writeFileSync(path.join(dir, file), body);
+  write('function missing( {');
+  assert.match(run('--plan').stdout, /client compile/);
+  assert.equal(run().status, 1);
+  write("const template = '<?';");
+  assert.match(run().stderr, /Apps Script/);
+  write("const js = 1; // <?");
+  assert.match(run().stdout, /PASS client compile/);
+  assert.equal(fs.existsSync(path.join(dir,'dist')), false);
+  const { checkClient } = require('../tools/client.cjs');
+  assert.throws(() => checkClient(' '.repeat(2049), 'view-season.js'), /2 KB/);
+  assert.throws(() => checkClient('srAwardsOpen()', 'app-base.js'), /Season/);
+});
+
 test('a full check takes precedence, and packaging checks are never dropped', () => {
   for (const file of ['tools/build.js', 'tools/strip_js.js', 'tests/artifact.test.cjs',
     'src/demo-data.js', 'docs/CHANGELOG.md', 'src/styles.css', '.github/workflows/check.yml',

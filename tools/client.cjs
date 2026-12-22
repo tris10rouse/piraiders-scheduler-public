@@ -12,7 +12,7 @@ const files = [
   'view-trainai.js', 'view-compose.js', 'view-hiring.js', 'view-offers.js', 'view-forms.js',
   'view-formpic.js', 'view-hours.js', 'view-homeset.js', 'view-feed.js', 'view-alerts.js',
   'view-ai.js', 'view-ros.js', 'view-assist.js', 'view-fix.js', 'view-inv.js',
-  'view-invai.js', 'view-send.js', 'view-bug.js', 'view-help.js', 'view-help-text.js',
+  'view-invai.js', 'view-send.js', 'view-bug.js', 'view-search.js', 'view-help.js', 'view-help-text.js',
   'view-tour.js',
 ];
 

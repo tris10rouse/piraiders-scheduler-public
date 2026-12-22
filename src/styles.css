@@ -3102,6 +3102,7 @@ html.mode-ind .mast .mast-note-btn { border-color: #5A4726; }
   .mast-note-l { display: none; }
   .mast-in > .mast-note-btn { margin-left: auto; }
   .mast-in > .mast-note-btn + .mast-gear { margin-left: 0; }
+  .mast-in > .mast-search-btn + .mast-note-btn { margin-left: 0; }
   .mast-in > .mast-send-btn + .mast-note-btn { margin-left: 0; }  /* R-114: ⇪ Send and ✎ Note sit together at the right */
 }
 .mast-send-btn { margin-right: 4px; padding: 0 8px; }
@@ -3945,3 +3946,35 @@ tr.lib-lit > td:first-child { animation-name: lib-lit-edge; }
 .gfx-on { font-size: 14px; }
 .gfx-games { flex: none; border: 0; margin: 0; padding: 0; max-height: 220px; overflow: auto; display: grid; }
 .warn-text { color: var(--bad); font-size: 14px; }
+
+/* Search everything (Ctrl+K, view-search.js): one box, results in groups. On a phone it fills the screen. */
+.modal.sx-win { max-width: 640px; overflow: hidden; }
+.sx { display: flex; flex-direction: column; min-height: 0; }
+.sx-h { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--line); }
+.sx-h > .ico { color: var(--muted); flex: none; }
+.sx-in { flex: 1; min-width: 0; min-height: var(--touch); border: 0; padding: 0; background: transparent; color: var(--ink); font: 400 18px/24px var(--font-body); outline: none; appearance: none; }
+.sx-in::placeholder { color: var(--muted); }
+.sx-in::-webkit-search-cancel-button { display: none; }
+.sx-list { overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 8px; max-height: min(520px, calc(100vh - 220px)); }
+.sx-g { padding: 12px 8px 4px; }
+.sx-hit { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--touch); padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: 400 14px/20px var(--font-body); text-align: left; cursor: pointer; scroll-margin: 40px; }
+.sx-hit > .ico { flex: none; color: var(--muted); }
+.sx-hit.on { background: var(--accent-soft); }
+.sx-t { display: flex; flex-direction: column; min-width: 0; }
+.sx-t b { font-size: 16px; font-weight: 600; }
+.sx-t b, .sx-t span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sx-t span { font-size: 13px; color: var(--muted); }
+.sx-hit.off b { color: var(--muted); }
+.sx-more { color: var(--accent-text); font-weight: 600; padding-left: 40px; }
+.sx-none { padding: 24px 16px; color: var(--muted); }
+.sx-f { padding: 8px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+@media (max-width: 720px) {
+  .overlay:has(.sx) { padding: 0; }
+  .menu-btn { max-width: calc(100vw - 2 * var(--gutter) - 180px); }  /* the four buttons beside it stay on its row */
+  .menu-face { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .modal.sx-win { max-width: none; height: 100vh; height: 100dvh; max-height: none; border-radius: 0; padding-top: env(safe-area-inset-top, 0px); }
+  .sx { flex: 1; }
+  .sx-list { flex: 1; max-height: none; padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .sx-f { display: none; }
+}
+@media (min-width: 900px) and (max-width: 1599px) { .mast-in { column-gap: 8px; } .mast-ctl { flex-basis: 288px; } .mast-note-l { display: none; } .mast-note-btn { padding: 0 8px; } }  /* room for the magnifier: the bar keeps one row with edits waiting */

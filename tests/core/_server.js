@@ -122,7 +122,7 @@ function world({ api = true, seed, drive = false } = {}) {
     const meta = x => { w.asked++; if (w.failDrive) w.failDrive(x); return { id:x.id, name:x.name, mimeType:x.mime || 'text/plain', md5Checksum:x.mime === SHORTCUT ? undefined : hash('md5', raw(x)), size:String(raw(x).length), modifiedTime:x.mod || '2026-10-01T12:00:00.000Z', headRevisionId:x.id + '-r', trashed:x.isTrashed() }; };
     const SHORTCUT = 'application/vnd.google-apps.shortcut'; w.asked = 0;
     ctx.Drive = { Files:{ get(id) { const x = w.items[id]; if (!x) throw new Error('File not found: ' + id); return meta(x); },
-      list(o) { const m = /^'(\w+)' in parents/.exec(o.q), kids = Object.values(w.items).filter(x => x.kind === 'file' && x.parent === w.items[m[1]] && !x.trashed); const L = kids.map(meta).filter(f => !/name contains/.test(o.q) || /ograf/i.test(f.name)); L.sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime)); return { files:L }; } } };
+      list(o) { const m = /^'(\w+)' in parents/.exec(o.q), kids = Object.values(w.items).filter(x => x.kind === 'file' && x.parent === w.items[m[1]] && !x.trashed); const L = kids.map(meta).slice(); L.sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime)); return { files:L }; } } };
     Object.assign(ctx.Utilities, { unzip, DigestAlgorithm:{ MD5:'md5', SHA_256:'sha256' }, getUuid:() => crypto.randomUUID(), computeDigest:(alg, b) => [...new Int8Array(Buffer.from(hash(alg, Buffer.from(b)), 'hex'))],
       formatDate:(d, tz, f) => C.nowIn(tz, d).slice(0, 16) + (/ss$/.test(f) ? ':' + String(d.getUTCSeconds()).padStart(2, '0') : '') });
   }

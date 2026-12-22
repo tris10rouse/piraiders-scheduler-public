@@ -176,7 +176,7 @@ tintColor: tintColor, hexColor: hexColor, postCards: postCards, postCardsHtml: p
     FEED_KEYS: FEED_KEYS, FEED_ALL_TABLES: FEED_ALL_TABLES, feedOn: feedOn, feedDirtyKeys: feedDirtyKeys, engineButtonLine: engineButtonLine,  // R-176 part 1b: Settings › General › Event feed; part 2 (8.0): the Engine’s line on a Board card
     ENGINE_UPD_PREFIX: ENGINE_UPD_PREFIX, engineUpdMode: engineUpdMode, engineUpdModeValue: engineUpdModeValue, engineVerCmp: engineVerCmp, engineUpdWords: engineUpdWords,  // Q-079: Engine updates, his switch and the row's words
     COURIER_UPD_PREFIX: COURIER_UPD_PREFIX, courierUpdMode: courierUpdMode,  // Q-095: courier updates, his switch
-    GRAPHIC_KEY: GRAPHIC_KEY, graphicList: graphicList, graphicOn: graphicOn, graphicValue: graphicValue, graphicSystems: graphicSystems, graphicGames: graphicGames, graphicsAt: graphicsAt, graphicPlace: graphicPlace, graphicPut: graphicPut,  // OGraf graphics (docs/engine/GRAPHICS_1.md)
+    GRAPHIC_KEY: GRAPHIC_KEY, GRAPHIC_ON_KEY: GRAPHIC_ON_KEY, graphicOnValue: graphicOnValue, graphicAssigned: graphicAssigned, graphicReaches: graphicReaches, graphicTrouble: graphicTrouble, graphicPlaysOn: graphicPlaysOn, graphicList: graphicList, graphicOn: graphicOn, graphicValue: graphicValue, graphicSystems: graphicSystems, graphicGames: graphicGames, graphicsAt: graphicsAt, graphicPlace: graphicPlace, graphicPut: graphicPut,  // OGraf graphics (docs/engine/GRAPHICS_1.md)
     graphicAble: graphicAble, graphicWordsOf: graphicWordsOf, graphicTodo: graphicTodo, graphicStudent: graphicStudent, graphicTextProblem: graphicTextProblem,
     fromSerial: null, clockMin: null, clockRange: null, importOverview: null, importSummary: null
   };
@@ -225,7 +225,7 @@ tintColor: tintColor, hexColor: hexColor, postCards: postCards, postCardsHtml: p
   api.engineCapsRead = engineCapsRead;  // Q-073 part 7: catalog version 2
   api.GRAPHIC_LIMITS = GRAPHIC_LIMITS; api.GRAPHIC_EXT = GRAPHIC_EXT; api.graphicRead = graphicRead; api.graphicPathOk = graphicPathOk; api.graphicZip = graphicZip; api.graphicChecksums = graphicChecksums; api.graphicPackage = graphicPackage; api.graphicTake = graphicTake;
   api.graphicLineupId = graphicLineupId; api.graphicPath = graphicPath; api.graphicLineups = graphicLineups; api.graphicToken = graphicToken; api.graphicLineup = graphicLineup; api.graphicPlaybackFp = graphicPlaybackFp; api.graphicCurrent = graphicCurrent; api.graphicEntry = graphicEntry;
-  api.graphicCatalog = graphicCatalog; api.graphicCatalogSame = graphicCatalogSame; api.graphicCommit = graphicCommit; api.graphicCaps = graphicCaps;
+  api.graphicCatalog = graphicCatalog; api.graphicEventFacts = graphicEventFacts; api.graphicEventName = graphicEventName; api.graphicCatalogSame = graphicCatalogSame; api.graphicCommit = graphicCommit; api.graphicCaps = graphicCaps;
   /*END SERVER-ONLY*/
   // Q-055 (Courier decisions M and N): the To-do's courier button items, Undo of a machine's button changes, the File it plays rule (page and server).
   api.BUTTON_MAP_KEY = BUTTON_MAP_KEY; api.buttonMapRead = buttonMapRead; api.buttonPlays = buttonPlays; api.buttonMapApply = buttonMapApply; api.buttonMapUndo = buttonMapUndo; api.courierButtonTodo = courierButtonTodo; api.courierFileNameOk = courierFileNameOk;

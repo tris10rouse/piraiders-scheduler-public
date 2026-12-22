@@ -5,7 +5,7 @@ const GFX = {
   /** The button on Library › Media: while a playback system can take graphics, or one is here. */
   button() {
     const L = C.graphicList(App.M); if (!L.length && !C.graphicSystems(App.M).length) return '';
-    const n = L.filter(g => !C.graphicOn(App.M, g).length).length;
+    const n = L.filter(g => !C.graphicAssigned(App.M, g)).length;
     return '<button class="btn" data-act="gfxOpen" data-fid="lib-graphics" title="Graphics the playback PC plays, like a matchup: which games, which output and the words on them">Graphics…' + (n ? ' <span class="muted">' + n + ' not assigned</span>' : '') + '</button>';
   },
   one(id) { return C.graphicList(App.M).find(g => g.id === id) || null; },
@@ -24,11 +24,11 @@ const GFX = {
     const M = App.M, ro = App.readOnly(), s = App.tmp.gfx || {}, L = C.graphicList(M), look = s.look;
     const notes = [...new Set(L.flatMap(g => C.graphicOn(M, g).map(p => GFX.notYet(p.system, g.needs))).filter(Boolean))];
     const rows = L.map(g => {
-      const on = C.graphicOn(M, g), f = 'gfx-' + g.id;
-      return '<section class="gfx-row" data-gfx="' + esc(g.id) + '"><div class="row"><b class="gfx-name">' + esc(g.name) + '</b> <span class="muted">version ' + esc(g.version) + '</span>' + (on.length ? '' : ' <span class="tag warn">Not assigned</span>') + '<span class="grow"></span>' +
-        (ro ? '' : '<button class="btn sm' + (on.length ? '' : ' primary') + '" data-act="gfxPlace" data-id="' + esc(g.id) + '" data-fid="' + esc(f) + '-add">' + (on.length ? 'Add a place…' : 'Say where it goes…') + '</button><button class="btn sm ghost" data-act="gfxRemove" data-id="' + esc(g.id) + '" data-fid="' + esc(f) + '-del" aria-label="' + esc('Remove ' + g.name) + '">Remove</button>') + '</div>' +
-        (g.problem ? '<div class="note warn">' + esc(C.graphicWordsOf(g.problem)) + '</div>' : '') +
-        on.map(p => '<div class="row gfx-on"><span class="grow">' + esc(GFX.placeWords(p)) + '</span>' + (ro ? '' : '<button class="btn xs ghost" data-act="gfxPlace" data-id="' + esc(g.id) + '" data-k="' + esc(p.k) + '" data-fid="' + esc(f + '-' + p.k) + '" aria-label="' + esc('Change where ' + g.name + ' goes: ' + GFX.placeWords(p)) + '">Change…</button>' +
+      const on = C.graphicOn(M, g), ok = C.graphicAssigned(M, g), bad = C.graphicTrouble(M, g), f = 'gfx-' + g.id;
+      return '<section class="gfx-row" data-gfx="' + esc(g.id) + '"><div class="row"><b class="gfx-name">' + esc(g.name) + '</b> <span class="muted">version ' + esc(g.version) + '</span>' + (ok ? '' : ' <span class="tag warn">Not assigned</span>') + '<span class="grow"></span>' +
+        (ro ? '' : '<button class="btn sm' + (ok ? '' : ' primary') + '" data-act="gfxPlace" data-id="' + esc(g.id) + '" data-fid="' + esc(f) + '-add">' + (on.length ? 'Add a place…' : 'Say where it goes…') + '</button><button class="btn sm ghost" data-act="gfxRemove" data-id="' + esc(g.id) + '" data-fid="' + esc(f) + '-del" aria-label="' + esc('Remove ' + g.name) + '">Remove</button>') + '</div>' +
+        (bad ? '<div class="note warn">' + esc(bad.words) + '</div>' : '') +
+        on.map(p => '<div class="row gfx-on"><span class="grow">' + esc(GFX.placeWords(p)) + (C.graphicReaches(M, p) ? '' : ' <span class="tag warn">Plays nowhere</span>') + '</span>' + (ro ? '' : '<button class="btn xs ghost" data-act="gfxPlace" data-id="' + esc(g.id) + '" data-k="' + esc(p.k) + '" data-fid="' + esc(f + '-' + p.k) + '" aria-label="' + esc('Change where ' + g.name + ' goes: ' + GFX.placeWords(p)) + '">Change…</button>' +
           '<button class="btn xs ghost" data-act="gfxOff" data-id="' + esc(g.id) + '" data-k="' + esc(p.k) + '" data-fid="' + esc(f + '-' + p.k) + '-off" aria-label="' + esc('Take ' + g.name + ' off: ' + GFX.placeWords(p)) + '">Take off</button>') + '</div>').join('') + '</section>';
     }).join('');
     const said = s.busy ? 'Looking in PiRaiders Imports…' : s.error ? 'Couldn’t look in PiRaiders Imports: ' + s.error : look && !look.folder ? 'There is no PiRaiders Imports folder in your Drive yet. Make one, then put the graphic’s file in it.' : look ? 'Looked in PiRaiders Imports: ' + (look.added.length + look.changed.length ? [look.added.length ? plural(look.added.length, 'new graphic') : '', look.changed.length ? plural(look.changed.length, 'graphic') + ' changed' : ''].filter(Boolean).join(', ') + '.' : 'nothing new.') : '';
@@ -44,12 +44,12 @@ const GFX = {
   async look(force) {
     const s = App.tmp.gfx = { busy: true }; GFX.redraw();
     try {
-      const r = await Api.graphicsLook({ year: App.viewYear, force: !!force }); if (r.db) { Store.rebase(r.db, r.revision); App.rebuild(); }
+      const r = await Api.graphicsLook({ year: App.viewYear, force: !!force }); if (r.db) { const lost = Store.rebase(r.db, r.revision); App.rebuild(); if (lost.length) { s.busy = false; s.look = r.look; UI.render(); UI.conflictDialog([], lost); return; } }
       s.look = r.look;
     } catch (e) { s.error = (e && e.message) || String(e); }
     s.busy = false; if (s.look && (s.look.added.length || s.look.changed.length)) UI.render();
     if (!UI.modalIs('graphics')) return;
-    const fresh = s.look && s.look.added.find(id => { const g = GFX.one(id); return g && !C.graphicOn(App.M, g).length; });
+    const fresh = s.look && s.look.added.find(id => { const g = GFX.one(id); return g && !C.graphicAssigned(App.M, g); });
     if (fresh) GFX.place(fresh); else GFX.redraw();
   },
   /* ---- Where it goes */
@@ -61,7 +61,7 @@ const GFX = {
   },
   draw(why, field) {
     const M = App.M, d = App.tmp.gfxPlace, g = d && GFX.one(d.id); if (!g) { UI.closeModal(); return; }
-    const games = d.system ? C.graphicGames(M, d.system) : [], picked = d.events.filter(k => !games.some(e => e.key === k)).map(k => M.eventByKey[k]).filter(Boolean);
+    const games = d.system ? C.graphicGames(M, d.system) : [], picked = d.events.filter(k => !games.some(e => e.key === k) && C.graphicPlaysOn(M, k, d.system)).map(k => M.eventByKey[k]);
     const sports = [...new Set(games.map(e => e.type).concat(d.sport || []))].sort(), on = (a, b) => a === b ? ' selected' : '', ck = v => v ? ' checked' : '', bad = f => field === f ? ' aria-invalid="true" aria-describedby="gfxWhy"' : '';
     const pick = (v, label) => '<label class="check"><input type="radio" name="gfxBy" value="' + v + '" data-change="gfxDraw"' + ck(d.by === v) + '>' + label + '</label>';
     const where = !d.system ? '' : !games.length && !picked.length && !d.sport ? '<p class="muted" style="margin:0">No coming games play there.</p>' : d.by === 'sport'
@@ -92,8 +92,12 @@ const GFX = {
     return d;
   },
   save(label, g, k, place) {
-    const key = C.GRAPHIC_KEY + g.id, v = C.graphicValue(C.graphicPut(g, k, place));
-    Store.commit(label, tx => tx.patch('Settings', key, { Value: v }));
+    const key = C.GRAPHIC_ON_KEY + g.id, v = C.graphicOnValue(C.graphicPut(g, k, place));
+    GFX.commit(label, tx => { if (tx.get('Settings', key)) tx.patch('Settings', key, { Value: v }); else tx.put('Settings', { Setting: key, Value: v, Notes: '' }); });
+  },
+  /** One step, and the open window follows its Undo and Redo. */
+  commit(label, fn) {
+    Store.commit(label, fn); const st = Store.undo[Store.undo.length - 1], again = () => setTimeout(() => GFX.redraw()); if (st && st.label === label) { st.onUndo = again; st.onRedo = again; }
   }
 };
 Object.assign(Act, {
@@ -107,21 +111,21 @@ Object.assign(Act, {
     const no = (why, field) => { GFX.draw(why, field); const b = $('#overlay [aria-invalid]'); if (b) (b.matches('fieldset') ? b.querySelector('input') || b : b).focus(); };
     if (!r.place) return no(d.by === 'sport' && !d.sport ? 'Pick a sport.' : r.why, r.field);
     try { GFX.save('Graphic: ' + g.name + ' goes on ' + GFX.placeWords(r.place), g, k, r.place); } catch (e) { return no(e.message || String(e)); }
-    App.tmp.gfxPlace = null; GFX.open(); UI.toast('Saved where “' + g.name + '” goes.', '', 6000, { label: 'Undo', run: () => { Store.undoStep(); GFX.redraw(); } });
+    App.tmp.gfxPlace = null; GFX.open(); UI.toast('Saved where “' + g.name + '” goes.', '', 6000, { label: 'Undo', run: () => Store.undoStep() });
   },
   gfxCancel() {
     const d = App.tmp.gfxPlace, g = d && GFX.one(d.id); App.tmp.gfxPlace = null; GFX.open();
-    if (g && !C.graphicOn(App.M, g).length) UI.toast('“' + g.name + '” is not assigned yet. It’s on your To-do.');
+    if (g && !C.graphicAssigned(App.M, g)) UI.toast('“' + g.name + '” is not assigned yet. It’s on your To-do.');
   },
   gfxOff(el) {
     const g = GFX.one(el.dataset.id); if (!g) return;
     GFX.save('Graphic: ' + g.name + ' off ' + GFX.placeWords(g.on.find(p => p.k === el.dataset.k) || {}), g, el.dataset.k, null); GFX.open();
-    UI.toast('Took “' + g.name + '” off.', '', 6000, { label: 'Undo', run: () => { Store.undoStep(); GFX.redraw(); } });
+    UI.toast('Took “' + g.name + '” off.', '', 6000, { label: 'Undo', run: () => Store.undoStep() });
   },
   gfxRemove(el) {
     const g = GFX.one(el.dataset.id); if (!g) return;
-    Store.commit('Remove the graphic ' + g.name, tx => tx.del('Settings', C.GRAPHIC_KEY + g.id)); GFX.open();
-    UI.toast('Removed “' + g.name + '”. Its file stays in your Drive; Check the folder brings it back.', '', 8000, { label: 'Undo', run: () => { Store.undoStep(); GFX.redraw(); } });
+    GFX.commit('Remove the graphic ' + g.name, tx => { tx.del('Settings', C.GRAPHIC_KEY + g.id); if (tx.get('Settings', C.GRAPHIC_ON_KEY + g.id)) tx.del('Settings', C.GRAPHIC_ON_KEY + g.id); }); GFX.open();
+    UI.toast('Removed “' + g.name + '”. Its file stays in your Drive; Check the folder brings it back.', '', 8000, { label: 'Undo', run: () => Store.undoStep() });
   }
 });
 ['gfxPlace', 'gfxSave', 'gfxOff', 'gfxRemove', 'gfxLook'].forEach(a => EDIT_ACTS.add(a));

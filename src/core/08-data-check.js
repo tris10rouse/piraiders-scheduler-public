@@ -358,6 +358,12 @@
         var nv = parts.join('; '); if (nv !== v) ops.push({ t: 'patch', table: t, key: rowKey(t, r), fields: { 'Event Types': nv } });
       });
     });
+    // Where a graphic goes names its sport too (34-graphics.js).
+    (db.Settings || []).forEach(function (r) {
+      if (str(r.Setting).indexOf(GRAPHIC_ON_KEY) !== 0) return;
+      var hit = false, L = graphicPlaces(r.Value); L.forEach(function (p) { if (p.sport === from && (!keep || p.year === str(S && S['Active School Year']))) { p.sport = to; hit = true; } });
+      if (hit) ops.push({ t: 'patch', table: 'Settings', key: str(r.Setting), fields: { Value: JSON.stringify(L) } });
+    });
     var memo = importMemo(S), moved = false;
     Object.keys(memo).forEach(function (k) { if (/^type:/.test(k) && memo[k] === from) { memo[k] = to; moved = true; } });
     if (moved) {

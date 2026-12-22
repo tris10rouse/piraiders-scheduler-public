@@ -15,7 +15,7 @@
       var t = c && c.table;
       if (t === 'Events') add(c.key);
       else if (t === 'Event Files') { add((c.before || {})['Event Key']); add((c.after || {})['Event Key']); }
-      else if (t === 'Settings' && str(c.key).indexOf(GRAPHIC_KEY) === 0) add('~graphics');  // where a graphic goes: a publish at once, but no event's media is checked again
+      else if (t === 'Settings' && (str(c.key).indexOf(GRAPHIC_KEY) === 0 || str(c.key).indexOf(GRAPHIC_ON_KEY) === 0)) add('~graphics');  // where a graphic goes: a publish at once, but no event's media is checked again
       else if (FEED_ALL_TABLES.indexOf(t) >= 0 || (t === 'Settings' && str(c.key) === 'Active School Year')) add('*');
     });
     return out.indexOf('*') >= 0 ? ['*'] : out;

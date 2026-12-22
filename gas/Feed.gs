@@ -403,10 +403,16 @@ function feedRun_(o) {
       if (sn !== null) r.st.tree[Core.ENGINE_SEND_NOW_FILE] = sn;
       var snNew = feedSendNowMarks_(r.st.tree[Core.ENGINE_SEND_NOW_FILE] || null);
       feedSet_(FEED_P_SNMARKS_, Math.max(snNew, feedSendNowMarks_(before[Core.ENGINE_SEND_NOW_FILE] || null)));
-      var gr = G && graphicsCommit_(T, G, st, r.st, X2, run, feedId, nowLocal); if (gr) { Object.assign(before, gr.before); r.st = gr.st; }
       feedFlush_(T, before, r.st.tree); feedSetCounters_(r.st.props);
       feedSet_(FEED_P_SNMARKS_, snNew);
       feedSendNowPrune_(r.st.tree['catalog.json'] || null, snMs);
+      // The graphics after the media is out, so an error or a stop here leaves the media published.
+      var gr = G && graphicsCommit_(T, G, st, r.st, X2, run, feedId, nowLocal);
+      if (gr) {
+        try { feedFlush_(T, Object.assign({}, r.st.tree, gr.before), gr.st.tree); r.st.tree = gr.st.tree; }
+        catch (e) { console.warn('Graphics weren’t published (the next run tries again): ' + ((e && e.message) || e)); gr = null; }
+        if (gr) feedSetCounters_(gr.st.props);
+      }
       // A dirty event with nothing held back (no selection dropped, abandoned or left for later) clears too, by its captured version:
       // an event with no decks, and "every event" (*) once a run got through them all.
       var dropped = {}; r.dropped.forEach(function (d) { dropped[d.eventKey] = 1; });

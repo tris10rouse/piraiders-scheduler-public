@@ -5,7 +5,7 @@
    *   file: { id, name, md5, size, mod, head, sha }, was: { <version>: sha256 }, problem: null or { code, detail }, added,
    *   on: [{ k, year, sport or events: [Event Key], system (Board Key), output, sponsor (Sponsor Key), typed: { <name>: text } }] }.
    * The server writes everything but `on` (gas/Graphics.gs); the page writes `on`. A new version keeps the row, so it plays where the old did. */
-  var GRAPHIC_KEY = 'Engine Graphic: ', GRAPHIC_MAX = 45000, GRAPHIC_EXT = '.ograf.zip';
+  var GRAPHIC_KEY = 'Engine Graphic: ', GRAPHIC_ON_KEY = 'Engine Graphic Games: ', GRAPHIC_MAX = 45000, GRAPHIC_EXT = '.ograf.zip';
   var GRAPHIC_FACTS = ['homeName', 'awayName', 'homeMascot', 'awayMascot', 'homeLogo', 'awayLogo', 'homeColor', 'awayColor', 'homeColor2', 'awayColor2',
     'sport', 'date', 'time', 'venue', 'eventName', 'sponsorName'];
   var GRAPHIC_KEPT = ['standings', 'standingsTitle', 'standingsDate', 'logoFolder'], GRAPHIC_PEOPLE_RE = /player|student|athlete|person|jersey|roster|photo/i;
@@ -18,45 +18,73 @@
   function graphicRead(v) {
     var g; try { g = JSON.parse(str(v) || 'null'); } catch (e) { return null; }
     if (!g || typeof g !== 'object' || g.v !== 1 || !/^[a-z][a-z0-9-]{0,63}$/.test(str(g.id)) || !g.file || typeof g.file !== 'object') return null;
-    ['needs', 'facts', 'fields', 'on'].forEach(function (k) { if (!Array.isArray(g[k])) g[k] = []; });
-    return g;
+    ['needs', 'facts', 'fields'].forEach(function (k) { if (!Array.isArray(g[k])) g[k] = []; });
+    g.on = []; return g;
   }
-  /** The row's Value; it throws when it would not fit a cell. */
-  function graphicValue(g) {
-    var t = JSON.stringify(g); if (t.length > GRAPHIC_MAX) throw new Error('“' + str(g.name) + '” has too much on it to save. Take it off some games, or shorten its text.');
+  /** The row's Value; it throws when it would not fit a cell. The places have a row of their own (GRAPHIC_ON_KEY): the server writes the package and
+   * the page the places, so a new version coming in never undoes, or is undone by, a change of where the graphic goes. */
+  function graphicValue(g) { var x = Object.assign({}, g); delete x.on; return graphicFits(g, x); }
+  function graphicOnValue(g) { return graphicFits(g, g.on); }
+  function graphicFits(g, x) {
+    var t = JSON.stringify(x); if (t.length > GRAPHIC_MAX) throw new Error('“' + str(g.name) + '” has too much on it to save. Take it off some games, or shorten its text.');
     return t;
   }
+  function graphicPlaces(v) { var L; try { L = JSON.parse(str(v) || '[]'); } catch (e) { L = []; } return Array.isArray(L) ? L.filter(function (p) { return p && typeof p === 'object'; }).map(function (p) { p.typed = p.typed && typeof p.typed === 'object' ? p.typed : {}; return p; }) : []; }
   /** Every graphic, by name then id: the order they play in on each output. */
   function graphicList(M) {
     var S = (M && M.settings) || {};
-    return Object.keys(S).filter(function (k) { return k.indexOf(GRAPHIC_KEY) === 0; }).map(function (k) { var g = graphicRead(S[k]); return g && k === GRAPHIC_KEY + g.id ? g : null; }).filter(Boolean)
+    return Object.keys(S).filter(function (k) { return k.indexOf(GRAPHIC_KEY) === 0; }).map(function (k) { var g = graphicRead(S[k]); if (!g || k !== GRAPHIC_KEY + g.id) return null; g.on = graphicPlaces(S[GRAPHIC_ON_KEY + g.id]); return g; }).filter(Boolean)
       .sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }) || (a.id < b.id ? -1 : 1); });
   }
   /** Where a graphic goes this school year. */
   function graphicOn(M, g) { return g.on.filter(function (p) { return p && p.year === M.year; }); }
 
+  /** Does a place still reach something: its system is in use, and its sport is there or one of its games plays on that system? */
+  function graphicReaches(M, p) {
+    if (!graphicSystems(M).some(function (b) { return b.key === p.system; })) return false;
+    return p.sport ? graphicOwn(M.types, p.sport) : (p.events || []).some(function (k) { return graphicPlaysOn(M, k, p.system); });
+  }
+  function graphicPlaysOn(M, key, system) { var ev = graphicOwn(M.eventByKey, key) ? M.eventByKey[key] : null; return !!ev && graphicEventSystems(M, ev).indexOf(system) >= 0; }
+  function graphicAssigned(M, g) { return graphicOn(M, g).some(function (p) { return graphicReaches(M, p); }); }
+  /** What keeps an assigned graphic, or some of its words, from going out: { detail, words }, or null. */
+  function graphicTrouble(M, g) {
+    if (g.problem) return { detail: str(g.problem.detail), words: graphicWordsOf(g.problem) };
+    if (graphicStudent(M, g.name)) return { detail: 'student', words: 'Its name matches a student on file, so it isn’t sent. Export it under another name.' };
+    return graphicOn(M, g).some(function (p) { return graphicTyped(M, g, p.typed).why; }) ? { detail: 'typed', words: 'Some of the words on it aren’t sent, because they hold a student’s name or no longer fit the graphic. Press Change… to fix them.' } : null;
+  }
+
   /* ---- students (4.5) ---- */
   function graphicWords(v) {
     var t = str(v); if (t.normalize) t = t.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
-    return t.toLowerCase().replace(/['’‘`´]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    return t.toLowerCase().replace(/['’‘`´ʼ]s(?![\p{L}\p{N}])/gu, '').replace(/['’‘`´ʼ]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   }
-  /** The names to look for: first and last in either order, and the first initial with the last name. */
+  /** The names to look for: first and last in either order, and the first initial with the last name. pairs: 'first|last', the two parts as they must stand
+   * side by side; whole: a full name written as one word (a file name). A last name is known with and without its Jr. or III. */
   function graphicNames(M) {
     if (M._graphicNames) return M._graphicNames;
-    var set = {}, add = function (first, last) {
-      first = graphicWords(first).join(''); last = graphicWords(last).join(''); if (!first || last.length < 2) return;
-      var i = Array.from(first)[0]; [first + last, last + first, i + last, last + i].forEach(function (x) { set[x] = 1; });
+    var N = { pairs: {}, whole: {}, max: 0 }, one = function (first, last) {
+      if (!first || last.length < 2) return;
+      var i = Array.from(first)[0]; [[first, last], [last, first], [i, last], [last, i], [first, last + 's']].forEach(function (x) { N.pairs[x.join('|')] = 1; });
+      if (first !== i) N.whole[first + last] = N.whole[last + first] = 1;
+      N.max = Math.max(N.max, first.length, last.length + 1);
+    }, add = function (first, last) {
+      var l = graphicWords(last), f = graphicWords(first).join(''); one(f, l.join(''));
+      if (l.length > 1 && /^(jr|sr|i{2,3}|iv|v)$/.test(l[l.length - 1])) one(f, l.slice(0, -1).join(''));
     };
     (M.students || []).forEach(function (s) {
       add(s.firstName, s.last); add(str(s.firstName).split(/\s+/)[0], s.last);
       var w = str(s.name).split(/\s+/); if (w.length > 1) { add(w[0], w.slice(1).join(' ')); if (str(s.last)) add(w[0], s.last); }
     });
-    M._graphicNames = set; return set;
+    M._graphicNames = N; return N;
   }
-  /** Is a student on file named anywhere in this text? Whole words; case, accents, punctuation and spacing don't count. */
+  /** Is a student on file named anywhere in this text? Whole words, also as a possessive; case, accents, punctuation and spacing don't count. A one-word
+   * "Owls" is never Sam Owl: the two parts stand apart. */
   function graphicStudent(M, text) {
-    var set = graphicNames(M), w = graphicWords(text);
-    for (var i = 0; i < w.length; i++) for (var j = i, t = ''; j < w.length && j < i + 6; j++) { t += w[j]; if (graphicOwn(set, t)) return true; }
+    var N = graphicNames(M), w = graphicWords(text), i, j, k, a, b;
+    for (i = 0; i < w.length; i++) {
+      if (graphicOwn(N.whole, w[i])) return true;
+      for (j = i + 1, a = w[i]; j < w.length && a.length <= N.max; a += w[j++]) for (k = j, b = w[k]; k < w.length && b.length <= N.max; b += w[++k]) if (graphicOwn(N.pairs, a + '|' + b)) return true;
+    }
     return false;
   }
 
@@ -112,7 +140,7 @@
   }
   /** Is a place ready to save? → { place, why, field }. p: { k, sport or events, system, output, sponsor, typed }. */
   function graphicPlace(M, g, p) {
-    var bad = function (why, field) { return { place: null, why: why, field: field || '' }; }, evs = (p.events || []).map(str).filter(Boolean), sport = str(p.sport);
+    var bad = function (why, field) { return { place: null, why: why, field: field || '' }; }, evs = (p.events || []).map(str).filter(function (k) { return k && graphicPlaysOn(M, k, p.system); }), sponsor = g.facts.indexOf('sponsorName') >= 0 ? str(p.sponsor) : '', sport = str(p.sport);
     if (g.needs.some(function (w) { return GRAPHIC_NEEDS.indexOf(w) < 0; })) return bad('This graphic needs something the app doesn’t know, so it can’t go on a game.');
     if (!graphicSystems(M).some(function (b) { return b.key === p.system; })) return bad('Pick a playback system.', 'system');
     if ([1, 2, 3].indexOf(+p.output) < 0) return bad('Pick Output 1, 2 or 3.', 'output');
@@ -120,10 +148,10 @@
     var bySystem = graphicOn(M, g).filter(function (x) { return x.k !== p.k && x.system === p.system; });
     if (sport && bySystem.some(function (x) { return x.sport === sport; })) return bad('This graphic already goes on every ' + sport + ' game there. Change that one instead.', 'where');
     if (bySystem.some(function (x) { return (x.events || []).some(function (k) { return evs.indexOf(k) >= 0; }); })) return bad('This graphic is already on one of those games there. Change that one instead.', 'where');
-    if (str(p.sponsor) && !(M.sponsorByKey && M.sponsorByKey[str(p.sponsor)])) return bad('Pick a sponsor.', 'sponsor');
+    if (sponsor && !(M.sponsorByKey && M.sponsorByKey[sponsor])) return bad('Pick a sponsor.', 'sponsor');
     var t = graphicTyped(M, g, p.typed || {}); if (t.why) return bad(t.why, t.field);
     var out = { k: str(p.k), year: M.year }; if (sport) out.sport = sport; else out.events = evs;
-    out.system = p.system; out.output = +p.output; if (str(p.sponsor)) out.sponsor = str(p.sponsor); out.typed = t.typed;
+    out.system = p.system; out.output = +p.output; if (sponsor) out.sponsor = sponsor; out.typed = t.typed;
     return { place: out, why: '', field: '' };
   }
   /** A graphic with its places after a change: place saved (by k), or taken off (place null). Other years' places stay. */
@@ -151,10 +179,10 @@
     var list = graphicList(M); if (!list.length) return out;
     ((db || {})['To-do Log'] || []).forEach(function (r) { if (str(r['School Year']) === M.year) log[str(r.Item)] = str(r.State) === 'Skipped' ? 'skipped' : 'done'; });
     list.forEach(function (g) {
-      var on = graphicOn(M, g).length, bad = on && g.problem; if (on && !bad) return;
-      var item = (bad ? 'GFXBAD-' : 'GFX-') + hashText(M.year + '|' + g.id + (bad ? '|' + g.version + '|' + str(g.problem.detail) : '')).slice(0, 10);
+      var on = graphicAssigned(M, g), bad = on && graphicTrouble(M, g); if (on && !bad) return;
+      var item = (bad ? 'GFXBAD-' : 'GFX-') + hashText(M.year + '|' + g.id + (bad ? '|' + g.version + '|' + bad.detail : '')).slice(0, 10);
       out.push({ id: item + '|' + today, item: item, source: 'board', group: 'prep', title: bad ? 'Fix the graphic “' + g.name + '”' : 'Say where the graphic “' + g.name + '” goes', due: today, byItem: true, state: log[item] || '', auto: true,
-        autoText: bad ? 'its file is good again' : 'it is on a game or a sport', note: bad ? graphicWordsOf(g.problem) : 'Not assigned: it plays nowhere yet', go: 'graphic:' + g.id, key: item, superseded: false });
+        autoText: bad ? 'it is all right again' : 'it is on a game or a sport', note: bad ? bad.words : 'Not assigned: it plays nowhere yet', go: 'graphic:' + g.id, key: item, superseded: false });
     });
     return out;
   }
@@ -255,7 +283,7 @@
       if (GRAPHIC_FACTS.indexOf(n) >= 0) { facts.push(n); return; }
       if (!graphicNameOk(n) || ['textfield', 'textarea', 'dropdown'].indexOf(k) < 0) return;
       var f = { n: n, k: k, l: engineShort(p.title || n, 80), d: engineShort(p['default'], 200) };
-      if (k === 'dropdown') f.o = opts.filter(function (x) { return typeof x.value === 'string' && !graphicTextProblem({ n: n, k: 'textarea' }, x.value); }).map(function (x) { return { v: x.value, t: engineShort(x.text || x.value, 80) }; });
+      if (k === 'dropdown') f.o = opts.filter(function (x) { return typeof x.value === 'string' && !graphicTextProblem({ n: n, k: 'textfield' }, x.value); }).map(function (x) { return { v: x.value, t: engineShort(x.text || x.value, 80) }; });
       fields.push(f);
     });
     return wrong ? graphicBad('unsupported_field') : { ok: true, graphic: { id: m.id, version: m.version, name: m.name, needs: v.needs.slice(), facts: facts, fields: fields }, words: words };
@@ -269,7 +297,7 @@
     if ((list || []).some(function (g) { var w = Object.assign({}, g.was); w[g.version] = g.file.sha; return Object.keys(w).some(function (v) { return g.id + '-v' + v === tag && w[v] !== file.sha; }); })) return graphicBad('version_conflict');
     var seen = Object.assign({}, was && was.was); if (was) seen[was.version] = was.file.sha;
     Object.keys(seen).slice(0, -20).forEach(function (k) { delete seen[k]; }); delete seen[got.version];
-    return { ok: true, row: { v: 1, id: got.id, version: got.version, name: got.name, needs: got.needs, facts: got.facts, fields: got.fields, file: file, was: seen, problem: null, added: was ? was.added : str(now).slice(0, 16), on: was ? was.on : [] } };
+    return { ok: true, row: { v: 1, id: got.id, version: got.version, name: got.name, needs: got.needs, facts: got.facts, fields: got.fields, file: file, was: seen, problem: null, added: was ? was.added : str(now).slice(0, 16) } };
   }
 
   /* ---- lineups (section 5) ---- */
@@ -313,11 +341,20 @@
         }).filter(Boolean);
         if (!items.length) return;
         out.lineups.push({ lineupId: id, lineupTuple: tuple, items: items, system: { systemKey: key, displayName: str(names[key]).slice(0, 200) },
-          event: { eventKey: ev.key, displayName: graphicStudent(M, ev.name) ? '' : str(ev.name).slice(0, 200).replace(/[\ud800-\udbff]$/, ''), eventDate: engineRealDate(ev.date) ? ev.date : null, eligibility: engineEligibility(ev, M.now), timing: engineTiming(ev, o.localOf) } });
+          event: graphicEventOf(M, ev, o.localOf) });
       });
     });
     return out;
   }
+  /** Each of these games as the event catalog has it now, its name left out when it holds a student's. keys: event keys. */
+  function graphicEventFacts(M, keys, localOf) {
+    var out = {}; keys.forEach(function (k) { var ev = graphicOwn(M.eventByKey, k) ? M.eventByKey[k] : null; if (ev && !out[k]) out[k] = graphicEventOf(M, ev, localOf); });
+    return out;
+  }
+  function graphicEventOf(M, ev, localOf) {
+    return { eventKey: ev.key, displayName: graphicEventName(M, ev.name), eventDate: engineRealDate(ev.date) ? ev.date : null, eligibility: engineEligibility(ev, M.now), timing: engineTiming(ev, localOf) };
+  }
+  function graphicEventName(M, name) { return graphicStudent(M, name) ? '' : str(name).slice(0, 200).replace(/[\ud800-\udbff]$/, ''); }
   /** What a lineup was built from; the same token means nothing to publish. */
   function graphicToken(s) {
     return engineSha256(engineJcs([s.lineupTuple, s.event, s.system, s.items.map(function (x) { var f = x.g.file; return [x.itemKey, x.output, x.name, x.problem, x.g.version, x.g.needs, [f.id, f.md5, f.size, f.mod, f.head, f.sha], x.fields, x.typed]; })]));

@@ -4,7 +4,8 @@
  *                     graphic. A damaged package is refused with a plain reason, and the good one it would have replaced stays.
  *   - graphicsPlan_ … graphicsCommit_   the graphics half of a publisher run (gas/Feed.gs), under the same lease, clock and commit: one lineup per game
  *                     and playback system, then graphics/catalog.json just after catalog.json. Nothing here runs while there are no graphics.
- * PR_GFX_SEEN { <file id>: { m: md5, d: '' taken, 'old' (an older copy), else why it was refused } } keeps an unchanged file from being read twice.
+ * PR_GFX_SEEN { <file id>: { m: md5, d: '' taken, 'old' (an older copy of graphic g), 'trying' (being read since at, the nth time), else why it was
+ * refused } } keeps an unchanged file from being read twice.
  */
 var GRAPHICS_SEEN_ = 'PR_GFX_SEEN', GRAPHICS_LOOK_ = 'PR_GFX_LOOK', GRAPHICS_EVERY_MS_ = 600000, GRAPHICS_BUDGET_MS_ = 90000;
 var GRAPHICS_ASK_ = 'id,name,mimeType,md5Checksum,size,modifiedTime,headRevisionId,trashed';
@@ -13,7 +14,7 @@ function graphicsFile_(f) { return { id: String(f.id), name: String(f.name || ''
 /** The packages directly in PiRaiders Imports, oldest change first, so the newest of one graphic wins. A shortcut has no md5 and is never followed. */
 function graphicsWaiting_() {
   var imp = importsFolder_(false); if (!imp) return null;
-  var r = Drive.Files.list({ q: "'" + imp.getId() + "' in parents and trashed = false and name contains 'ograf'", pageSize: 200, orderBy: 'modifiedTime desc', fields: 'files(' + GRAPHICS_ASK_ + ')', supportsAllDrives: true, includeItemsFromAllDrives: true }) || {};
+  var r = Drive.Files.list({ q: "'" + imp.getId() + "' in parents and trashed = false and mimeType != 'application/vnd.google-apps.folder'", pageSize: 1000, orderBy: 'modifiedTime desc', fields: 'files(' + GRAPHICS_ASK_ + ')', supportsAllDrives: true, includeItemsFromAllDrives: true }) || {};
   return (r.files || []).filter(function (f) { return String(f.name || '').slice(-Core.GRAPHIC_EXT.length).toLowerCase() === Core.GRAPHIC_EXT && !!f.md5Checksum; }).map(graphicsFile_).reverse();
 }
 /** One package read and checked. → { ok, graphic, sha } or { ok: false, problem, words }, or null when the file changed while it was read. */
@@ -43,57 +44,76 @@ function graphicsWhy_(d) { return d === 'student' ? GRAPHICS_STUDENT_ : Core.gra
  * → { folder (there is an imports folder), added: [ids], changed: [ids], refused: [{ name, words }] } */
 function graphicsLook_(o) {
   o = o || {};
-  var t0 = +o.t0 || Date.now(), out = { folder: false, added: [], changed: [], refused: [] }, waiting = graphicsWaiting_(); out.folder = !!waiting; waiting = waiting || [];
-  var list = Core.graphicList({ settings: Core.settingsMap(dbRead_(['Settings'])) }), seen0 = feedGet_(GRAPHICS_SEEN_) || {}, seen = {}, byFile = {}, here = {}, todo = [], fix = [];
-  list.forEach(function (g) { byFile[g.file.id] = g; });
-  waiting.forEach(function (f) { here[f.id] = 1; if (seen0[f.id]) seen[f.id] = seen0[f.id]; });
-  var stay = function () { feedSet_(GRAPHICS_SEEN_, Object.keys(seen).slice(-80).reduce(function (a, k) { a[k] = seen[k]; return a; }, {})); };
+  var t0 = +o.t0 || Date.now(), out = { folder: false, added: [], changed: [], refused: [] }, waiting = graphicsWaiting_(); out.folder = !!waiting; waiting = waiting || [];  // the name is checked here: Drive's own name search is by the start of a word
+  var list = Core.graphicList({ settings: Core.settingsMap(dbRead_(['Settings'])) }), seen = feedGet_(GRAPHICS_SEEN_) || {}, byFile = {}, here = {}, todo = [], fix = [], lost = {};
+  // A file written over with another graphic is that graphic's: the row it left has a problem.
+  var owner = function (L) { var by = {}; L.forEach(function (g) { var x = by[g.file.id]; if (!x || (x.problem && x.problem.code === 'MISSING_FILE')) by[g.file.id] = g; }); return by; };
+  byFile = owner(list); waiting.forEach(function (f) { here[f.id] = 1; });
+  // Two looks can run at once (his window and the timed one), so each writes only its own marks.
+  var mark = function (marks) {
+    var all = feedGet_(GRAPHICS_SEEN_) || {}; Object.keys(all).forEach(function (k) { if (!here[k]) delete all[k]; });
+    Object.keys(marks).forEach(function (k) { delete all[k]; if (marks[k]) all[k] = marks[k]; });
+    feedSet_(GRAPHICS_SEEN_, Object.keys(all).slice(-80).reduce(function (a, k) { a[k] = all[k]; return a; }, {}));
+  };
   // A graphic whose file was moved out of the folder still plays; one that is in the trash or can't be opened says so.
   list.forEach(function (g) {
     if (here[g.file.id]) return;
-    var f; try { f = Drive.Files.get(g.file.id, { fields: GRAPHICS_ASK_, supportsAllDrives: true }); } catch (e) { fix.push({ g: g, problem: { code: 'MISSING_FILE', detail: /not ?found/i.test(String((e && e.message) || e)) ? 'not_found' : 'no_access' } }); return; }
-    if (f.trashed) fix.push({ g: g, problem: { code: 'MISSING_FILE', detail: 'trashed' } }); else waiting.push(graphicsFile_(f));
+    var f; try { f = Drive.Files.get(g.file.id, { fields: GRAPHICS_ASK_, supportsAllDrives: true }); } catch (e) {
+      var said = String((e && e.message) || e), gone = /not ?found/i.test(said) ? 'not_found' : /permission|forbidden|access|not authorized/i.test(said) && !/rate|quota/i.test(said) ? 'no_access' : '';
+      here[g.file.id] = 1; if (gone) { lost[g.id] = 1; fix.push({ g: g, problem: { code: 'MISSING_FILE', detail: gone } }); } else console.warn('Graphics: a file wasn’t looked at (' + said + ')');  // a passing Drive error says nothing about the file
+      return;
+    }
+    here[g.file.id] = 1;
+    if (f.trashed) { lost[g.id] = 1; fix.push({ g: g, problem: { code: 'MISSING_FILE', detail: 'trashed' } }); } else waiting.push(graphicsFile_(f));
   });
   waiting.forEach(function (f) {
-    var g = byFile[f.id], s = seen[f.id];
+    var g = byFile[f.id], s = seen[f.id] && seen[f.id].m === f.md5 ? seen[f.id] : null;
     if (g && g.file.md5 === f.md5) { if (g.problem) fix.push({ g: g, problem: null }); return; }
     if (g && g.problem && g.problem.md5 === f.md5) return;
-    if (g && s && s.m === f.md5 && s.d === 'too_large') { fix.push({ g: g, problem: { code: 'GRAPHIC_INVALID', detail: s.d, md5: f.md5 } }); return; }
-    if (!g && s && s.m === f.md5 && (s.d === 'old' || s.d === 'too_large' || !o.force)) { if (s.d && s.d !== 'old') out.refused.push({ name: f.name, words: graphicsWhy_(s.d) }); return; }
+    if (s && s.d === 'trying') {
+      if (Date.now() - s.at < 420000) return;  // another look is reading it
+      if (s.n >= 2 && !o.force) { if (g) fix.push({ g: g, problem: { code: 'GRAPHIC_INVALID', detail: 'too_large', md5: f.md5 } }); else out.refused.push({ name: f.name, words: graphicsWhy_('too_large') }); return; }  // it stopped the run twice
+      todo.push(f); return;
+    }
+    if (!g && s && s.d === 'old') { var by = list.filter(function (x) { return x.id === s.g; })[0]; if (by && !lost[by.id] && !(by.problem && by.problem.code === 'MISSING_FILE')) return; todo.push(f); return; }  // the copy that won is gone: this one counts again
+    if (!g && s && !o.force) { if (s.d) out.refused.push({ name: f.name, words: graphicsWhy_(s.d) }); return; }
     todo.push(f);
   });
-  var M = null, got = [];
+  var M = null, got = [], trying = {}, done = {};
+  try {
   for (var i = 0; i < todo.length; i++) {
     if (Date.now() - t0 > GRAPHICS_BUDGET_MS_) break;  // the rest on the next look
     if (!M) M = Core.buildModel(dbReadAll_(), { now: dbNow_().slice(0, 16) });
-    var f = todo[i]; seen[f.id] = { m: f.md5, d: 'too_large' }; stay();  // a package too big for Google to unpack stops the run: it isn't tried again
+    var f = todo[i], s1 = seen[f.id], one = {}; one[f.id] = trying[f.id] = { m: f.md5, d: 'trying', at: Date.now(), n: s1 && s1.d === 'trying' && s1.m === f.md5 ? s1.n + 1 : 1 }; mark(one);  // a package too big for Google to unpack stops the run: after two it isn't tried again by itself
     var r = null; try { r = graphicsRead_(f, M); } catch (e) { console.warn('Graphics: a package wasn’t read (' + ((e && e.message) || e) + ')'); }
-    if (!r) { delete seen[f.id]; continue; }
+    if (!r) continue;
     got.push({ f: f, r: r });
   }
   if (got.length || fix.length) feedLocked_(function () {
     var db = dbRead_(['Settings']), now = dbNow_(), dirty = false, rows = function () { return Core.graphicList({ settings: Core.settingsMap(db) }); };
     var put = function (g) { var v = Core.graphicValue(g), k = Core.GRAPHIC_KEY + g.id; if (Core.settingsMap(db)[k] !== v) { dbSetting_(db, k, v); dirty = true; } };
+    done = {};
     var same = function (id, file) { return rows().filter(function (g) { return g.id === id && g.file.id === file; })[0]; };
     fix.forEach(function (x) {
       var g = same(x.g.id, x.g.file.id), p = g && g.problem; if (!g || g.file.md5 !== x.g.file.md5 || (p ? !!x.problem && p.detail === x.problem.detail : !x.problem)) return;
       put(Object.assign({}, g, { problem: x.problem })); out.changed.push(g.id);
     });
     got.forEach(function (x) {
-      var L = rows(), f = x.f, r = x.r, mine = L.filter(function (g) { return g.file.id === f.id; })[0], was = r.ok ? L.filter(function (g) { return g.id === r.graphic.id; })[0] : null;
-      if (r.ok && was && was.file.id !== f.id && !was.problem && (was.file.sha === r.sha || f.mod < was.file.mod)) { seen[f.id] = { m: f.md5, d: 'old' }; return; }
+      var L = rows(), f = x.f, r = x.r, mine = owner(L)[f.id], was = r.ok ? L.filter(function (g) { return g.id === r.graphic.id; })[0] : null;
+      if (r.ok && was && was.file.id !== f.id && !(was.problem && was.problem.code === 'MISSING_FILE') && (was.file.sha === r.sha || f.mod < was.file.mod)) { done[f.id] = { m: f.md5, d: 'old', g: was.id }; return; }
       if (r.ok) { var t = Core.graphicTake(was, r.graphic, Object.assign({}, f, { sha: r.sha }), L, now); if (t.ok) { try { put(t.row); } catch (e) { t = { ok: false, problem: { code: 'GRAPHIC_INVALID', detail: 'too_large' } }; } } r = t; }
-      if (r.ok) { seen[f.id] = { m: f.md5, d: '' }; (was ? out.changed : out.added).push(r.row.id); if (mine && mine.id !== r.row.id) put(Object.assign({}, mine, { problem: { code: 'MISSING_FILE', detail: 'not_found' } })); return; }
-      seen[f.id] = { m: f.md5, d: r.problem.detail }; out.refused.push({ name: f.name, words: graphicsWhy_(r.problem.detail) });
+      if (r.ok) { done[f.id] = { m: f.md5, d: '' }; (was ? out.changed : out.added).push(r.row.id); if (mine && mine.id !== r.row.id) put(Object.assign({}, mine, { problem: { code: 'MISSING_FILE', detail: 'not_found' } })); return; }
+      done[f.id] = { m: f.md5, d: r.problem.detail }; out.refused.push({ name: f.name, words: graphicsWhy_(r.problem.detail) });
       if (mine) { put(Object.assign({}, mine, { problem: { code: 'GRAPHIC_INVALID', detail: r.problem.detail === 'student' ? 'unsupported_field' : r.problem.detail, md5: f.md5 } })); out.changed.push(mine.id); }
     });
     if (dirty) { dbBumpRevision_(db); dbWrite_(db, ['Settings']); }
   });
-  stay(); feedSet_(GRAPHICS_LOOK_, Date.now());
+  } finally { mark(Object.keys(trying).reduce(function (a, k) { a[k] = done[k] || null; return a; }, {})); }  // one not finished is read again
+  feedSet_(GRAPHICS_LOOK_, Date.now());
   return out;
 }
 /** On the feed's timed job, before the publish, at most every 10 minutes. */
-function graphicsTimed_(t0) { if (Date.now() - (+feedGet_(GRAPHICS_LOOK_) || 0) >= GRAPHICS_EVERY_MS_ && feedService_()) graphicsLook_({ t0: t0 }); }
+function graphicsTimed_(t0) { if (Date.now() - (+feedGet_(GRAPHICS_LOOK_) || 0) >= GRAPHICS_EVERY_MS_ && feedService_()) { feedSet_(GRAPHICS_LOOK_, Date.now()); graphicsLook_({ t0: t0 }); } }  // stamped first: a look that is stopped never holds up every publish
 /** Library › Media › Graphics…: a look when it opens, or his press (p.force). The Sheet comes back only when something changed. */
 function apiGraphicsLook(p) {
   ownerOnly_(); p = p || {};
@@ -120,7 +140,8 @@ function graphicsPlan_(X, st, epoch, nowLocal) {
   L.lineups.forEach(function (s) { live[s.lineupId] = s; tokens[s.lineupId] = Core.graphicToken(s); });
   // Gone from the game: a removed lineup for 14 days. Not while its playback PC can't play graphics: then nothing new is published for it.
   var gone = Object.keys(entries).filter(function (id) { return !live[id] && !L.held[id] && Core.graphicAble(entries[id].entry.systemKey, [], machines); }); gone.forEach(function (id) { tokens[id] = 'removed'; });
-  return { year: year, epoch: epoch, entries: entries, tombs: tombs, live: live, gone: gone, tokens: tokens, systems: X.plan.systems, cands: [], stopped: false };
+  var keys = Object.keys(entries).map(function (id) { return entries[id]; }).concat(tombs).map(function (x) { return x.event.eventKey; }).concat(L.lineups.map(function (s) { return s.event.eventKey; }));
+  return { M: X.M, events: Core.graphicEventFacts(X.M, keys, feedLocalOf_), year: year, epoch: epoch, entries: entries, tombs: tombs, live: live, gone: gone, tokens: tokens, systems: X.plan.systems, cands: [], stopped: false };
 }
 function graphicsReserve_(T, run, id) {
   return feedLocked_(function () {
@@ -133,9 +154,10 @@ function graphicsReserve_(T, run, id) {
 /** Exactly one sound copy of a package in graphics/packages (R-176 3.3). Drive copies it, so its bytes never pass through here; the copy's md5 must
  * be the one that was checked. → false when the file changed since: the next look checks it first. */
 function graphicsEnsure_(T, run, p) {
-  var name = p.deliveryPath.slice('graphics/packages/'.length), dir = T.dir('graphics/packages', true), good = null, bad = [];
-  var sound = function (f) { try { var m = Drive.Files.get(f.getId(), { fields: 'md5Checksum,size', supportsAllDrives: true }); return String(m.md5Checksum || '') === p.sourceRevision.md5 && +m.size === p.byteLength; } catch (e) { return false; } };
-  var it = dir.getFilesByName(name); while (it.hasNext()) { var f = it.next(); if (importsTrashed_(f)) continue; if (!good && sound(f)) good = f; else bad.push(f); }
+  var name = p.deliveryPath.slice('graphics/packages/'.length), dir = T.dir('graphics/packages', true), good = null, bad = [], ok, unsure = false;
+  var sound = function (f) { try { var m = Drive.Files.get(f.getId(), { fields: 'md5Checksum,size', supportsAllDrives: true }); return String(m.md5Checksum || '') === p.sourceRevision.md5 && +m.size === p.byteLength; } catch (e) { console.warn('Graphics: a package wasn’t checked (' + ((e && e.message) || e) + ')'); return null; } };  // null: Drive didn't say, so nothing is thrown away
+  var it = dir.getFilesByName(name); while (it.hasNext()) { var f = it.next(); if (importsTrashed_(f)) continue; ok = good ? false : sound(f); if (ok) good = f; else if (ok === null) unsure = true; else bad.push(f); }
+  if (unsure && !good) return false;
   bad.forEach(function (f) {
     feedLocked_(function () {
       if (!Core.engineRepairAsset({ lease: feedGet_(FEED_P_.lease), tree: { 'assets/x': 1 } }, { owner: run.owner, fence: run.fence, path: 'assets/x' }).ok) throw Object.assign(new Error('Another run took over publishing.'), { lost: true });
@@ -144,7 +166,7 @@ function graphicsEnsure_(T, run, p) {
   });
   if (good) return true;
   var c = null; try { c = DriveApp.getFileById(p.originalDriveId).makeCopy(name, dir); } catch (e) { return false; }
-  if (sound(c)) { run.assets++; return true; }
+  ok = sound(c); if (ok) { run.assets++; return true; } if (ok === null) return false;
   c.setTrashed(true); return false;
 }
 /** Write the lineups that changed (they are nobody's until the commit). */
@@ -166,7 +188,7 @@ function graphicsPrepare_(T, run, G, feedId, late) {
     if (G.stopped || late()) { G.stopped = true; return; }
     feedRenew_(run);
     var cur = feedJsonOr_(T.read(Core.graphicPath(id))), prev = cur && feedJsonOr_(T.read(cur.lineupPath)); if (!prev) { delete G.entries[id]; return; }
-    write(id, prev, { removed: true }, { tomb: true });
+    write(id, Object.assign({}, prev, { event: graphicsEvent_(G, prev.event) }), { removed: true }, { tomb: true });
   });
 }
 /** The committed lineups once these are written. written: { <lineupId>: entry }. */
@@ -180,9 +202,11 @@ function graphicsNext_(G, written, at) {
   });
   return { entries: entries, tombs: tombs };
 }
+/** A game as it is now; one that is gone keeps what was said of it, without a student's name. */
+function graphicsEvent_(G, was) { return G.events[was.eventKey] || Object.assign({}, was, { displayName: Core.graphicEventName(G.M, was.displayName) }); }
 function graphicsCatalog_(G, next, feedId) {
   var here = {}; G.systems.forEach(function (s) { here[s.systemKey] = 1; });
-  var rows = Object.keys(next.entries).map(function (id) { return next.entries[id]; }).concat(next.tombs).filter(function (x) { return here[x.entry.systemKey]; });
+  var rows = Object.keys(next.entries).map(function (id) { return next.entries[id]; }).concat(next.tombs).filter(function (x) { return here[x.entry.systemKey]; }).map(function (x) { return { entry: x.entry, event: graphicsEvent_(G, x.event) }; });
   rows.sort(function (a, b) { return String(a.event.eventDate).localeCompare(String(b.event.eventDate)) || String(a.event.eventKey).localeCompare(String(b.event.eventKey)) || String(a.entry.systemKey).localeCompare(String(b.entry.systemKey)); });
   return Core.graphicCatalog({ feedId: feedId, epoch: G.epoch, generatedAt: feedIso_(Date.now()), schoolYear: G.year, systems: G.systems, rows: rows });
 }
@@ -198,7 +222,7 @@ function graphicsCommit_(T, G, st, cst, X2, run, feedId, nowLocal) {
   try {
     var G2 = graphicsPlan_(X2, st, G.epoch, nowLocal), before = feedMini_(T, ['graphics/catalog.json'].concat(G.cands.map(function (c) { return Core.graphicPath(c.lineupId); }))), tree = Object.assign({}, cst.tree, before);
     var changed = G.cands.filter(function (c) { return !c.same; }); changed.forEach(function (c) { before[Core.graphicPath(c.lineupId, c.doc.generation)] = tree[Core.graphicPath(c.lineupId, c.doc.generation)] = c.text; });
-    G.systems = X2.plan.systems;
+    G.systems = X2.plan.systems; if (G2) { G.events = G2.events; G.M = G2.M; }
     var r = Core.graphicCommit(Object.assign({}, cst, { tree: tree }), { owner: run.owner, fence: run.fence, epoch: G.epoch, candidates: changed, tokens: G2 ? G2.tokens : {}, catalog: function (written) { return graphicsCatalog_(G, graphicsNext_(G, written, nowLocal), feedId); } });
     if (!r.ok) throw new Error(r.why);
     return { before: before, st: r.st, written: r.written, n: Object.keys(r.written).length };

@@ -1824,7 +1824,7 @@ var DemoServer = (function () {
           if (db.Settings.some(function (r) { return r.Setting === key; })) return { look: look };
           db.Settings.push({ Setting: key, Notes: '', Value: JSON.stringify({ v: 1, id: 'sample-matchup', version: '1.0.0', name: 'Sample matchup', needs: ['schools', 'game', 'person'], facts: ['homeName', 'awayName', 'sponsorName'],
             fields: [{ n: 'title', k: 'textfield', l: 'Title', d: 'GAME NIGHT' }, { n: 'note', k: 'textarea', l: 'Second line', d: '' }, { n: 'look', k: 'dropdown', l: 'Look', d: 'dark', o: [{ v: 'dark', t: 'Dark' }, { v: 'light', t: 'Light' }] }],
-            file: { id: 'demo-graphic-1', name: 'sample-matchup.ograf.zip', md5: '', size: 1, mod: '', head: '', sha: '' }, was: {}, problem: null, added: Core.nowIn('America/Chicago').slice(0, 16), on: [] }) });
+            file: { id: 'demo-graphic-1', name: 'sample-matchup.ograf.zip', md5: '', size: 1, mod: '', head: '', sha: '' }, was: {}, problem: null, added: Core.nowIn('America/Chicago').slice(0, 16) }) });
           s.revision += 1; save(s); look.added.push('sample-matchup'); return Object.assign(view((p || {}).year), { look: look });
         }, 300); },
         feedShare: function () { return later(function () { throw new Error('The preview shares nothing.'); }, 200); },

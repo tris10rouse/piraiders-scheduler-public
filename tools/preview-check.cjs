@@ -64,7 +64,15 @@ async function verify(browser, file) {
     await page.fill('[data-gfx-t="title"]', 'Go ' + student); await page.click('[data-act="gfxSave"]'); assert.match(await page.innerText('[data-gfx-why]'), /student’s name/); assert.equal(await page.inputValue('[data-gfx-t="title"]'), 'Go ' + student);
     await page.fill('[data-gfx-t="title"]', 'HOMECOMING'); await page.click('[data-act="gfxSave"]'); assert.match(await page.innerText('.gfx-on'), /Every Football game · Check engine · Output 2/); assert.deepEqual(await todo(), []);
     await page.click('.gfx-on [data-act="gfxPlace"]'); await page.check('[name="gfxBy"][value="games"]'); await page.check('[data-gfx-ev="GFXGAME"]'); await page.click('[data-act="gfxSave"]'); assert.match(await page.innerText('.gfx-on'), /East vs Visitors/);
-    await page.evaluate(() => { UI.closeModal(); for (let i = 0; i < 3; i++) Store.undoStep(); });
+    // A new version that lands on an unsaved place keeps the place, Undo keeps the new version, and the open window follows
+    assert.deepEqual(await page.evaluate(async () => {
+      const key = C.GRAPHIC_KEY + 'sample-matchup', was = Api.graphicsLook, db = JSON.parse(JSON.stringify(Store.base)), row = db.Settings.find(r => r.Setting === key), g = JSON.parse(row.Value);
+      const on = C.GRAPHIC_ON_KEY + 'sample-matchup'; db.Settings = db.Settings.filter(r => r.Setting !== on); row.Value = JSON.stringify(Object.assign(g, { version:'2.0.0' }));
+      Api.graphicsLook = async () => ({ db, revision:Store.rev, look:{ folder:true, added:[], changed:[g.id], refused:[] } }); await GFX.look(); Api.graphicsLook = was;
+      const says = () => { const x = GFX.one(g.id); return [x.version, x.on.length, document.querySelectorAll('.gfx-on').length]; }, out = [says()];
+      Act.gfxOff({ dataset:{ id:g.id, k:GFX.one(g.id).on[0].k } }); out.push(says()); Store.undoStep(); await new Promise(r => setTimeout(r, 50)); out.push(says()); return out;
+    }), [['2.0.0', 1, 1], ['2.0.0', 0, 0], ['2.0.0', 1, 1]]);
+    await page.evaluate(() => { UI.closeModal(); Store.commit('check', tx => { ['Football'].forEach(k => tx.del('Event Types', k)); tx.del('Events', 'GFXGAME'); ['SBGFX', 'ENGGFX'].forEach(k => tx.del('Boards', k)); ['', ' Games'].forEach(k => tx.del('Settings', 'Engine Graphic' + k + ': sample-matchup')); }); });
     // An edit shows at once; the top bar's count and the strip follow by themselves, and say what a fresh count says
     const crew = await page.evaluate(() => {
       UI.goTo({ tab:'schedule' }); const rows = App.M.assignments.filter(a => App.M.shiftByKey[a.shift].date > App.M.now.slice(0, 10)).slice(0, 6);

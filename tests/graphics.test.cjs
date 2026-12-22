@@ -87,7 +87,7 @@ const seed = (rows = []) => db => {
   db.Boards = clone(boards); db.Students = [['ST1', 'Zed', 'Quill'], ['ST2', 'Ana-María', "O'Dell"]].map(([k, a, b]) => ({ 'Student Key':k, 'First Name':a, 'Last Name':b, 'Scheduling Name':a + ' ' + b, Status:'Active' }));
   db.Schools = [C.schoolRow({ key:'SC1', school:'North Example', mascot:'Owls', code:'NEX', primary:'#1f3a93', secondary:'' }), C.schoolRow({ key:'SC2', school:'Hilltop Sample', mascot:'<Rams>', code:'con', primary:'', secondary:'abc' })];
   db.Sponsors = [{ 'Sponsor Key':'SP1', Name:'Example Tire', Kind:'Sponsor', Active:true }];
-  rows.forEach(g => db.Settings.push({ Setting:C.GRAPHIC_KEY + g.id, Value:JSON.stringify(g), Notes:'' }));
+  rows.forEach(g => db.Settings.push({ Setting:C.GRAPHIC_KEY + g.id, Value:C.graphicValue(g), Notes:'' }, { Setting:C.GRAPHIC_ON_KEY + g.id, Value:C.graphicOnValue(g), Notes:'' }));
 };
 const model = (rows, change) => { const db = clone(require('./core/_shared.js').live); seed(rows)(db); if (change) change(db); return C.buildModel(db, { year:YEAR, now:'2026-10-09T10:00' }); };
 const localOf = ms => new Date(ms - 5 * 3600000).toISOString().slice(0, 19);
@@ -126,7 +126,10 @@ test('graphics: what he types is checked in plain words, and a student’s name 
   const g = row(), M = model([g]), put = (typed, more) => C.graphicPlace(M, g, { ...place(), typed, ...more });
   assert.equal(put({ title:'SENIOR NIGHT', look:'dark', note:'  ' }).why, ''); eq(put({ title:'A', note:' ' }).place.typed, { title:'A' }, 'a blank one keeps the designed words');
   for (const t of ['Zed Quill', 'quill, ZED', 'Go Z. Quill!', 'Ana Maria ODell', 'Ana-María O’Dell', 'O dell  A']) assert.match(put({ title:t }).why, /student’s name/, t);
-  assert.match(put({ title:'Zed', note:'Quill' }).why, /student’s name/, 'split over two fields'); assert.equal(put({ title:'Quills and Zedd' }).why, '', 'whole words only');
+  assert.match(put({ title:'Zed', note:'Quill' }).why, /student’s name/, 'split over two fields'); for (const t of ['Quills and Zedd', 'ZQUILLS', 'Fizzed quill']) assert.equal(put({ title:t }).why, '', 'whole words only: ' + t);
+  for (const t of ['Zed Quill’s Senior Night', "Z. QUILL'S NIGHT", 'Zed Quills night', 'zedquill']) assert.match(put({ title:t }).why, /student’s name/, t);
+  const N = (a, b, t) => C.graphicStudent(model([], db => { db.Students = [{ 'Student Key':'S', 'First Name':a, 'Last Name':b, 'Scheduling Name':a + ' ' + b, Status:'Active' }]; }), t);
+  assert.ok(!N('Sam', 'Owl', 'Owls vs Rams') && !N('Carl', 'Hill', 'Chill') && N('Sam', 'Owl', 'S. Owl')); assert.ok(N('Maria de los Angeles', 'Lopez Garcia Perez', 'For Maria de los Angeles Lopez Garcia Perez')); assert.ok(N('Zed', 'Quill Jr.', 'Zed Quill'));
   for (const t of ['a<b', 'http://x', 'pic.jpg', '/x', '..', 'a\tb', 'two\nlines', 'x'.repeat(501), '\ud800']) assert.notEqual(put({ title:t }).why, '', JSON.stringify(t));
   assert.match(put({ look:'blue' }).why, /its own choices/); assert.equal(put({ note:'two\r\nlines' }).place.typed.note, 'two\nlines');
   assert.match(put({}, { output:4 }).why, /Output/); assert.match(put({}, { system:'DAK' }).why, /playback system/); assert.match(put({}, { sport:'', events:[] }).why, /at least one game/);
@@ -162,7 +165,17 @@ test('graphics: the To-do asks for a new one until it goes somewhere, and says w
   const todo = g => C.graphicTodo(model([g]), '2026-10-09', {}).map(x => x.title);
   assert.deepEqual(todo(row()), ['Say where the graphic “Matchup” goes']); assert.deepEqual(todo(row({ on:[place()] })), []); assert.deepEqual(todo(row({ on:[place()], problem:{ code:'MISSING_FILE', detail:'trashed' } })), ['Fix the graphic “Matchup”']);
   const M = model([row()]), it = C.graphicTodo(M, '2026-10-09', {})[0]; assert.equal(C.graphicTodo(M, '2026-10-09', { 'To-do Log':[{ 'School Year':YEAR, Item:it.item, State:'Skipped' }] })[0].state, 'skipped'); assert.ok(C.settingOwn ? C.settingOwn(C.GRAPHIC_KEY + 'x') : true);
-  assert.deepEqual(C.feedDirtyKeys([{ table:'Settings', key:C.GRAPHIC_KEY + 'x' }]), ['~graphics']);
+  [C.GRAPHIC_KEY, C.GRAPHIC_ON_KEY].forEach(k => assert.deepEqual(C.feedDirtyKeys([{ table:'Settings', key:k + 'x' }]), ['~graphics']));
+});
+
+test('graphics: a place that reaches no game any more counts as not assigned', () => {
+  const g = row({ on:[place({ sport:'', events:['EV0014'], sponsor:'GONE' })] }), todo = M => C.graphicTodo(M, '2026-10-09', {}).map(x => x.title), M = model([g]); assert.deepEqual(todo(M), []);
+  const gone = model([g], db => { db.Events = db.Events.filter(e => e['Event Key'] !== 'EV0014'); }); assert.deepEqual(todo(gone), ['Say where the graphic “Matchup” goes']); assert.match(C.graphicPlace(gone, g, { ...g.on[0], sponsor:'' }).why, /at least one game/);
+  const away = model([g], db => { db.Events.find(e => e['Event Key'] === 'EV0014').Venue = 'Elsewhere'; }); assert.equal(todo(away).length, 1);
+  assert.match(C.graphicPlace(M, g, g.on[0]).why, /sponsor/); assert.equal(C.graphicPlace(M, { ...g, facts:[] }, g.on[0]).why, '', 'no sponsor on the graphic: an old one is let go');
+  assert.deepEqual(C.graphicTodo(model([row({ on:[place({ typed:{ title:'Zed Quill' } })] })]), '2026-10-09', {}).map(x => x.title), ['Fix the graphic “Matchup”']);
+  const db = clone(require('./core/_shared.js').live); seed([row({ on:[place(), place({ k:'b', year:'2025-2026' })] })])(db);
+  const ops = C.typeRenameOps(db, 'Football', 'Gridiron', { 'Active School Year':YEAR }, true).filter(o => o.table === 'Settings'); assert.deepEqual(JSON.parse(ops[0].fields.Value).map(p => p.sport), ['Gridiron', 'Football']);
 });
 
 /* ---- the server */
@@ -173,12 +186,12 @@ function server(rows, o = {}) {
   Object.assign(w.props, { PR_FEED_PCS:JSON.stringify({ list:[{ id:PC, email:'pc@example.invalid', leafId:'x', board:'ENG', mode:'B' }] }), PR_FEED_KEYS:JSON.stringify({ [PC]:{ keyId:'k1', hex:'07'.repeat(32) } }) });
   w.can = g => { w.props.PR_FEED_CAPS = JSON.stringify({ [PC]:{ keyId:'k1', catalogs:['piraiders-event-catalog/2', 'piraiders-event-catalog/3'], ...(g ? { graphics:g } : {}) } }); }; w.can(PLAYS);
   w.drop = (name, bytes, mod) => w.file(name, w.imports, { bytes, mod, mime:'application/zip' });
-  w.look = force => clone(w.gas.graphicsLook_({ force:!!force })); w.gfx = id => C.graphicRead(w.settings()[C.GRAPHIC_KEY + (id || 'synthetic-matchup')]);
+  w.look = force => clone(w.gas.graphicsLook_({ force:!!force })); w.gfx = id => C.graphicList({ settings:w.settings() }).find(g => g.id === (id || 'synthetic-matchup')) || null;
   w.publish = () => { const r = clone(w.gas.feedRun_({ why:'now' })); assert.ok(r.ok, r.message); return r; };
   w.under = p => Object.values(w.items).filter(x => x.kind === 'file' && !x.isTrashed()).map(x => [w.where(x) + ' › ' + x.name, x]).filter(([n]) => n.startsWith('Exchange › To Engine › ' + p));
   w.json = p => { const L = w.under(p); assert.equal(L.length, 1, p); return JSON.parse(L[0][1].text); };
   w.lineup = ev => { const id = C.graphicLineupId([YEAR, ev, 'ENG', 'graphics']), c = w.json('graphics › lineups › ' + id + ' › current.json'); return { cur:c, doc:w.json('graphics › lineups › ' + id + ' › generations › ' + c.generation + ' › lineup.json') }; };
-  w.put = g => { const k = C.GRAPHIC_KEY + g.id, b = w.row('Settings', k); return w.save({ table:'Settings', key:k, before:b, after:{ ...b, Value:C.graphicValue(g) } }); };
+  w.put = g => { const k = C.GRAPHIC_ON_KEY + g.id, b = w.row('Settings', k) || null; return w.save({ table:'Settings', key:k, before:b, after:{ Setting:k, Notes:'', ...b, Value:C.graphicOnValue(g) } }); };
   return w;
 }
 const PK = n => F.PACKAGES[n].bytes();
@@ -194,7 +207,8 @@ test('graphics server: a package comes in once, a new version takes its place, a
   const n = w.drop('matchup v2.ograf.zip', PK('replaced'), '2026-10-04T00:00:00.000Z'); assert.deepEqual(w.look().changed, ['synthetic-matchup']);
   assert.deepEqual([w.gfx().version, w.gfx().file.id, w.gfx().on.length], ['1.1.0', n.id, 1], 'on the same games'); w.look(true); assert.equal(w.gfx().file.id, n.id, 'the older copy never comes back');
   n.bytes = PK('damaged'); n.mod = '2026-10-05T00:00:00.000Z'; w.look(); assert.equal(w.gfx().problem.detail, 'checksums_mismatch'); n.bytes = PK('replaced'); w.look(); assert.equal(w.gfx().problem, null);
-  n.setTrashed(true); w.look(); eq(w.gfx().problem, { code:'MISSING_FILE', detail:'trashed' }); assert.equal(w.errors.length, 0, w.errors.join());
+  n.setTrashed(true); w.look(); assert.deepEqual([w.gfx().version, w.gfx().file.id, w.gfx().problem], ['1.0.0', f.id, null], 'the older copy still in the folder counts again');
+  f.setTrashed(true); w.look(); eq(w.gfx().problem, { code:'MISSING_FILE', detail:'trashed' }); assert.equal(w.errors.length, 0, w.errors.join());
 });
 test('graphics server: a package with a student’s name, or one too big, stays out', () => {
   const w = server([]); w.drop('Zed Quill.ograf.zip', PK('valid')); w.drop('b.ograf.zip', F.pack({ manifest:F.manifest({ name:'Quill, Zed' }) })); const m = F.manifest(); m.schema.properties.title.default = 'ZED QUILL'; w.drop('c.ograf.zip', F.pack({ manifest:m }));
@@ -226,6 +240,31 @@ test('graphics server: a file that changed since it was checked is never sent, a
 });
 test('graphics server: a problem with the graphics never holds the media back', () => {
   const w = server([]); w.drop('matchup.ograf.zip', PK('valid')); w.look(); w.put({ ...w.gfx(), on:[place()] }); w.gas.graphicsPrepare_ = () => { throw new Error('Drive said no'); }; const r = w.publish(); assert.ok(r.catalogSequence > 0); assert.equal(w.under('graphics').length, 0); assert.match(w.errors.join(), /Drive said no/);
+});
+test('graphics server: an error while the graphics are written leaves the media published', () => {
+  const w = server([]); w.drop('matchup.ograf.zip', PK('valid')); w.look(); w.put({ ...w.gfx(), on:[place()] });
+  const flush = w.gas.feedFlush_; w.gas.feedFlush_ = (T, a, b) => { if (Object.keys(b).some(p => /^graphics\//.test(p) && a[p] !== b[p])) throw new Error('Drive said no'); return flush(T, a, b); };
+  assert.ok(w.publish().catalogSequence > 0); assert.ok(w.json('catalog.json').events.length); assert.match(w.errors.join(), /Drive said no/); w.gas.feedFlush_ = flush; w.errors.length = 0;
+  assert.ok(w.publish().ok); assert.equal(w.lineup('EV0014').cur.lineupState, 'complete'); assert.deepEqual(S.check('graphics-catalog', w.json('graphics › catalog.json')), []);
+});
+test('graphics server: a stopped look or a passing Drive error never condemns a good package', () => {
+  const w = server([]), f = w.drop('matchup.ograf.zip', PK('valid')), lock = w.gas.feedLocked_; w.gas.feedLocked_ = () => { throw new Error('Another save is running'); }; assert.throws(() => w.look(), /Another save/); w.gas.feedLocked_ = lock;
+  assert.deepEqual(w.look().added, ['synthetic-matchup']); w.put({ ...w.gfx(), on:[place()] }); w.publish();
+  f.parent = w.root; w.failDrive = x => { if (x.id === f.id) throw new Error('User Rate Limit Exceeded'); }; w.look(); assert.equal(w.gfx().problem, null, 'a passing error'); w.failDrive = x => { if (x.id === f.id) throw new Error('File not found: x'); }; w.look(); assert.equal(w.gfx().problem.detail, 'not_found'); w.failDrive = null; w.look(); assert.equal(w.gfx().problem, null);
+  w.failDrive = x => { if (/^[0-9a-f]{64}/.test(x.name)) throw new Error('Internal error'); }; w.put({ ...w.gfx(), on:[place({ output:1 })] }); w.publish(); assert.equal(w.under('graphics › packages').length, 1, 'nothing is thrown away'); assert.equal(w.lineup('EV0014').doc.items[0].output, 2);
+  w.failDrive = null; w.publish(); assert.equal(w.lineup('EV0014').doc.items[0].output, 1);
+});
+test('graphics server: a package that stops the run is left alone after two tries, until he asks', () => {
+  const w = server([]), f = w.drop('matchup.ograf.zip', PK('valid')), md5 = require('node:crypto').createHash('md5').update(PK('valid')).digest('hex'), seen = (n, ago) => { w.props.PR_GFX_SEEN = JSON.stringify({ [f.id]:{ m:md5, d:'trying', at:w.ms - ago, n } }); };
+  seen(1, 1000); eq(w.look(), { folder:true, added:[], changed:[], refused:[] }, 'another look is reading it'); seen(2, 600000); assert.match(w.look().refused[0].words, /too big/); assert.deepEqual(w.look(true).added, ['synthetic-matchup']);
+});
+test('graphics server: a copy that lost to one now gone counts again', () => {
+  const w = server([]), a = w.drop('matchup.ograf.zip', PK('valid'), '2026-10-01T00:00:00.000Z'); w.look(); const b = w.drop('matchup (1).ograf.zip', PK('valid'), '2026-10-02T00:00:00.000Z'); w.look(); assert.equal(w.gfx().file.id, a.id); a.setTrashed(true); w.look(); assert.deepEqual([w.gfx().file.id, w.gfx().problem], [b.id, null]);
+});
+test('graphics server: the graphics catalog follows the game, and drops a name that became a student’s', () => {
+  const w = server([]); w.drop('matchup.ograf.zip', PK('valid')); w.look(); w.put({ ...w.gfx(), on:[place()] }); w.publish(); w.put({ ...w.gfx(), on:[] }); w.publish();
+  const ev = w.row('Events', 'EV0014'); w.save({ table:'Events', key:'EV0014', before:ev, after:{ ...ev, 'Event Start':'18:00', 'Event Name':'Zed Quill Night' } }); w.publish();
+  const of = p => w.json(p).events.find(e => e.eventKey === 'EV0014'), g = of('graphics › catalog.json'); eq(g.timing, of('catalog.json').timing); assert.equal(g.lineups[0].lineupState, 'removed'); assert.equal(g.displayName, '');
 });
 test('graphics server: the nightly clean-up keeps a package while a kept lineup names it', () => {
   const w = server([]); w.drop('matchup.ograf.zip', PK('valid')); w.look();

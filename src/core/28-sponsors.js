@@ -1369,6 +1369,7 @@
   function logoSchoolFor(M, name) {
     var list = (M && M.schools) || [], w0 = logoWords(name), w = w0.filter(function (x) { return LOGO_GIRLS_WORDS.indexOf(x) < 0; }), joined = w.join('');
     if (!joined) return null;
+    var own = logoFiledFor(list, name); if (own) return own;
     if (w.length < w0.length) {  // R-158 part 3b: "Garland Lady Owls.png" is Garland's girls' logo; "Our Lady of Lourdes.png" stays a name
       var g = logoSchoolFor(M, w.join(' ')); if (g) return { s: g.s, how: g.how, girls: true };
       w = w0; joined = w.join('');
@@ -1383,6 +1384,81 @@
       return rest.length && rest.length < w.length && schoolFor(M, rest.join(' ')) === s;
     });
     return found.length === 1 ? { s: found[0], how: 'name' } : null;
+  }
+  /* ---- Organize logos… (Library › Schools): every school's logo file in the app's Logos folder, named by its school, mascot and Shorthand, and
+   * the other files of the logo folders in its To organize folder. Pure: gas/Media.gs lists Drive and moves; nothing is ever deleted. */
+  var LOGO_FILING_KEY = 'Logo Filing', LOGO_ORG_NAME = 'To organize';
+  /** A logo file's name: "Allen Eagles (ALL).png", "Garland Owls girls (GAR).png". */
+  function logoFileName(s, girls, ext) {
+    var code = boardFileSafe(str(s.code), 40);
+    return (boardFileSafe([str(s.name), str(s.mascot), girls ? 'girls' : ''].filter(Boolean).join(' '), 150) || 'School') + (code ? ' (' + code + ')' : '') + (ext ? '.' + ext : '');
+  }
+  /** A name logoFileName made, read back (its mascot may have changed since): the one school with that Shorthand whose name it starts with. */
+  function logoFiledFor(list, name) {
+    var m = /^(.*?)\s*\(([^()]+)\)(?: \d+)?$/.exec(str(name).replace(/\.[A-Za-z0-9]{2,5}$/, '')); if (!m) return null;
+    var code = schoolNorm(m[2]), at = schoolNorm(m[1]);
+    var hit = code ? list.filter(function (s) { return schoolNorm(s.code) === code && schoolNorm(s.name) && at.indexOf(schoolNorm(s.name)) === 0; }) : [];
+    if (hit.length !== 1) return null;
+    return / girls$/i.test(m[1]) ? { s: hit[0], how: 'name', girls: true } : { s: hit[0], how: 'name' };
+  }
+  function logoExt(f) {
+    var by = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' }[str(f.mime).toLowerCase()];
+    return by || str((/\.([A-Za-z0-9]{2,5})$/.exec(str(f.name)) || [])[1]).toLowerCase();
+  }
+  /** What Organize logos… would do. o: { home (the Logos folder's id), files: { <logo id>: { name, mime, parent, owned } or { why } },
+   * folders: [{ id, name, on, files: [{ id, name, mime, owned }] }], used (id → true when the app uses that file for something else) }.
+   * → { logos: [{ id, name (school), from, old, to }] (what changes), right (already in place), links: [school names on a web link],
+   *     folders: [{ id, name, on, files: [{ id, name }] }] (files that are no school's logo), stays: [{ name, why }] }. A file is only ever moved or
+   * renamed; one that isn't his, or that the app uses elsewhere, stays. */
+  function logoFilePlan(M, o) {
+    var out = { logos: [], right: 0, links: [], folders: [], stays: [] }, mine = {}, plan = [], taken = {}, files = o.files || {}, used = o.used || function () { return false; };
+    ((M && M.schools) || []).slice().sort(function (a, b) { return a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.key.localeCompare(b.key); }).forEach(function (s) {
+      [[schoolLogo(s), false], [girlsLogo(s), true]].forEach(function (x) {
+        var l = x[0], label = s.name + (x[1] ? ' girls’ logo' : ' logo'); if (!l) return;
+        if (!l.id) { out.links.push(label); return; }
+        if (mine[l.id]) return;  // one picture on two schools keeps the first one's name
+        mine[l.id] = 1;
+        var f = files[l.id] || { why: 'can’t be opened in Drive' };
+        if (f.why || !f.owned) { out.stays.push({ name: label, why: f.why || 'belongs to someone else: save your own copy with the school’s Logo button' }); if (f.name && f.parent === o.home) taken[f.name.toLowerCase()] = 1; return; }
+        plan.push({ s: s, girls: x[1], id: l.id, f: f });
+      });
+    });
+    var seen = {};
+    (o.folders || []).forEach(function (d) {
+      var go = [];
+      (d.files || []).forEach(function (f) {
+        if (mine[f.id] || seen[f.id]) return; seen[f.id] = 1;
+        var why = !f.owned ? 'belongs to someone else' : used(f.id) ? 'the app uses it' : '';
+        if (why) out.stays.push({ name: f.name, why: why }); else go.push({ id: f.id, name: f.name });
+        if (d.id === o.home) taken[str(f.name).toLowerCase()] = 1;  // its name isn't given to a logo: the board computer finds files by name
+      });
+      if (go.length) out.folders.push({ id: d.id, name: d.name, on: !!d.on, files: go });
+    });
+    plan.forEach(function (p) {
+      var ext = logoExt(p.f), base = logoFileName(p.s, p.girls, ''), to = '', n = 1;
+      do { to = base + (n > 1 ? ' ' + n : '') + (ext ? '.' + ext : ''); n++; } while (taken[to.toLowerCase()]);
+      taken[to.toLowerCase()] = 1;
+      if (p.f.parent === o.home && p.f.name === to) { out.right++; return; }
+      out.logos.push({ id: p.id, name: p.s.name, from: p.f.parent, old: p.f.name, to: to });
+    });
+    return out;
+  }
+  /** The last run, from Settings: { at, file (its record in Drive), folder (the Logos folder), count, finished }, or null. */
+  function logoFilingRead(S) {
+    var o = null; try { o = JSON.parse(str(S && S[LOGO_FILING_KEY]) || 'null'); } catch (e) { o = null; }
+    return o && typeof o === 'object' && !Array.isArray(o) ? { at: str(o.at).slice(0, 16), file: str(o.file), folder: /^[A-Za-z0-9_-]{10,}$/.test(str(o.folder)) ? str(o.folder) : '', count: Math.max(0, +o.count || 0), finished: str(o.finished).slice(0, 16) } : null;
+  }
+  /** Download all logos: every school's logo named by its Shorthand (Logos/ROW.png, a girls' logo Logos/ROW-girls.png), as boardLogoZipList. */
+  function schoolLogoZipList(M) {
+    var out = { board: null, all: true, files: [], missing: [] }, codes = {};
+    ((M && M.schools) || []).slice().sort(function (a, b) { return a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.key.localeCompare(b.key); }).forEach(function (s) {
+      var l = schoolLogo(s), g = girlsLogo(s), code = boardFileSafe(str(s.code), 40), k = norm(code); if (!l && !g) { if (s.active) out.missing.push({ key: s.key, name: s.name, why: 'has no logo yet', need: 'logo' }); return; }
+      if (!code) { out.missing.push({ key: s.key, name: s.name, why: 'has no Shorthand code yet', need: 'code' }); return; }
+      if (codes[k]) { out.missing.push({ key: s.key, name: s.name, why: 'has the same Shorthand as ' + codes[k] + ' (' + code + ')', need: 'same' }); return; }
+      codes[k] = s.name;
+      [[l, ''], [g, '-girls']].forEach(function (x) { if (x[0]) out.files.push({ key: s.key, name: s.name + (x[1] ? ' (girls)' : ''), code: code + x[1], file: BOARD_LOGO_ZIP_DIR + '/' + code + x[1] + '.png', id: x[0].id || '', link: x[0].link || '', girls: !!x[1] }); });
+    });
+    return out;
   }
   /** The check screen's rows (2702): every school A to Z with the files that fit it (best first: a Shorthand name, the folder itself before a
    * folder inside it, a PNG, the shorter name), what linking would do (new, replace, same, none), and how many pictures fit no school.

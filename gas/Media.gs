@@ -517,6 +517,162 @@ function apiLogoSave(p) {
   return { id: String(f.getId()), name: String(f.getName() || '') };
 }
 
+/* ---- Organize logos… (Library › Schools; asked for Dec 16): every school's logo file goes into the app's Logos folder (logoPlace_), named by
+ * Core.logoFileName, and the files of the known logo folders that are no school's logo go into its To organize folder, for the folders he
+ * ticked. The rules are Core.logoFilePlan. Files are only moved and renamed: none is deleted, overwritten, copied or shared, and an id never
+ * changes, so every link keeps working. The record (a file in Logos) is written before anything moves, so Undo works after a run cut short. */
+var LOGO_ORG_REC_ = 'PiRaiders logo filing record.json', LOGO_ORG_MS_ = 200000, LOGO_ORG_MAX_ = 1000, LOGO_ORG_LIST_MS_ = 60000, LOGO_ORG_RUN_ = 'logofiling';
+/** The known logo folders, one level each: [{ obj, id, name, on }]. Ticked to start with: Logos, Found online and the folder Import logos from
+ * Drive… looks in (when it is called a logo folder). The folders beside or inside that one (a graphics project may use them) start unticked. Never My Drive's top, a folder that
+ * holds Logos (PiRaiders itself), or To organize. */
+function logoOrgFolders_(S, home) {
+  var out = [], seen = {}, up = home, hop = 0;
+  try { seen[String(DriveApp.getRootFolder().getId())] = 1; } catch (e) { /* no top to skip */ }
+  while ((up = mediaParent_(up)) && hop++ < 20) seen[String(up.getId())] = 1;
+  var add = function (f, name, on) { var id = String(f.getId()); if (seen[id] || importsTrashed_(f)) return false; seen[id] = 1; out.push({ obj: f, id: id, name: name, on: on }); return true; };
+  var kids = function (f, name, on) { var it = f.getFolders(), n = 0; while (it.hasNext() && n++ < 30) { var k = it.next(), kn = String(k.getName() || ''); if (kn !== Core.LOGO_ORG_NAME) add(k, name + ' › ' + kn, on(kn)); } };
+  var hn = String(home.getName() || 'Logos');
+  add(home, hn, true); kids(home, hn, function (n) { return n === LOGO_FIND_FOLDER; });
+  var imp = logoFolderDefault_(S), top = imp ? mediaParent_(imp) : null, org = function (f) { return !!f && (String(f.getName()) === Core.LOGO_ORG_NAME || String((mediaParent_(f) || { getName: function () { return ''; } }).getName()) === Core.LOGO_ORG_NAME); };
+  if (imp && !org(imp)) {
+    var tops = top && String(top.getName()) === Core.LOGO_SUGGEST[0], nm = (tops ? Core.LOGO_SUGGEST[0] + ' › ' : '') + String(imp.getName() || '');
+    if (add(imp, nm, /logo/i.test(nm))) kids(imp, nm, function () { return false; });
+    if (tops && add(top, Core.LOGO_SUGGEST[0], false)) kids(top, Core.LOGO_SUGGEST[0], function () { return false; });
+  }
+  return out;
+}
+/** The plan over what is in Drive now (changes nothing). → { place, plan, more, shared } */
+function logoOrgPlan_(db, S) {
+  var place = logoPlace_(S), homeId = String(place.folder.getId()), me = importsMe_(), files = {}, more = 0, n = 0, until = Date.now() + LOGO_ORG_LIST_MS_, filing = Core.logoFilingRead(S);
+  var facts = function (f, parent) { return { id: String(f.getId()), name: String(f.getName() || ''), mime: String(f.getMimeType() || ''), parent: parent, owned: importsOwned_(f, me) }; };
+  var M = Core.buildModel(db, { year: String(S['Active School Year'] || ''), now: dbNow_().slice(0, 16) }), shared = backupsShared_(place.folder);
+  var folders = logoOrgFolders_(S, place.folder).map(function (d) {
+    var list = [], it = d.obj.getFiles();
+    while (it.hasNext()) {
+      var f = it.next(); if (importsTrashed_(f)) continue;
+      if (n >= LOGO_ORG_MAX_ || Date.now() > until) { more++; continue; }
+      var x = facts(f, d.id); n++; files[x.id] = x;
+      if (x.name === LOGO_SITEMAP_FILE || x.name === LOGO_ORG_REC_ || (filing && x.id === filing.file)) continue;  // the app's own
+      list.push(x);
+    }
+    return { id: d.id, name: d.name, on: d.on, files: list };
+  });
+  M.schools.forEach(function (s) {
+    [Core.schoolLogo(s), Core.girlsLogo(s)].forEach(function (l) {
+      if (!l || !l.id || files[l.id]) return;
+      var f; try { f = DriveApp.getFileById(l.id); if (importsTrashed_(f)) { files[l.id] = { why: 'is in Drive’s trash' }; return; } var up = mediaParent_(f); files[l.id] = facts(f, up ? String(up.getId()) : ''); }
+      catch (e) { files[l.id] = { why: 'can’t be opened in Drive (deleted, or no longer shared with you)' }; }
+    });
+  });
+  // A file the Sheet names anywhere (an ad, a game's media, a logo waiting for his check, a setting) stays where it is. The logs don't count.
+  var text = JSON.stringify(Object.keys(db).filter(function (t) { return ['Change Log', 'AI Log', 'To-do Log'].indexOf(t) < 0; }).map(function (t) { return db[t]; }));
+  var plan = Core.logoFilePlan(M, { home: homeId, files: files, folders: folders, used: function (id) { return text.indexOf(id) >= 0; } });
+  if (shared) plan.folders = [];  // someone else can open Logos: his other files never move in there
+  return { place: place, homeId: homeId, plan: plan, more: more, shared: shared };
+}
+function logoOrgRec_(S) {
+  var r = Core.logoFilingRead(S); if (!r || !r.file) return null;
+  var f; try { f = DriveApp.getFileById(r.file); } catch (e) { return null; }  // deleted for good: nothing to undo or carry on
+  var o; try { o = JSON.parse(f.getBlob().getDataAsString() || 'null'); } catch (e) { throw new Error('The record of the last run can’t be read in Drive (' + LOGO_ORG_REC_ + '), so nothing was changed. Try again in a minute.'); }
+  return o && Array.isArray(o.items) ? { at: String(o.at || ''), finished: String(o.finished || ''), items: o.items, file: r.file } : null;
+}
+/** The record's file, then the Settings summary. rec.items: [[id, folder before, name before, folder after, name after]]. */
+function logoOrgSave_(folder, rec) {
+  var f = null; if (rec.file) { try { f = DriveApp.getFileById(rec.file); } catch (e) { f = null; } }
+  if (!f) { f = folder.createFile(LOGO_ORG_REC_, '{}', 'application/json'); rec.file = String(f.getId()); }
+  f.setContent(JSON.stringify({ at: rec.at, finished: rec.finished, items: rec.items }));
+  var lock = dbLock_(60000);
+  try {
+    var d = dbRead_(['Settings']);
+    dbSetting_(d, Core.LOGO_FILING_KEY, JSON.stringify({ at: rec.at, file: rec.file, folder: String(folder.getId()), count: rec.items.length, finished: rec.finished }));
+    dbBumpRevision_(d); dbWrite_(d, ['Settings']); SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+}
+/** One run at a time: two at once would write over each other's record. → a function that ends the hold. */
+function logoOrgHold_() {
+  var cache = CacheService.getScriptCache(), lock = dbLock_(30000);
+  try { if (cache.get(LOGO_ORG_RUN_)) throw new Error('The logos are being organized already (another window?). Try again in a few minutes.'); cache.put(LOGO_ORG_RUN_, '1', 400); }
+  finally { lock.releaseLock(); }
+  return function () { try { cache.remove(LOGO_ORG_RUN_); } catch (e) { /* it runs out by itself */ } };
+}
+function logoOrgMove_(db, S, ticked) {
+  var deadline = Date.now() + LOGO_ORG_MS_, P = logoOrgPlan_(db, S), home = P.place.folder, homeId = P.homeId, rec = logoOrgRec_(S), on = {}, list = [];
+  (ticked || []).forEach(function (id) { on[String(id)] = 1; });
+  // Other files first, so a logo never lands beside a file with its name
+  var dirs = P.plan.folders.filter(function (d) { return on[d.id]; });
+  if (dirs.length) {
+    var org = driveChild_(home, Core.LOGO_ORG_NAME);
+    if (backupsShared_(org)) throw new Error('Your ' + Core.LOGO_ORG_NAME + ' folder is shared with someone. Stop sharing it in Drive, then try again.');
+    dirs.forEach(function (d) {
+      var to = d.id === homeId ? org : driveChild_(org, d.name.split(' › ').pop());  // files from one folder stay together
+      if (backupsShared_(to)) throw new Error('Your ' + Core.LOGO_ORG_NAME + ' › ' + to.getName() + ' folder is shared with someone. Stop sharing it in Drive, then try again.');
+      d.files.forEach(function (f) { list.push({ id: f.id, name: f.name, item: [f.id, d.id, f.name, String(to.getId()), f.name], to: to }); });
+    });
+  }
+  P.plan.logos.forEach(function (x) { list.push({ id: x.id, name: x.old, item: [x.id, x.from, x.old, homeId, x.to], to: home }); });
+  if (!list.length) return { moved: 0, left: 0, failed: [], logos: 0, others: 0 };
+  if (!rec || rec.finished) rec = { at: dbNow_().slice(0, 16), finished: '', items: [], file: rec ? rec.file : '' };  // Undo is for the last run
+  var at = {}; rec.items.forEach(function (x, i) { at[x[0]] = i; });
+  list.forEach(function (m) { if (at[m.id] === undefined) { at[m.id] = rec.items.length; rec.items.push(m.item); } else { var was = rec.items[at[m.id]]; was[3] = m.item[3]; was[4] = m.item[4]; } });
+  logoOrgSave_(home, rec);
+  var out = { moved: 0, left: 0, failed: [], logos: 0, others: 0 };
+  list.forEach(function (m) {
+    if (Date.now() > deadline) { out.left++; return; }
+    try {
+      var f = DriveApp.getFileById(m.id), up = mediaParent_(f);
+      if (importsTrashed_(f) || String(up ? up.getId() : '') !== m.item[1] || String(f.getName()) !== m.item[2]) throw new Error('it changed in Drive meanwhile');
+      if (m.item[1] !== m.item[3]) f.moveTo(m.to);
+      if (m.item[2] !== m.item[4]) f.setName(m.item[4]);
+      out.moved++; if (m.to === home) out.logos++; else out.others++;
+    } catch (e) { out.failed.push(m.name); console.warn('Organize logos: ' + m.id + ' stayed (' + e.message + ')'); }
+  });
+  if (!out.left) { rec.finished = dbNow_().slice(0, 16); logoOrgSave_(home, rec); }
+  return out;
+}
+/** Undo the last run: each file goes back to its folder and name, but only what is still where (and named as) the run left it. */
+function logoOrgUndo_(S) {
+  var rec = logoOrgRec_(S); if (!rec || !rec.items.length) throw new Error('There is nothing to undo.');
+  var deadline = Date.now() + LOGO_ORG_MS_, out = { back: 0, left: 0, failed: 0 }, keep = [];
+  rec.items.forEach(function (x) {
+    if (Date.now() > deadline) { out.left++; keep.push(x); return; }
+    try {
+      var f = DriveApp.getFileById(x[0]), up = mediaParent_(f), did = false; if (importsTrashed_(f)) return;
+      if (x[1] !== x[3] && up && String(up.getId()) === x[3]) {
+        var to = x[1] ? DriveApp.getFolderById(x[1]) : DriveApp.getRootFolder(); if (importsTrashed_(to)) throw new Error('its old folder is in the trash');
+        f.moveTo(to); did = true;
+      }
+      if (x[2] !== x[4] && String(f.getName()) === x[4]) { f.setName(x[2]); did = true; }
+      if (did) out.back++;
+    } catch (e) { out.failed++; keep.push(x); console.warn('Organize logos, Undo: ' + x[0] + ' stayed (' + e.message + ')'); }
+  });
+  rec.items = keep; if (!rec.finished) rec.finished = dbNow_().slice(0, 16);
+  logoOrgSave_(logoPlace_(S).folder, rec);
+  return out;
+}
+/** p: {} the list (moves nothing) · { move: true, folders: [ids he ticked] } · { undo: true }. → { folder: { name, where, url }, plan, more, shared,
+ * undo, message, left, moved } and, after a change, the page's data. left > 0: call again to carry on. */
+function apiLogoOrganize(p) {
+  ownerOnly_(); p = p || {};
+  var r = null, msg = '', free = p.move || p.undo ? logoOrgHold_() : null;
+  try {
+    var db = dbReadAll_(), S = Core.settingsMap(db);
+    if (p.move) {
+      r = logoOrgMove_(db, S, p.folders);
+      msg = r.left ? '' : (r.moved ? [r.logos ? Core.plural(r.logos, 'logo') + ' organized' : '', r.others ? Core.plural(r.others, 'other file') + ' moved to ' + Core.LOGO_ORG_NAME : ''].filter(Boolean).join(' and ') + '.' : 'Nothing moved.') +
+        (r.failed.length ? ' ' + Core.plural(r.failed.length, 'file') + ' stayed: ' + r.failed.slice(0, 3).join(', ') + (r.failed.length > 3 ? '…' : '') + '.' : '');
+    } else if (p.undo) {
+      r = logoOrgUndo_(S);
+      msg = r.left ? '' : 'Put ' + Core.plural(r.back, 'file') + ' back.' + (r.failed ? ' ' + r.failed + ' couldn’t be; press Undo again to retry.' : '');
+    }
+  } finally { if (free) free(); }
+  var res = { left: r ? r.left : 0, moved: r ? r.moved || r.back || 0 : 0, message: msg };
+  if (!res.left) {
+    var d2 = r ? dbReadAll_() : db, S2 = Core.settingsMap(d2), P = logoOrgPlan_(d2, S2), f = Core.logoFilingRead(S2);
+    Object.assign(res, { folder: { name: String(P.place.folder.getName()), where: P.place.where, url: String(P.place.folder.getUrl() || '') }, plan: P.plan, more: P.more, shared: P.shared, undo: f && f.count ? { at: f.at, count: f.count } : null });
+  }
+  return r ? Object.assign(viewFor_(dbReadAll_(), p.year || ''), res) : res;
+}
+
 /* R-158 part 1 (decision 3077): a board button's first picture on its card. p: { ids: [Drive ids] } (at most 40) → { images: { id: a small
  * data: URL of Drive's thumbnail, or '' (none, blocked, in the trash) } }. Owner only; kept in the script cache for 6 hours, never in the Sheet,
  * a draft, the Change Log or a log. A read that failed is tried again next time (a blank is never cached). */

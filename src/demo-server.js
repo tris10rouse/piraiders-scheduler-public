@@ -728,6 +728,32 @@ var DemoServer = (function () {
       '<path d="M20 56l22-22 16 16 12-10 22 16z" fill="hsl(' + h + ',50%,55%)"/><circle cx="96" cy="24" r="8" fill="hsl(' + ((h + 40) % 360) + ',70%,65%)"/></svg>';
     return 'data:image/svg+xml;base64,' + btoa(svg);
   }
+  /** Organize logos… in the preview: made-up files in a pretend Drive (kept until a reload) go through the real plan (Core.logoFilePlan). */
+  var demoLogoFiles = null, demoLogoRun = null;
+  function demoLogoOrg(p) {
+    var s = load(), db = s.db, S = settings(db), M = Core.buildModel(db, { year: S['Active School Year'], now: Core.nowIn('America/Chicago').slice(0, 16) }), home = 'demo-logos-home', org = 'demo-logos-org', msg = '', n = 0;
+    if (!demoLogoFiles) demoLogoFiles = { 'demo-logo-bg01': { name: 'Background.png', parent: 'demo-logos' }, 'demo-logo-bg02': { name: 'District 9-6A banner.png', parent: 'demo-logos-raw' }, 'demo-logo-old1': { name: 'Old scoreboard logo.png', parent: home } };
+    var F = demoLogoFiles;
+    M.schools.forEach(function (x) { [[Core.schoolLogo(x), ' logo.png'], [Core.girlsLogo(x), ' girls logo.png']].forEach(function (l) { if (l[0] && l[0].id && !F[l[0].id]) F[l[0].id] = { name: x.name + l[1], parent: 'demo-logos' }; }); });
+    var plan = function () {
+      var files = {}; Object.keys(F).forEach(function (id) { files[id] = { id: id, name: F[id].name, mime: 'image/png', parent: F[id].parent, owned: true }; });
+      return Core.logoFilePlan(M, { home: home, files: files, folders: [[home, 'Logos', true], ['demo-logos', '6A School Logos › Logos Edit-assets', true], ['demo-logos-raw', '6A School Logos › Unedited', false]].map(function (d) {
+        return { id: d[0], name: d[1], on: d[2], files: Object.keys(files).filter(function (id) { return files[id].parent === d[0]; }).map(function (id) { return files[id]; }) }; }) });
+    };
+    if (p.move) {
+      var P = plan(), run = []; var go = function (id, to, name) { run.push([id, F[id].parent, F[id].name]); F[id] = { name: name, parent: to }; n++; };
+      P.logos.forEach(function (x) { go(x.id, home, x.to); });
+      P.folders.forEach(function (d) { if ((p.folders || []).indexOf(d.id) >= 0) d.files.forEach(function (f) { go(f.id, org, f.name); }); });
+      if (n) demoLogoRun = { at: Core.nowIn('America/Chicago').slice(0, 16), items: run };
+      msg = 'Preview: in Apps Script this organizes ' + Core.plural(n, 'file') + ' in your Drive.';
+    } else if (p.undo) {
+      if (!demoLogoRun) throw new Error('There is nothing to undo.');
+      demoLogoRun.items.forEach(function (x) { F[x[0]] = { name: x[2], parent: x[1] }; n++; }); demoLogoRun = null;
+      msg = 'Preview: put ' + Core.plural(n, 'file') + ' back.';
+    }
+    var res = { left: 0, moved: n, message: msg, folder: { name: 'Logos', where: 'PiRaiders › Logos', url: '' }, plan: plan(), more: 0, shared: false, undo: demoLogoRun ? { at: demoLogoRun.at, count: demoLogoRun.items.length } : null };
+    return p.move || p.undo ? Object.assign(view(p.year || ''), res) : res;
+  }
   function demoLogoSvg(id) {
     var code = String(id || '').replace(/^demo-logo-/, '').replace(/^(new|link)\d+$/, 'NEW').replace(/[^A-Za-z0-9]/g, '').slice(0, 5).toUpperCase() || 'LOGO', h = 0;
     for (var i = 0; i < String(id).length; i++) h = (h * 31 + String(id).charCodeAt(i)) % 360;
@@ -1546,10 +1572,10 @@ var DemoServer = (function () {
         boardZip: function (p) {
           return later(function () {
             var s0 = load(), db = s0.db; p = p || {}; var M = Core.buildModel(db, { year: settings(db)['Active School Year'], now: Core.nowIn('America/Chicago').slice(0, 16) }), ev = Object.prototype.hasOwnProperty.call(M.eventByKey, String(p.event || '')) ? M.eventByKey[String(p.event)] : null;
-            if (p.logos) {  // Q-043: a board's logos, as apiBoardZip (the names it would hold; no picture is read or converted)
-              var Z = Core.boardLogoZipList(M, String(p.logos)); if (!Z.board) throw new Error('That board isn’t in Settings › General › Playback Systems any more. Save, then try again.');
+            if (p.logos || p.allLogos) {  // Q-043: a board's logos, as apiBoardZip (the names it would hold; no picture is read or converted)
+              var Z = p.allLogos ? Core.schoolLogoZipList(M) : Core.boardLogoZipList(M, String(p.logos)); if (!Z.board && !Z.all) throw new Error('That board isn’t in Settings › General › Playback Systems any more. Save, then try again.');
               var zs = Z.missing.map(function (m) { return { name: m.name, why: m.why }; });
-              if (!Z.files.length) throw new Error(zs.length ? 'Nothing to zip: ' + zs.map(function (s) { return s.name + ': ' + s.why; }).join('; ') + '.' : 'There are no opponents on ' + Z.board.name + '’s Logos part yet.');
+              if (!Z.files.length) throw new Error(zs.length ? 'Nothing to zip: ' + zs.map(function (s) { return s.name + ': ' + s.why; }).join('; ') + '.' : Z.all ? 'No school has a logo yet.' : 'There are no opponents on ' + Z.board.name + '’s Logos part yet.');
               return { parts: [{ name: Core.boardLogoZipName(M, Z) + '.zip', id: '', url: '', open: '', names: Z.files.map(function (f) { return f.file; }) }], files: Z.files.length, skipped: zs, notes: [], where: 'Event files › Media', demo: true, logos: true };
             }
             if (p.sport) {  // Q-014: a sport's set, as apiBoardZip
@@ -1655,6 +1681,7 @@ var DemoServer = (function () {
           }, 200);
         },
         boardThumbs: function (p) { return later(function () { var out = {}; ((p || {}).ids || []).slice(0, 40).forEach(function (id) { out[id] = demoTileSvg(id); }); return { images: out }; }, 200); },  // R-158 part 1: drawn tiles, never a real picture
+        logoOrganize: function (p) { return later(function () { return demoLogoOrg(p || {}); }, 300); },  // Library › Schools › Organize logos…
         logoSave: function (p) {
           return later(function () {
             p = p || {}; demoFileN++;

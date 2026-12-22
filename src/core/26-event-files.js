@@ -4457,7 +4457,7 @@
       by.same.length ? by.same.map(function (m) { return m.name + ' ' + m.why + ': give one of them another code.'; }).join(' ') : ''].filter(Boolean);
   }
   /** The zip's name: "Logos – Stadium board, 2026-2027". */
-  function boardLogoZipName(M, L) { return boardFileSafe('Logos – ' + (L && L.board ? L.board.name : 'the board') + ', ' + str(M && M.year), 120) || 'Logos'; }
+  function boardLogoZipName(M, L) { if (L && L.all) return boardFileSafe('School logos by Shorthand, ' + str(M && M.year), 120); return boardFileSafe('Logos – ' + (L && L.board ? L.board.name : 'the board') + ', ' + str(M && M.year), 120) || 'Logos'; }
   /** The email for a sport's set: as buttonEmail ({ to, pusher, board, subject, body, missing, sent }), the set's buttons in order and its home
    * games still to come. Sent is this school year's send of this set (Messages › Notes starts with the sport's id). Never a crew name. */
   function boardSetEmail(M, s, o) {

@@ -254,6 +254,7 @@ const Api = HAS_GAS ? {
   libraryUnused() { return this.call('apiLibraryUnused', {}); },  // R-158 part 4 (2977): Clean up…'s files nothing uses  // R-158 part 1 (3079): Remove…'s trash, and its Undo  // R-158 part 1 (3077): a board button's first picture
   mediaFolders() { return this.call('apiMediaFolders', {}); },  // Q-153: each media file's Drive folder path, once per load
   logoStamps(p) { return this.call('apiLogoStamps', p || {}); },  // R-151
+  logoOrganize(p) { return this.call('apiLogoOrganize', p || {}); },  // Library › Schools › Organize logos…
   logoSave(p) { return this.call('apiLogoSave', p || {}); },
   logoFind(p) { return this.call('apiLogoFind', p || {}); },  // R-172 part 2: one school a call
   logoFindUndo(p) { return this.call('apiLogoFindUndo', p || {}); },

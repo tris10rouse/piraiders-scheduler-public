@@ -95,6 +95,11 @@ const BOARD = {
     i = document.createElement('input'); i.type = 'file'; i.hidden = true; i.accept = 'image/*,.mp4,.mov,.ppt,.pptx,.pdf'; i.dataset.change = 'bdSetFile'; i.dataset.fid = 'bd-set-file-kept';
     document.body.appendChild(i); return i;
   },
+  /** Q-172 step 3: new dates or a new school left the media no game this school year: it is out of every set, so say where it went. was: it was in one. */
+  setLeft(b, was) {
+    if (!was || C.boardSetSports(App.M, b.key).length) return;
+    UI.toast(b.label + ' plays at no game this school year now, so it left the set. It is in Settings › General › Playback Systems.', '', 9000, { label: 'Undo', run: () => Store.undoStep() });
+  },
   setItems(b, remove, mid) {
     return '<button data-act="bdSetRename" data-key="' + esc(b.key) + '" data-fid="bd-set-rename">' + icon('edit', 'ico-sm') + 'Rename…</button>' +
       '<button data-act="bdSetPlays" data-key="' + esc(b.key) + '" data-fid="bd-set-plays">' + icon('edit', 'ico-sm') + 'File it plays…</button>' +  // Q-055 (decision M)
@@ -722,7 +727,7 @@ Object.assign(Act, {
     if (t !== b.plays) Store.commit('File it plays: ' + b.label, tx => tx.patch('Board Buttons', b.key, { 'File It Plays': t }));
   },
   bdSetReplace(el) { UI.closePop(); Act.bdSetAdd({ dataset: { replace: el.dataset.key } }); },
-  bdSetRemove(el) { UI.closePop(); Act.bdDelSeason(el); },
+  bdSetRemove(el) { UI.closePop(); Act.bdDelSeason(el); UI.focusSoon('[data-fid="' + cssv('pbs-ld-' + PBS.st().setOpen + '-add') + '"]', '[data-fid="bd-set-add"]'); },  // Q-172 step 3: its card is gone
   /** Season dates…: From and To as month-day (blank = the whole school year), the rule recurring buttons already use. */
   bdSetDates(el) {
     UI.closePop(); const b = Act._bdSetBtn(el.dataset.key); if (!b) return;
@@ -739,7 +744,9 @@ Object.assign(Act, {
     if ((f && !mf) || (t && !mt)) { UI.toast('Type a month and day, like 08-15 or Aug 15.', 'err'); return; }
     UI.closeModal();
     if (mf === b.from && mt === b.to) return;
+    const was = C.boardSetSports(App.M, b.key).length;
     Store.commit('Season dates: ' + b.label, tx => tx.patch('Board Buttons', b.key, { 'Season From': mf, 'Season To': mt }));
+    BOARD.setLeft(b, was);
   },
   /** School…: both schools, or one school's home games only. */
   bdSetSchool(el) {
@@ -752,7 +759,9 @@ Object.assign(Act, {
   },
   bdSetSchoolGo(el) {
     const b = Act._bdSetBtn(el.dataset.key), v = String(($('#bdsSchool') || {}).value || ''); UI.closeModal(); if (!b || v === b.school) return;
+    const was = C.boardSetSports(App.M, b.key).length;
     Store.commit('School for ' + b.label + ': ' + (v || 'both'), tx => tx.patch('Board Buttons', b.key, { School: v }));
+    BOARD.setLeft(b, was);
   },
   /** + Add the visitor's logo (3865): a button "<school> logo" on the game, pointing at the Library's logo file (no copy). One Undo. */
   /** Q-042: one school's logo is (or isn't) in a board's logos folder this school year: one change, one Undo. */

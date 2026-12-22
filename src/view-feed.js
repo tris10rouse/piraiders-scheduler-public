@@ -253,10 +253,11 @@ const MACH = {
     // bug-check: an empty answer reads as no rows at all (never a redraw of its own: it wiped a message on the page)
     const rows = x => x ? C.machineSilentRows(x.machines || [], App.now()).map(r => r.id).concat(C.courierButtonTodo(App.M, x.machines || [], App.now().slice(0, 10), Store.work).map(r => r.id),
       C.courierHeldRows(App.M, x.machines || [], App.now()).map(r => r.id), C.engineHeldRows(App.M, x.engineHeld || [], App.now()).map(r => r.id), C.courierProblemRows(App.M, x.machines || [], App.now()).map(r => r.sub + r.id), C.engineServesNothingRows(App.M, x.machines || [], App.now()).map(r => r.sub + r.id), C.dakServesNothingRows(App.M, x.machines || [], App.now()).map(r => r.title + r.id), [((C.courierKeyRow(x.courierKey, App.now().slice(0, 10)) || {}).id || '')]).join() : '', was = rows(App.tmp.machines);  // Q-095: the key's reminder  // Q-056: a file waiting until after a game comes and goes too; Q-058: a courier failure, or its numbers changing
+    const first = !App.tmp.machines && !!$('.out-pick');  // Q-108: its quiet line waits for the first answer
     App.tmp.machines = t; App.M.machines = t.machines || [];  // Q-055: the To-do's Daktronics buttons come and go with the answer
     const need = was !== rows(t); if (need && typeof NEEDS !== 'undefined') NEEDS._d = null;
     if (typeof LOGOS !== 'undefined') LOGOS.fill();
-    if ((need || $('[data-bd-boards]') || $('[data-feed]') || $('[data-pbs-check]')) && !$('#overlay')) UI.render();  // Q-057: the Health check in the Media Router (Q-172)
+    if ((need || first || $('[data-bd-boards]') || $('[data-feed]') || $('[data-pbs-check]')) && !$('#overlay')) UI.render();  // Q-057: the Health check in the Media Router (Q-172)
   },
   /** The paired machines, or null while the first answer is on its way. */
   list() { MACH.look(); const t = App.tmp.machines; return t ? t.machines || [] : null; },

@@ -3819,6 +3819,7 @@ body.byev-boxing { user-select: none; }
 .byev-fn { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .byev-fn b { font-weight: 600; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .byev-fn span { font-size: 12px; line-height: 16px; color: var(--muted); }
+.byev-fn .out-pick { align-self: flex-start; width: auto; max-width: 100%; margin-top: var(--sp1); }
 .byev-none { font-size: 13px; line-height: 18px; padding: var(--sp1) 0; }
 .byev-dz { display: block; width: 100%; min-height: 36px; padding: var(--sp2) var(--sp3); border: 1px dashed var(--line); border-radius: var(--radius); background: none; color: var(--muted); font: inherit; font-size: 13px; line-height: 18px; text-align: center; cursor: pointer; }
 .byev-h3 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; }

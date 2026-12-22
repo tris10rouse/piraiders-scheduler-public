@@ -1,6 +1,6 @@
 // ADR: docs/adr/web-entry.md
 
-var APP_VERSION = '2.275.1';
+var APP_VERSION = '2.276.0';
 var YEAR_TABLES = ['Events', 'Assignments', 'Attendance', 'Work Log', 'Availability', 'Availability Overrides', 'Availability Reviews', 'Self Reports', 'Forms', 'Form Map', 'Publications', 'Field Trips', 'Prep Tasks', 'Messages', 'Notice States',
   'Applicants', 'Hiring Scores', 'References', 'Interview Slots', 'Room Holds', 'Hiring Checklist', 'To-do Log', 'Signups', 'Equipment', 'Skyward Hours', 'Event Files', 'Drop-offs', 'Skill Changes', 'Season Awards', 'Hype Videos'];  // 2.38.0 (R-34)  // Q-024
 var CLIENT_HIDDEN = ['District Student ID', 'Phone', 'Personal Email', 'Response Edit URL', 'Employee Number'];  // 2.27.0: Skyward's employee number (decision 780)

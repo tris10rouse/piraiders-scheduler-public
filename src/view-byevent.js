@@ -6,6 +6,23 @@
  * keyboard's way). − takes it off one system; it stays on the game. The rules are Core.byEvent*; this file only draws them and saves what they
  * return. Q-073 part 6: a drop on a sport, school, boys or girls bubble is a rule for every coming game under it (Core.byEventGroupDrop),
  * listed under the tree with Stop; its media shows on each game it reaches, "· Every <group> game". */
+/* Q-108: the Output 1, 2 or 3 choice on a piece of media at an NDI Playback Engine, here and on Sort by playback. x: a byEventItem or a
+ * byEventRules row (outputs: { <system>: n }); no ev: the whole group's. The focus id goes by name: a group's piece
+ * becomes the game's own copy, with another key, when its output is picked here. */
+const OUTS = {
+  pick(x, sys, sysName, ev) {
+    const n = x.outputs && x.outputs[sys]; if (!n) return '';
+    if (App.readOnly()) return '<span>Output ' + n + '</span>';
+    const key = ev ? x.key : x.id;
+    return '<select class="sel sm out-pick" data-change="mediaOutput" data-event="' + esc(ev) + '" data-key="' + esc(key) + '" data-sys="' + esc(sys) + '" aria-label="' + esc('Output for ' + x.label + ' on ' + sysName) + '" title="' + esc('Which output of ' + sysName + ' it plays on' + (ev && x.rule ? ', at this game only' : '')) + '" data-fid="' + esc('out-' + (ev || 'rule') + '-' + sys + '-' + (ev ? C.norm(x.label) : key)) + '">' +
+      C.MEDIA_OUTPUTS.map(v => '<option value="' + v + '"' + (v === n ? ' selected' : '') + '>Output ' + v + '</option>').join('') + '</select>';
+  },
+  /** One quiet line while something here is on Output 2 or 3 and a paired Engine can't read outputs yet. sys: '' for any system. */
+  note(items, sys) {
+    const L = MACH.list(), moved = items.some(x => Object.keys(x.outputs || {}).some(k => (!sys || k === sys) && x.outputs[k] > 1));
+    return !moved || !L || C.enginePagePlan(App.M, L).version === 3 ? '' : '<p class="muted ds-2" data-out-note>Plays on Output 1 for now. Outputs 2 and 3 start once every paired Engine is up to date.</p>';
+  }
+};
 const BYEV = {
   KIND_ICON: { still: 'image', video: 'film', slideshow: 'board', link: 'clip' },
   KIND_WORD: { still: 'Picture', video: 'Video', slideshow: 'Slideshow', link: 'Web link' },
@@ -186,15 +203,15 @@ const BYEV = {
     if (!L.length) return '';
     return '<div class="byev-rules" data-byev-rules><h3 class="byev-h3">On every coming game of a group</h3><ul class="byev-fl">' + L.map(r =>
       '<li class="byev-f" data-byev-rulerow="' + esc(r.id) + '"><span class="ef-look fk-board" role="img" aria-label="' + esc(BYEV.word(r)) + '">' + icon(BYEV.ico(r), 'ico-sm') + '</span>' +
-      '<span class="byev-fn"><b' + MEDIAGO.attr(r.keys.map(k => 'key:' + k).join('+')) + '>' + esc(r.label) + '</b><span>' + esc('Every ' + r.group.name + ' game · ' + (r.games ? 'on ' + plural(r.games, 'coming game') + ' by this rule' : 'no coming game needs it now')) + '</span></span>' +
-      (ro ? '' : '<button class="btn xs ghost" data-act="byevStop" data-id="' + esc(r.id) + '" title="Takes it off every game it reached. A game that has its own copy keeps it." data-fid="byev-stop-' + esc(r.id) + '">Stop</button>') + '</li>').join('') + '</ul></div>';
+      '<span class="byev-fn"><b' + MEDIAGO.attr(r.keys.map(k => 'key:' + k).join('+')) + '>' + esc(r.label) + '</b><span>' + esc('Every ' + r.group.name + ' game · ' + (r.games ? 'on ' + plural(r.games, 'coming game') + ' by this rule' : 'no coming game needs it now')) + '</span>' + Object.keys(r.outputs).map(k => OUTS.pick(r, k, App.M.boardByKey[k].name, '')).join('') + '</span>' +
+      (ro ? '' : '<button class="btn xs ghost" data-act="byevStop" data-id="' + esc(r.id) + '" title="Takes it off every game it reached. A game that has its own copy keeps it." data-fid="byev-stop-' + esc(r.id) + '">Stop</button>') + '</li>').join('') + '</ul>' + OUTS.note(L) + '</div>';
   },
   /** One piece of media on a system (or resting on the game): draggable, with − to take it off that system. */
   item(x, ev, sys, sysName) {
     const ro = App.readOnly();
     const rm = sys && !ro ? '<button class="icon-btn sm" data-act="byevOff" data-event="' + esc(ev) + '" data-key="' + esc(x.key) + '" data-sys="' + esc(sys) + '" aria-label="' + esc('Remove ' + x.label + ' from ' + sysName) + '" title="' + esc('Remove from ' + sysName + ' (it stays on the game)') + '" data-fid="byev-off-' + esc(sys) + '-' + esc(x.key) + '">−</button>' : '';
     return '<li class="byev-f" draggable="' + !ro + '" data-byev-media="' + esc(x.id) + '" data-byev-item="' + esc(x.key) + '"' + (x.rule ? ' data-byev-rule' : '') + '><span class="ef-look fk-board" role="img" aria-label="' + esc(BYEV.word(x)) + '">' + icon(BYEV.ico(x), 'ico-sm') + '</span>' +
-      '<span class="byev-fn"><b' + MEDIAGO.attr(x.id) + '>' + esc(x.label) + '</b><span>' + esc(BYEV.word(x) + (x.n > 1 ? ' · ' + plural(x.n, 'picture') : '') + (x.rule ? ' · Every ' + x.rule.name + ' game' : '')) + '</span></span>' + rm + '</li>';
+      '<span class="byev-fn"><b' + MEDIAGO.attr(x.id) + '>' + esc(x.label) + '</b><span>' + esc(BYEV.word(x) + (x.n > 1 ? ' · ' + plural(x.n, 'picture') : '') + (x.rule ? ' · Every ' + x.rule.name + ' game' : '')) + '</span>' + OUTS.pick(x, sys, sysName, ev) + '</span>' + rm + '</li>';
   },
   zone(zone, words) { return '<button class="byev-dz" data-act="byevPlace" data-zone="' + esc(zone) + '" data-byev-drop="' + esc(zone) + '" data-fid="byev-dz-' + esc(zone.replace(/\|/g, '-')) + '">' + esc(words) + '</button>'; },
   /** The game opened under the tree: a column per playback system, what rests on the game, and the box for every system. */
@@ -203,7 +220,7 @@ const BYEV = {
     const ev = G.ev, ro = App.readOnly();
     const cols = G.systems.map(s => '<div class="byev-sys" data-byev-sys="' + esc(s.key) + '"><div class="byev-sh"><span class="pbs-shk"><b>' + esc(s.kind) + '</b>' +
       (s.courier ? '' : '<span class="tag outline" title="No courier yet: you load it by hand">Load by hand</span>') + '</span><span>' + esc(s.name) + '</span></div>' +
-      '<ul class="byev-fl">' + (s.media.map(x => BYEV.item(x, ev.key, s.key, s.name)).join('') || '<li class="muted byev-none">Nothing here.</li>') + '</ul>' +
+      '<ul class="byev-fl">' + (s.media.map(x => BYEV.item(x, ev.key, s.key, s.name)).join('') || '<li class="muted byev-none">Nothing here.</li>') + '</ul>' + OUTS.note(s.media, s.key) +
       (ro ? '' : BYEV.zone('sys|' + ev.key + '|' + s.key, 'Drop here')) + '</div>').join('');
     const rest = G.resting.length ? '<div class="byev-rest" data-byev-rest><h3 class="byev-h3">On this game, not playing</h3><p class="muted">Kept on the game. Drag one onto a playback system to play it.</p><ul class="byev-fl">' + G.resting.map(x => BYEV.item(x, ev.key, '', '')).join('') + '</ul></div>' : '';
     const unfold = BYEV.st().unfold === ev.key && UI.inputKind !== 'key' ? ' pbs-panel unfold' : '';  // Q-075 part 2: it unfolds once (a key: just there, § 9)
@@ -507,6 +524,13 @@ Object.assign(Act, {
     UI.toast((x ? x.label : 'It') + ' is off ' + name + '.' + (left ? ' It stays on the game, not playing.' : ''), '', 6000, { label: 'Undo', run: () => Store.undoStep() });
     const z = $('[data-byev-sys="' + cssv(sys) + '"] .byev-dz'); if (z) z.focus();
   },
+  /** Q-108: a piece's output on an NDI Playback Engine: for one game, or for every game a group's media reaches (no data-event). */
+  mediaOutput(el) {
+    const d = el.dataset, n = +el.value, plan = d.event ? C.byEventOutput(App.M, d.event, d.key, d.sys, n) : C.byEventRuleOutput(App.M, d.key, d.sys, n);
+    if (!plan.ok) { UI.toast(plan.msg, 'err'); UI.render(); return; }
+    BYEV.save('Output ' + n + ': ' + plan.label, plan, d.event || ''); UI.render();
+    UI.toast(plan.label + ' plays on Output ' + n + (plan.own ? ' at this game only.' : plan.group ? ' at every ' + plan.group.name + ' game it reaches.' : '.'), '', 6000, { label: 'Undo', run: () => Store.undoStep() });
+  },
   /** Q-073 part 6: stop a group's rule: off every game it reached; a game's own copy stays. */
   byevStop(el) {
     const plan = C.byEventRuleStop(App.M, el.dataset.id);
@@ -535,7 +559,7 @@ Object.assign(Act, {
     const b = $('[data-fid="byev-clear"]'); if (b) b.focus();
   }
 });
-['byevPlace', 'byevOff', 'byevStop', 'byevRest', 'byevSelOff'].forEach(a => EDIT_ACTS.add(a));
+['mediaOutput', 'byevPlace', 'byevOff', 'byevStop', 'byevRest', 'byevSelOff'].forEach(a => EDIT_ACTS.add(a));
 /* Dragging media (from the list, or from a game's column) onto a game's bubble, a system's column or the game's box. */
 document.addEventListener('dragstart', e => {
   const el = e.target && e.target.closest && e.target.closest('[data-byev-media]'); if (!el || !BYEV.on()) return;

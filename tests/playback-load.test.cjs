@@ -14,7 +14,7 @@ function build(o = {}) {
   return C.buildModel({
     Settings: [{ Setting:'Active School Year', Value:YEAR }],
     'School Years': [{ 'School Year':YEAR, 'First Day':'2026-08-01', 'Last Day':'2027-06-01' }],
-    'Event Types': ['Volleyball','Basketball'].map(t => ({ 'Event Type':t, 'Has Opponent':true, 'Staffing Mode':'Crew' })),
+    'Event Types': ['Volleyball','Basketball'].map(t => ({ 'Event Type':t, 'Has Opponent':true, 'Staffing Mode':'Crew' })).concat({ 'Event Type':'Unstaffed', 'Staffing Mode':'Unstaffed' }),
     Venues: [{ Venue:'Test Arena' }],
     Boards: o.boards || [board('SB','Board'), board('DAK','Daktronics Playback',{Serves:'SB'}), board('NDI','NDI Playback Engine',{Serves:'SB'}), board('TRI','Switcher')],
     'Board Buttons': o.sets || [], Events: o.events || [game('G1','2026-10-01'), game('G2','2026-10-08')], 'Event Files': o.files || [],
@@ -117,4 +117,44 @@ test('an Engine loads stills on an uncovered board, not videos or slideshows', (
     files:[file('Still','G1'), file('Clip','G1',{Name:'Clip.mp4'}), file('P1','G1',{Button:'Show'}), file('P2','G1',{Button:'Show'})] });
   const w = C.playbackLoadWork(M, M.eventByKey.G1, 'NDI');
   assert.deepEqual(w.buttons.map(b => b.label), ['Still']); assert.equal(w.other, 1);
+});
+
+test('Mark all loaded on the Board leaves media put only on a Switcher, and the game’s old tick with it', () => {
+  const all = (files, more) => { const M = build({ files, events:[game('G1','2026-10-01',more)] }); return C.boardMarkAll(M, M.eventByKey.G1).map(p => p.key); };
+  const files = [file('Mine','G1'), file('Truck','G1',plays('TRI')), file('Both','G1',plays('TRI','DAK')), file('Nowhere','G1',plays())];
+  assert.deepEqual(all(files).sort(), ['Both','Mine','Nowhere']);
+  assert.deepEqual(all([file('Truck','G1',plays('TRI'))], {'Board Loaded':true}), []);
+  assert.deepEqual(all([file('Mine','G1',{'On Board':true}), file('Truck','G1',{...plays('TRI'),'On Board':true})], {'Board Loaded':true}), ['G1']);
+  assert.deepEqual(all([file('Truck','G1',plays('TRI'))], {Board:'TRI'}), ['Truck']);  // the game is the Switcher’s own work
+});
+
+test('a game’s media is fitted to the scoreboard picked on it, else its venue’s, on the page and on the server', () => {
+  const boards = [board('SB','Board',{'Picture Size':'1920x1080'}), board('SB2','Board',{Venue:'Elsewhere','Picture Size':'800x600'}), board('DAK','Daktronics Playback',{Serves:'SB'}), board('TRI','Switcher')];
+  const files = [file('Tall','G1',{'Picture Info':C.picInfoValue({ mime:'image/png', w:900, h:1600 })}), file('P1','G1',{Button:'Show'}), file('P2','G1',{Button:'Show'})];
+  const at = Board => {
+    const M = build({ boards, files, events:[game('G1','2026-10-01',{Board})] }), ev = M.eventByKey.G1, w = C.boardWorkSized(M, ev), b = w.buttons.find(x => x.key === 'Tall');
+    const size = C.eventBoardSize(M.db, M.db.Events[0]);
+    assert.deepEqual(C.boardFitWants(w.board, b).size, size);
+    return [size && size.w, b.check.fix > 0];
+  };
+  assert.deepEqual(at(''), [1920,true]);
+  assert.deepEqual(at('SB2'), [800,true]);
+  assert.deepEqual(at('DAK'), [1920,true]);
+  assert.equal(at('TRI')[0], null);
+  boards[1] = board('SB2','Board',{'Picture Size':'800x600'}); boards[2] = board('DAK','Daktronics Playback',{Serves:'SB2'});
+  assert.deepEqual(at('DAK'), [800,true]);  // the scoreboard that system serves, not the venue’s first
+  const M = build({ boards, files }); assert.equal(C.playbackLoadWork(M, M.eventByKey.G1, 'DAK'), null);
+  const L = build({ files, boards:[board('SB','Board',{'Picture Size':'1920x1080'}), board('DAK','Daktronics Playback')] });
+  assert.equal(C.playbackLoadWork(L, L.eventByKey.G1, 'DAK').fix, 1);  // To load says so before the media is opened
+  assert.equal(C.boardWork(M, M.eventByKey.G1).board, null);  // the Board is as before
+});
+
+test('Unstaffed events are listed at any venue, cancelled ones too, and load with their scoreboard', () => {
+  const un = (key, date, more) => game(key, date, {'Event Type':'Unstaffed','Home School':'','Away School':'',...more});
+  const M = build({ events:[un('U1','2026-10-03'), un('U2','2026-09-01'), un('U3','2026-10-05',{Venue:''}), un('U4','2026-10-06',{Cancelled:true}), un('U5','2026-09-05'), game('G1','2026-10-01')],
+    files:[file('Drums','U1'), file('S1','U1',{Button:'Show'}), file('S2','U1',{Button:'Show'})] });
+  const U = C.playbackUnstaffed(M);
+  assert.deepEqual([keys(U.coming), keys(U.past)], [['U1','U3','U4'], ['U5','U2']]);
+  const x = C.playbackLoad(M, 'DAK')[0].games.find(g => g.ev.key === 'U1');
+  assert.deepEqual([x.work.dak, x.work.own], [1,2]);  // the slideshow is edited there, never loaded
 });

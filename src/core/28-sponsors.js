@@ -1975,11 +1975,19 @@
     }
     return out.join(' · ');
   }
-  /** Mark all loaded (3074): every board file of the game On Board, and the old event-wide tick off (the buttons say it now), as patches. */
+  /** Q-172 step 4: he put this piece only on a Switcher or Replay, so it is loaded there by hand, never with the scoreboard's. A game pinned to
+   * a Switcher or Replay is that system's own work: nothing on it is set apart. */
+  function boardByHandOnly(M, ev, b) {
+    var own = ev && ev.boardKey && M.boardByKey ? M.boardByKey[ev.boardKey] : null; if (own && boardIsMachine(own) && !boardHasCourier(own)) return false;
+    var p = mediaPlaysOn(M, ev, b);
+    return p.picked && p.keys.length > 0 && p.keys.every(function (k) { return !boardHasCourier(M.boardByKey[k]); });
+  }
+  /** Mark all loaded (3074): every board file of the game On Board, and the old event-wide tick off (the buttons say it now), as patches.
+   * Q-172 step 4: media put only on a Switcher or Replay is left as it is. */
   function boardMarkAll(M, ev) {
-    var w = boardWork(M, ev), out = [];
-    w.buttons.forEach(function (b) { if (!b.slideshow) b.files.forEach(function (f) { if (!bool(f.row['On Board'])) out.push({ table: 'Event Files', key: f.key, fields: { 'On Board': true } }); }); });
-    if (ev && ev.boardLoaded) out.push({ table: 'Events', key: ev.key, fields: { 'Board Loaded': false } });
+    var w = boardWork(M, ev), out = [], byHand = false;
+    w.buttons.forEach(function (b) { if (b.slideshow) return; if (!b.onBoard && boardByHandOnly(M, ev, b)) { byHand = true; return; } b.files.forEach(function (f) { if (!bool(f.row['On Board'])) out.push({ table: 'Event Files', key: f.key, fields: { 'On Board': true } }); }); });
+    if (ev && ev.boardLoaded && !byHand) out.push({ table: 'Events', key: ev.key, fields: { 'Board Loaded': false } });
     return out;
   }
   /* R-158 part 1 (scope step 3; first scope part 1 steps 1–7): Library › Media in two panes. The left pane's rows (mediaGames) and the

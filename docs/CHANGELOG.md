@@ -1,3 +1,7 @@
+## [2.282.0] – 2026-12-22
+
+**For you:** Game day is a new page made for your phone: one page for tonight's event. Tap each student as they arrive, fill an open seat, tick the media as it is loaded, follow the run of show with one big Next button, and write down problems. Once the event is over, the same page takes you through attendance, hours, the gear check and notes for next time, and those notes show at the top of the next event of the same kind. On a phone the app opens there by itself from 3 hours before call until the event is over. It is also in the menu, and Today has a line to it on the day.
+
 ## [2.281.0] – 2026-12-22
 
 **For you:** Students’ shifts can go on their own calendars and move or disappear when the schedule changes, with an email the day before they work. Both are off until you turn them on in Settings › Crews › Shifts on calendars. Send me a test there goes only to you.

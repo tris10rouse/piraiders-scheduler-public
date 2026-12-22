@@ -1,6 +1,6 @@
 // ADR: docs/adr/web-entry.md
 
-var APP_VERSION = '2.279.0';
+var APP_VERSION = '2.281.0';
 var YEAR_TABLES = ['Events', 'Assignments', 'Attendance', 'Work Log', 'Availability', 'Availability Overrides', 'Availability Reviews', 'Self Reports', 'Forms', 'Form Map', 'Publications', 'Field Trips', 'Prep Tasks', 'Messages', 'Notice States',
   'Applicants', 'Hiring Scores', 'References', 'Interview Slots', 'Room Holds', 'Hiring Checklist', 'To-do Log', 'Signups', 'Equipment', 'Skyward Hours', 'Event Files', 'Drop-offs', 'Skill Changes', 'Season Awards', 'Hype Videos'];  // 2.38.0 (R-34)  // Q-024
 var CLIENT_HIDDEN = ['District Student ID', 'Phone', 'Personal Email', 'Response Edit URL', 'Employee Number'];  // 2.27.0: Skyward's employee number (decision 780)
@@ -358,6 +358,7 @@ function apiSave(payload) {
     if (changed(Core.WEEKLY_KEYS)) { try { weekly.push(weeklySchedule_(Core.settingsMap(db)).message); } catch (e) { weekly.push('Saved, but the weekly email schedule could not be changed: ' + e.message); } }
     if (changed(Core.PICKUP_KEYS)) { try { weekly.push(pickupSchedule_(Core.settingsMap(db)).message); } catch (e) { weekly.push('Saved, but the AV teachers’ email schedule could not be changed: ' + e.message); } }  // 2.58.0 (R-82)
     if (changed(Core.IND_REMIND_KEYS)) { try { weekly.push(indRemindSchedule_(Core.settingsMap(db)).message); } catch (e) { weekly.push('Saved, but the filmer reminders’ schedule couldn’t be changed: ' + e.message); } }  // Q-103
+    if (changed(Core.SHIFT_CAL_KEYS)) { try { weekly.push(shiftCalSchedule_(Core.settingsMap(db)).message); } catch (e) { weekly.push('Saved, but the hourly run for shifts on calendars couldn’t be changed: ' + e.message); } }
     if (changed(Core.REMINDER_KEYS)) { try { weekly.push(reminderSchedule_(Core.settingsMap(db)).message); } catch (e) { weekly.push('Saved, but the reminder schedule could not be changed: ' + e.message); } }
     weekly = weekly.filter(Boolean).join(' ');
     return Object.assign(viewFor_(db, payload.year), { savedCount: res.log.length, batch: res.batch, weekly: weekly, warning: logged ? '' : 'Saved, but the Change Log could not be written.' });

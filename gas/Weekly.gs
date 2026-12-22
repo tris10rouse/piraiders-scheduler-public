@@ -13,9 +13,9 @@
 
 /* Script properties: PR_TIMED_JOBS = {trigger id: job name}; PR_WEEKLY_LAST = the last send, test or failure (the status line);
  * PR_WEEKLY_SENT = when the schedule last sent (only scheduled sends; the once-a-day guard); PR_WEEKLY_SCHED = 'Monday|6'. */
-var TIMED_JOBS = { weekly: function (e) { return weeklyRun_(e); }, reminder: function (e) { return reminderRun_(e); }, pickup: function (e) { return pickupRun_(e); }, indremind: function (e) { return indRemindRun_(e); }, feed: function () { return feedTimed_(); } };  // 2.58.0 (R-82): the AV teachers' email; R-176 part 1b: the Broadcast Engine's decks (gas/Feed.gs)
+var TIMED_JOBS = { weekly: function (e) { return weeklyRun_(e); }, reminder: function (e) { return reminderRun_(e); }, pickup: function (e) { return pickupRun_(e); }, indremind: function (e) { return indRemindRun_(e); }, feed: function () { return feedTimed_(); }, shiftcal: function () { return shiftCalRun_(); } };  // 2.58.0 (R-82): the AV teachers' email; R-176 part 1b: the Broadcast Engine's decks (gas/Feed.gs)
 /* 2.10.1: each job keeps its own weekly trigger. PR_<JOB>_SCHED = 'Monday|6' for the one now in Google. */
-var JOB_SCHED_PROP = { weekly: 'PR_WEEKLY_SCHED', reminder: 'PR_REMINDER_SCHED', pickup: 'PR_PICKUP_SCHED', indremind: 'PR_INDREMIND_SCHED' };  // Q-103: the filmer reminders run every day (want.daily)
+var JOB_SCHED_PROP = { weekly: 'PR_WEEKLY_SCHED', reminder: 'PR_REMINDER_SCHED', pickup: 'PR_PICKUP_SCHED', indremind: 'PR_INDREMIND_SCHED', shiftcal: 'PR_SHIFTCAL_SCHED' };  // Q-103: the filmer reminders run every day (want.daily)
 
 /** The starter's scheduled run: works out which job this trigger belongs to and runs it. */
 function timedRun_(e) {
@@ -40,9 +40,9 @@ function jobTriggers_(job) {
 }
 function weeklyTriggers_() { return jobTriggers_('weekly'); }
 
-/** Make one job's weekly trigger match: want = {dayName, hour}, {daily: true, hour} (Q-103) or null (off). Returns {on, changed}. */
+/** Make one job's trigger match: want = {dayName, hour}, {daily: true, hour} (Q-103), {hourly: true} or null (off). Returns {on, changed}. */
 function jobSchedule_(job, want) {
-  var key = want ? (want.daily ? 'daily' : want.dayName) + '|' + want.hour : '', have = jobTriggers_(job), prop = JOB_SCHED_PROP[job];
+  var key = want ? want.hourly ? 'hourly' : (want.daily ? 'daily' : want.dayName) + '|' + want.hour : '', have = jobTriggers_(job), prop = JOB_SCHED_PROP[job];
   if (key && have.length === 1 && weeklyProp_(prop) === key) return { on: true, changed: false };
   if (!key && !have.length) { weeklySetProp_(prop, null); return { on: false, changed: false }; }
   var jobs = weeklyProp_('PR_TIMED_JOBS') || {}, live = {};
@@ -50,7 +50,7 @@ function jobSchedule_(job, want) {
   Object.keys(jobs).forEach(function (id) { if (!live[id]) delete jobs[id]; });  // triggers deleted by hand in Apps Script
   have.forEach(function (t) { var id = typeof t.getUniqueId === 'function' ? String(t.getUniqueId()) : ''; delete jobs[id]; ScriptApp.deleteTrigger(t); });
   if (!key) { weeklySetProp_('PR_TIMED_JOBS', jobs); weeklySetProp_(prop, null); return { on: false, changed: true }; }
-  var tb = ScriptApp.newTrigger('timedRun_').timeBased(), t = (want.daily ? tb.everyDays(1) : tb.onWeekDay(ScriptApp.WeekDay[want.dayName.toUpperCase()])).atHour(want.hour).create();
+  var tb = ScriptApp.newTrigger('timedRun_').timeBased(), t = want.hourly ? tb.everyHours(1).create() : (want.daily ? tb.everyDays(1) : tb.onWeekDay(ScriptApp.WeekDay[want.dayName.toUpperCase()])).atHour(want.hour).create();
   if (t && typeof t.getUniqueId === 'function') jobs[String(t.getUniqueId())] = job;
   weeklySetProp_('PR_TIMED_JOBS', jobs); weeklySetProp_(prop, key);
   return { on: true, changed: true };

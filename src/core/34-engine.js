@@ -469,6 +469,14 @@
     return out;
   }
   /* ---- Q-073 part 7 (catalog version 2, agreed with the Engine Dec 4: its docs/design/EVENT_CATALOG_2.md, copied to docs/engine/) ---- */
+  /* ---- Q-108 (catalog version 3, docs/engine/EVENT_CATALOG_3.md): version 2 with each selection's output, 1, 2 or 3, on the catalog entry only:
+   * never in the identity, the source token, a manifest or a fingerprint, so another output prepares nothing again. ---- */
+  function engineCatalogContract(version) { return version === 3 ? ENGINE_CATALOG_3 : version === 2 ? ENGINE_CATALOG_2 : ENGINE_CONTRACT.catalog; }
+  /** A catalog entry with its output just after targetBoardKey. */
+  function engineEntryOutput(en, n) {
+    var o = {}; Object.keys(en).forEach(function (k) { if (k === 'output') return; o[k] = en[k]; if (k === 'targetBoardKey') o.output = n; });
+    return o;
+  }
   var ENGINE_CAPS_CONTRACT = 'piraiders-engine-capabilities/1';
   /** Section 5: a machine's capabilities file (From Engine/<installationId>/capabilities.json), text or bytes, checked against its pairing.
    * o: { installationId, key: { keyId, secret (bytes) } }. → { ok, catalogs: [contract versions], why }. A file that fails its mac, or is
@@ -507,12 +515,12 @@
    * → { schoolYear, events: [{ eventKey, event (the catalog block), selections }], omitted: [eventKey] (over 14 days ago: never tombstoned, 5.4),
    *    refused: [{ eventKey, selectionId, why }] (over a label, name or count bound: the publisher logs it and publishes the rest) }.
    * A selection: { selectionId, identityTuple, origin, event, board, button, sourceTicks, rows: [{ occurrenceKey, fileKey, sourceName, lineage,
-   * driveId, link }], unresolved, labelShared }. Rows are in the order he sees on the Board tab (natural by name, then File Key; decision 3467). */
+   * driveId, link }], unresolved, output (Q-108: 1, 2 or 3; only version 3 sends it), labelShared }. Rows are in the order he sees on the Board tab (natural by name, then File Key; decision 3467). */
   function engineSelections(M, o) {
     o = o || {}; var localOf = o.localOf, L = ENGINE_LIMITS, year = M.year, out = { schoolYear: year, events: [], omitted: [], refused: [] }, served = Array.isArray(o.boards) ? o.boards : null;
-    // Q-073 part 7: o.plan (engineCatalogPlan's) at version 2: each media on the Engine systems it plays on, the group rules too; no served filter
-    var v2 = !!(o.plan && o.plan.version === 2), engKeys = v2 ? (o.plan.systems || []).map(function (s) { return s.systemKey; }) : [], rules = v2 ? byEventRuleList(M) : [];
-    if (v2) { out.version = 2; served = null; }
+    // Q-073 part 7: o.plan (engineCatalogPlan's) at version 2 or 3: each media on the Engine systems it plays on, the group rules too; no served filter
+    var v2 = !!(o.plan && o.plan.version >= 2), engKeys = v2 ? (o.plan.systems || []).map(function (s) { return s.systemKey; }) : [], rules = v2 ? byEventRuleList(M) : [];
+    if (v2) { out.version = o.plan.version; served = null; }
     var all = (M.events || []).concat(M.boardEvents || []).filter(function (ev) { return !ev.old; })
       .sort(function (a, b) { return (a.startDT || a.date).localeCompare(b.startDT || b.date) || a.key.localeCompare(b.key); });
     var now = str(M.now).slice(0, 16);
@@ -548,7 +556,7 @@
         byLabel[k] = { label: x.label, norm: k, files: x.files.slice(), rule: true }; groups.push(byLabel[k]);
       });
       groups.forEach(function (g) {
-        var targets = targetsOf(g.files);
+        var targets = targetsOf(g.files), all = g.files;
         // Q-078: a slideshow's own link (or a copy of it) beside the pictures drawn from it is left out, so the set publishes complete
         var decks = {}; g.files.forEach(function (f) { var l = engineLineage(f.row.Data); if (l) decks[l.deckDriveId] = 1; });
         g.files = g.files.filter(function (f) { return engineLineage(f.row.Data) || !decks[str(f.row['Drive ID'])]; });
@@ -559,7 +567,7 @@
             board: { boardKey: tk || null, displayName: tk ? (v2 ? nameOf(tk) : bd ? bd.name : null) : null },
             button: { origin: 'event', displayLabel: g.label, normalizedLabel: g.norm, templateButtonKey: null },
             sourceTicks: { onBoardAll: g.files.every(function (f) { return bool(f.row['On Board']); }), eventBoardLoaded: !!ev.boardLoaded, loadedForYear: null },
-            unresolved: !tk,
+            unresolved: !tk, output: tk && engKeys.indexOf(tk) >= 0 ? mediaOutput(all, tk) : 1,
             rows: engineEventRows(g.files) });
         });
       });
@@ -572,7 +580,7 @@
           board: { boardKey: tk, displayName: sb ? sb.name : null },
           button: { origin: 'season', displayLabel: b.label, normalizedLabel: norm(b.label), templateButtonKey: b.key },
           sourceTicks: { onBoardAll: null, eventBoardLoaded: !!ev.boardLoaded, loadedForYear: b.loadedFor === year },
-          unresolved: false,
+          unresolved: false, output: 1,
           rows: b.driveId || str(b.row.Link) ? [{ occurrenceKey: b.key, fileKey: null, sourceName: b.name || b.label, lineage: null, driveId: b.driveId, link: str(b.row.Link) }] : [] });
         });
       });
@@ -692,10 +700,11 @@
    * ctx.leftOut(n), when given, gets how many (Q-068). Over its bounds it throws, and the previous catalog stays (5.6). */
   function engineCatalog(sels, ctx) {
     ctx = ctx || {}; var entries = ctx.entries || {}, now = str(ctx.now).slice(0, 16), byKey = {}, events = [];
-    // Q-073 part 7: ctx.plan at version 2 (section 2): systems, each event's playbackSystems, and the membership rule of 2.4. The selections
+    // Q-073 part 7: ctx.plan at version 2 or 3 (section 2): systems, each event's playbackSystems, and the membership rule of 2.4. The selections
     // must be built for the same version (engineSelections' plan); an event block of the other version (a tombstone's) is brought to this one.
-    var v2 = !!(ctx.plan && ctx.plan.version === 2), engKeys = v2 ? (ctx.plan.systems || []).map(function (s) { return s.systemKey; }) : [];
-    if (v2 !== (sels.version === 2)) throw new Error('the selections are of the other catalog version');
+    var version = (ctx.plan && ctx.plan.version) || 1, v2 = version >= 2, engKeys = v2 ? (ctx.plan.systems || []).map(function (s) { return s.systemKey; }) : [];
+    if (version !== (sels.version || 1)) throw new Error('the selections are of the other catalog version');
+    var entry = function (en, shared, n) { en = Object.assign({}, en, { labelShared: shared }); return version === 3 ? engineEntryOutput(en, n) : en; };
     var block = function (ev) {
       var b = {}; Object.keys(ev).forEach(function (k) {
         if (k === 'playbackSystems') return;
@@ -706,14 +715,14 @@
     };
     (sels.events || []).forEach(function (e) {
       var ce = Object.assign(block(e.event), { selections: [] }); byKey[e.eventKey] = ce; events.push(ce);
-      e.selections.forEach(function (s) { var en = entries[s.selectionId]; if (en) ce.selections.push(Object.assign({}, en, { labelShared: !!s.labelShared })); });
+      e.selections.forEach(function (s) { var en = entries[s.selectionId]; if (en) ce.selections.push(entry(en, !!s.labelShared, s.output || 1)); });
     });
     (ctx.tombstones || []).forEach(function (t) {
       if (!t || !t.entry || addDays(str(t.removedAt).slice(0, 10), ENGINE_KEEP_DAYS) + str(t.removedAt).slice(10, 16) <= now) return;
       if ((sels.omitted || []).indexOf(t.eventKey) >= 0) return;
       var ce = byKey[t.eventKey];
       if (!ce) { if (!t.event) return; ce = byKey[t.eventKey] = Object.assign(block(t.event), { selections: [] }); events.push(ce); }
-      if (!ce.selections.some(function (x) { return x.selectionId === t.entry.selectionId; })) ce.selections.push(Object.assign({}, t.entry, { labelShared: false }));
+      if (!ce.selections.some(function (x) { return x.selectionId === t.entry.selectionId; })) ce.selections.push(entry(t.entry, false, 1));
     });
     // Q-068: an event-origin entry is listed only while its board is the event's board now (5.4). One made before the board was set or
     // changed (its tombstone) would fail the Engine's receipt check for the whole catalog. Its manifest and current.json stay on Drive.
@@ -735,7 +744,7 @@
     if (events.length > ENGINE_LIMITS.events) throw new Error('over ' + ENGINE_LIMITS.events + ' events');
     var nSel = events.reduce(function (a, ce) { return a + ce.selections.length; }, 0);
     if (nSel > ENGINE_LIMITS.catalogSelections) throw new Error('over ' + ENGINE_LIMITS.catalogSelections + ' selections in one catalog: the previous catalog stays');
-    var cat = { contractVersion: v2 ? ENGINE_CATALOG_2 : ENGINE_CONTRACT.catalog, feedId: ctx.feedId, epoch: ctx.epoch, catalogSequence: ctx.catalogSequence, generatedAt: ctx.generatedAt,
+    var cat = { contractVersion: engineCatalogContract(version), feedId: ctx.feedId, epoch: ctx.epoch, catalogSequence: ctx.catalogSequence, generatedAt: ctx.generatedAt,
       sourceVersion: ctx.sourceVersion || VERSION, schoolYear: sels.schoolYear, events: events };
     if (v2) {
       var sys = (ctx.plan.systems || []).map(function (s) { return { systemKey: s.systemKey, displayName: s.displayName, installationIds: s.installationIds.slice() }; });
@@ -1894,12 +1903,11 @@
   function engineServesNothingRows(M, machines, now) {
     var out = []; if (!M || M.readOnly) return out;
     var L = (machines || []).filter(Boolean), today = dayOf(now), boards = boardScoreboardsInUse(M).length, at = 'its row in Settings › General › Playback Systems';
-    var paired = L.filter(function (m) { return m.paired; }), caps = {};
-    paired.forEach(function (m) { caps[str(m.id)] = m.catalog2 ? [ENGINE_CATALOG_2] : []; });
-    var plan = engineCatalogPlan(M, paired.map(function (m) { return { id: str(m.id), board: str(m.board) }; }), caps), inPlan = {};
+    var paired = L.filter(function (m) { return m.paired; });
+    var plan = enginePagePlan(M, paired), inPlan = {};
     plan.systems.forEach(function (x) { x.installationIds.forEach(function (id) { inPlan[id] = 1; }); });
     var nameOf = function (m) { var b = M.boardByKey ? M.boardByKey[str(m.board)] : null; return str(m.name) || (b ? b.name : '') || 'its machine'; };
-    var held = {}, v2 = plan.version === 2;
+    var held = {}, v2 = plan.version >= 2;
     var inUse = function (keys) {  // Q-096 review 5: only a scoreboard row in use is sent anything (boardScoreboardsInUse's rule): a stale tick on an unticked row counts for nothing
       return keys.filter(function (k) { var x = M.boardByKey ? M.boardByKey[k] : null; return !!x && x.kind === 'Board' && x.active !== false; });
     };

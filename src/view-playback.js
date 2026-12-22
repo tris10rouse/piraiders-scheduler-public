@@ -67,7 +67,7 @@ const PBS = {
     const ro = App.readOnly();
     const rm = sys && !ro ? '<button class="icon-btn sm" data-act="pbsOff" data-event="' + esc(ev) + '" data-key="' + esc(x.key) + '" data-sys="' + esc(sys) + '" aria-label="' + esc('Remove ' + x.label + ' from ' + sysName) + '" title="' + esc('Remove from ' + sysName + ' (it stays on the game)') + '" data-fid="pbs-off-' + esc(sys) + '-' + esc(x.key) + '">−</button>' : '';
     return '<li class="byev-f" draggable="' + !ro + '" data-pbs-media="' + esc(x.id) + '" data-pbs-item="' + esc(x.key) + '"><span class="ef-look fk-board" role="img" aria-label="' + esc(BYEV.word(x)) + '">' + icon(BYEV.ico(x), 'ico-sm') + '</span>' +
-      '<span class="byev-fn"><b' + MEDIAGO.attr(x.id) + '>' + esc(x.label) + '</b><span>' + esc(BYEV.word(x) + (x.n > 1 ? ' · ' + plural(x.n, 'picture') : '') + (x.rule ? ' · Every ' + x.rule.name + ' game' : '')) + '</span></span>' + rm + '</li>';
+      '<span class="byev-fn"><b' + MEDIAGO.attr(x.id) + '>' + esc(x.label) + '</b><span>' + esc(BYEV.word(x) + (x.n > 1 ? ' · ' + plural(x.n, 'picture') : '') + (x.rule ? ' · Every ' + x.rule.name + ' game' : '')) + '</span>' + OUTS.pick(x, sys, sysName, ev) + '</span>' + rm + '</li>';
   },
   zone(zone, words, extra) { return '<button class="byev-dz" data-act="pbsPlace" data-zone="' + esc(zone) + '" data-pbs-drop="' + esc(zone) + '" data-fid="pbs-dz-' + esc(zone.replace(/\|/g, '-')) + '"' + (extra || '') + '>' + esc(words) + '</button>'; },
   /** A system unfolded: its head (kind, name, venue, health, Pair…), its game days and what is on it for the coming games, and its drop box. */
@@ -262,7 +262,7 @@ const PBS = {
     const ev = G.ev, ro = App.readOnly();
     const cols = G.systems.map(s => '<div class="byev-sys" data-pbs-col="' + esc(s.key) + '"><div class="byev-sh pbs-sh"><span class="pbs-shk"><span class="pbs-c sm" aria-hidden="true">' + icon(PBS.KIND_ICON[s.kind] || 'screen') + '</span><b>' + esc(s.kind) + '</b>' +
       (s.courier ? '' : '<span class="tag outline" title="No courier yet: you load it by hand" data-pbs-byhand>Load by hand</span>') + '</span><span data-pbs-sysname>' + esc(s.name) + '</span></div>' +  // Q-150: Load by hand beside the kind, the name under it (as By event), so the Drop here boxes line up
-      '<ul class="byev-fl">' + (s.media.map(x => PBS.item(x, ev.key, s.key, s.name)).join('') || '<li class="muted byev-none">Nothing here.</li>') + '</ul>' +
+      '<ul class="byev-fl">' + (s.media.map(x => PBS.item(x, ev.key, s.key, s.name)).join('') || '<li class="muted byev-none">Nothing here.</li>') + '</ul>' + OUTS.note(s.media, s.key) +
       (ro ? '' : PBS.zone('sys|' + ev.key + '|' + s.key, 'Drop here')) + '</div>').join('');
     const rest = G.resting.length ? '<div class="byev-rest" data-pbs-rest><h3 class="byev-h3">On this game, not playing</h3><p class="muted">Kept on the game. Drag one onto a playback system to play it.</p><ul class="byev-fl">' + G.resting.map(x => PBS.item(x, ev.key, '', '')).join('') + '</ul></div>' : '';
     return '<section class="panel pbs-panel' + PBS.unfold('game:' + ev.key) + '" data-pbs-game="' + esc(ev.key) + '" aria-label="' + esc(ev.name) + '"><div class="panel-b stack" style="gap:12px">' +

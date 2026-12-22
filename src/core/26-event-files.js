@@ -942,12 +942,12 @@
    * Today › Needs you count the same rows. */
   function boardScoreboardsInUse(M) { return (M && M.boards || []).filter(function (b) { return b.kind === 'Board' && b.active !== false; }); }
   /* Q-096 review: catalog version 2's plan reaches the page too (moved from 34-engine.js, unchanged), so Today › Needs you decides by the server's rule. */
-  var ENGINE_SYSTEM_KIND = 'NDI Playback Engine', ENGINE_CATALOG_2 = 'piraiders-event-catalog/2';
+  var ENGINE_SYSTEM_KIND = 'NDI Playback Engine', ENGINE_CATALOG_2 = 'piraiders-event-catalog/2', ENGINE_CATALOG_3 = 'piraiders-event-catalog/3';
   var ENGINE_LEAF_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
   /** Section 2.2 and 5: which catalog version to publish, and its systems list. machines: the paired machines [{ id, board (its row's key) }];
-   * caps: { <installationId>: [catalog versions its valid capabilities file lists] }. → { version: 1 or 2, systems: [{ systemKey,
+   * caps: { <installationId>: [catalog versions its valid capabilities file lists] }. → { version: 1, 2 or 3, systems: [{ systemKey,
    * displayName, installationIds }] } (every NDI Playback Engine row, by key). Version 2 only once every machine paired on an NDI Playback
-   * Engine row says it reads version 2; none paired: version 1, as before. */
+   * Engine row says it reads version 2; none paired: version 1, as before. Version 3 (Q-108, docs/engine/EVENT_CATALOG_3.md section 5) the same way. */
   function engineCatalogPlan(M, machines, caps) {
     caps = caps || {}; var once = {};  // bug-check: a key on two rows is one system (a key listed twice fails the whole catalog); the first row wins
     var rows = (M && M.boards || []).filter(function (b) { if (boardKindOf(b.kind) !== ENGINE_SYSTEM_KIND || once[b.key]) return false; once[b.key] = 1; return true; }).sort(function (a, b) { return a.key < b.key ? -1 : a.key > b.key ? 1 : 0; });
@@ -956,8 +956,14 @@
       return { systemKey: b.key, displayName: b.name, installationIds: ids.sort().slice(0, 8) };
     });
     var eng = []; systems.forEach(function (s) { s.installationIds.forEach(function (id) { if (eng.indexOf(id) < 0) eng.push(id); }); });
-    var v2 = eng.length > 0 && eng.every(function (id) { return (caps[id] || []).indexOf(ENGINE_CATALOG_2) >= 0; });
-    return { version: v2 ? 2 : 1, systems: systems };
+    var all = function (v) { return eng.length > 0 && eng.every(function (id) { return (caps[id] || []).indexOf(v) >= 0; }); };
+    return { version: all(ENGINE_CATALOG_3) ? 3 : all(ENGINE_CATALOG_2) ? 2 : 1, systems: systems };
+  }
+  /** Q-108: the same plan on the page, from the machines apiMachines lists (paired; catalog2, catalog3: what its signed file says it reads). */
+  function enginePagePlan(M, machines) {
+    var caps = {}, L = (machines || []).filter(function (m) { return m && m.paired; });
+    L.forEach(function (m) { caps[str(m.id)] = [].concat(m.catalog2 ? ENGINE_CATALOG_2 : [], m.catalog3 ? ENGINE_CATALOG_3 : []); });
+    return engineCatalogPlan(M, L.map(function (m) { return { id: str(m.id), board: str(m.board) }; }), caps);
   }
   /* Q-096 review 3: moved from 34-engine.js unchanged, so the page reads the version 1 catalog's boards by the server's rule. */
   /** Q-069: the boards the Engine is sent. machines: [{ id, board (its Playback machine row's key, or ''), engine (it runs the Engine) }].
@@ -1156,6 +1162,32 @@
     else o[MEDIA_PLAYS_KEY] = (keys || []).map(str).filter(function (k) { if (!k || seen[k]) return false; seen[k] = 1; return true; });
     return Object.keys(o).length ? JSON.stringify(o) : '';
   }
+  /* ---- Q-108 (docs/engine/EVENT_CATALOG_3.md): which of an NDI Playback Engine's three outputs a piece of media plays on. Kept per system in the
+   * row's Data under MEDIA_OUTPUTS_KEY ({ <system key>: 2 or 3 }); nothing kept is Output 1, so media from before plays where it did. */
+  var MEDIA_OUTPUTS_KEY = 'piraiders.outputs', MEDIA_OUTPUTS = [1, 2, 3];
+  function mediaOutputsKept(data) {
+    var v = boardDataObj(data)[MEDIA_OUTPUTS_KEY], out = Object.create(null); if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+    Object.keys(v).forEach(function (k) { if (MEDIA_OUTPUTS.indexOf(v[k]) >= 0) out[k] = v[k]; });
+    return out;
+  }
+  /** The output one button (files: its rows) plays on at a system. Of two numbers kept under one button the lowest wins; a row that keeps none
+   * (a picture added later) goes with the others. */
+  function mediaOutput(files, sys) {
+    var L = (files || []).map(function (f) { return mediaOutputsKept(f.row && f.row.Data)[str(sys)]; }).filter(Boolean);
+    return L.length ? Math.min.apply(null, L) : 1;
+  }
+  /** A row's Data with its output on one system (every other key kept). Output 1 keeps nothing. */
+  function mediaOutputData(data, sys, n) {
+    var o = boardDataObj(data), v = mediaOutputsKept(data);
+    if (n === 1) delete v[str(sys)]; else v[str(sys)] = n;
+    if (Object.keys(v).length) o[MEDIA_OUTPUTS_KEY] = Object.assign({}, v); else delete o[MEDIA_OUTPUTS_KEY];
+    return Object.keys(o).length ? JSON.stringify(o) : '';
+  }
+  /** { <NDI Playback Engine system>: 1, 2 or 3 } of the systems a piece plays on (keys: mediaPlaysOn's). */
+  function mediaOutputsOn(M, files, keys) {
+    var out = {}; (keys || []).forEach(function (k) { var s = M.boardByKey ? M.boardByKey[k] : null; if (s && boardKindOf(s.kind) === ENGINE_SYSTEM_KIND) out[k] = mediaOutput(files, k); });
+    return out;
+  }
   /** Q-073 part 4: the playback systems a piece of media on a game plays on. b: a boardWork button (or one eventFiles item). What he dragged
    * wins (only systems the game has and that can play it); else every system at the venue with a courier that can play its kind.
    * → { keys: [system keys, by key], picked: he dragged it, kind }. */
@@ -1247,7 +1279,7 @@
   /** One piece of media on one game, for the screen: { key (its button's key), label, kind, on (system keys), picked, keys (its rows) }. */
   function byEventItem(M, ev, b) {
     var p = mediaPlaysOn(M, ev, b);
-    return { key: b.key, id: byEventMediaId(b), ids: byEventIds(b), label: str(b.label), kind: p.kind, on: p.keys, picked: p.picked, keys: b.keys.slice(), n: b.files.length };
+    return { key: b.key, id: byEventMediaId(b), ids: byEventIds(b), label: str(b.label), kind: p.kind, on: p.keys, outputs: mediaOutputsOn(M, b.files, p.keys), picked: p.picked, keys: b.keys.slice(), n: b.files.length };
   }
   /** The games By event shows: this school year's games and events (crew, independent filming and Unstaffed; not cancelled, never a JV, away
    * or neutral-site game) at a place with playback systems, by date. o.past: include games before today. → [{ key, date, name, past, sport,
@@ -1504,7 +1536,7 @@
   /** A copy's Data: the Engine's lineage stays with the original (bug-check: its attachment key names that game's deck; two games sharing it
    * stop the deck's live redraw), as Add to other events… never copied Data; every other key comes along. */
   function byEventCopyData(data) {
-    var o = boardDataObj(data); delete o['piraiders.lineage']; delete o[MEDIA_PLAYS_KEY]; delete o[MEDIA_GROUP_KEY];
+    var o = boardDataObj(data); delete o['piraiders.lineage']; delete o[MEDIA_PLAYS_KEY]; delete o[MEDIA_OUTPUTS_KEY]; delete o[MEDIA_GROUP_KEY];
     if (typeof o[SLIDESHOW_KEY] === 'string') o[SLIDESHOW_VIA_KEY] = true;
     return Object.keys(o).length ? JSON.stringify(o) : '';
   }
@@ -1520,6 +1552,32 @@
     if (here.rule) return byEventRuleOwn(G, here, here.on.filter(function (k) { return k !== str(sys); }), { ok: false, msg: '', add: [], patch: [], label: here.label });  // Q-073 part 6
     var rowOf = function (k) { return (M.db['Event Files'] || []).filter(function (r) { return str(r['File Key']) === k; })[0]; };
     return { ok: true, msg: '', patch: byEventPlaysPatch(rowOf, here.keys, here.on.filter(function (k) { return k !== str(sys); })) };
+  }
+  /** Q-108: a piece on a game plays on Output n (1, 2 or 3) of an NDI Playback Engine. A group rule's media becomes this game's own copy, as − does;
+   * the rule and its other games keep theirs (byEventRuleOutput changes those). → { ok, msg, add, patch, label, own (it made the copy) }. */
+  function byEventOutput(M, evKey, itemKey, sys, n) {
+    var G = byEventGame(M, evKey), here = G ? G.items.filter(function (x) { return x.key === str(itemKey); })[0] : null, out = { ok: false, msg: '', add: [], patch: [], label: here ? here.label : '' };
+    n = +n;
+    if (!here || !Object.prototype.hasOwnProperty.call(here.outputs, str(sys)) || MEDIA_OUTPUTS.indexOf(n) < 0) { out.msg = 'It isn’t on that playback system.'; return out; }
+    if (here.outputs[str(sys)] === n) { out.ok = true; return out; }
+    if (here.rule) {
+      byEventRuleOwn(G, here, null, out); out.own = out.ok;
+      out.add.forEach(function (a) { a.data = mediaOutputData(a.data, sys, n); });
+      return out;
+    }
+    out.ok = true; out.patch = byEventOutputPatch(M, here.keys, sys, n);
+    return out;
+  }
+  function byEventOutputPatch(M, keys, sys, n) {
+    return (M.db['Event Files'] || []).filter(function (r) { return keys.indexOf(str(r['File Key'])) >= 0; })
+      .map(function (r) { return { key: str(r['File Key']), Data: mediaOutputData(r.Data, sys, n), was: str(r.Data) }; })
+      .filter(function (x) { return x.Data !== x.was; }).map(function (x) { return { key: x.key, Data: x.Data }; });
+  }
+  /** Q-108: a group rule plays on Output n of an NDI Playback Engine, at every game it reaches. → { ok, msg, patch, label, group }. */
+  function byEventRuleOutput(M, id, sys, n) {
+    var x = byEventRuleList(M).filter(function (r) { return r.id === str(id); })[0], b = M.boardByKey ? M.boardByKey[str(sys)] : null; n = +n;
+    if (!x || !b || boardKindOf(b.kind) !== ENGINE_SYSTEM_KIND || MEDIA_OUTPUTS.indexOf(n) < 0) return { ok: false, msg: 'That rule isn’t there any more.', patch: [] };
+    return { ok: true, msg: '', patch: byEventOutputPatch(M, x.rows.map(function (r) { return str(r['File Key']); }), sys, n), label: x.label, group: x.group };
   }
   /** A copied row for a drop: eventFileRow's copy plus its picture details and Data (the Engine's lineage, and the systems). */
   function byEventNewRow(o) {
@@ -1827,17 +1885,20 @@
   function byEventRules(M) {
     var rules = byEventRuleList(M), evs = byEventPool(M).filter(function (ev) { return ev.date >= dayOf(M.now); });
     // Q-150 review (#22): a game where a narrower rule with its name (or its piece) plays instead isn't counted (boardRuleTake's decision)
-    var plays = {};
+    var plays = {}, outs = {};
     // Q-150 review 3 (#22): nor one where the game's own media has its name (another piece): the courier and the Engine say 'own' there.
     // Finish 2 of #22: asked per playback system as the Board line, the courier lists and the Engine decide (byEventItemPlays): a game where
     // the rule plays on any of its systems counts, one where every system leaves it off doesn't
     if (rules.length) evs.forEach(function (ev) {
       var P = byEventItemPlays(M, ev, rules);
-      P.items.forEach(function (it) { if (it.rule && P.plays(it)) plays[it.rule.id] = (plays[it.rule.id] || 0) + 1; });
+      P.items.forEach(function (it) { if (!it.rule || !P.plays(it)) return;
+        plays[it.rule.id] = (plays[it.rule.id] || 0) + 1;
+        P.on(it).forEach(function (k) { if (it.outputs[k]) (outs[it.rule.id] = outs[it.rule.id] || {})[k] = it.outputs[k]; });  // Q-108
+      });
     });
     return rules.map(function (x) {
       var n = plays[x.id] || 0;
-      return { id: x.id, label: x.label, kind: x.kind, group: x.group, games: n, keys: x.rows.map(function (r) { return str(r['File Key']); }) };
+      return { id: x.id, label: x.label, kind: x.kind, group: x.group, games: n, outputs: outs[x.id] || {}, keys: x.rows.map(function (r) { return str(r['File Key']); }) };
     });
   }
   /** Q-106 (his Dec 11 choice: a tick list at year start): this school year's group media for Start the next school year, each with its
@@ -1980,7 +2041,10 @@
     var once = {};
     out.ok = true; out.patch = [];
     out.add = (here.rows || []).filter(function (r) { var k = fileIdentity(r); if (once[k]) return false; once[k] = 1; return true; })
-      .map(function (r) { return { from: r, data: mediaPlaysData(byEventCopyData(r.Data), plays) }; });
+      .map(function (r) {  // Q-108: the copy plays on the outputs it played on by the rule
+        var d = mediaPlaysData(byEventCopyData(r.Data), plays), o = mediaOutputsKept(r.Data); Object.keys(o).forEach(function (k) { d = mediaOutputData(d, k, o[k]); });
+        return { from: r, data: d };
+      });
     return out;
   }
   /* ---- Q-074 (his Dec 3 approval of the mockup's Playback Systems view): a top-level screen of venues, each venue's playback systems, a
@@ -2697,9 +2761,10 @@
     members.forEach(function (r) {
       var ev = str(r['Event Key']), g = byEventRuleGroup(r), k = ev ? (G.coming(ev) ? 'e:' + ev : '') : g ? 'g:' + byEventGroupSig(g) : '';
       if (!k) return;
-      if (!at[k]) { at[k] = { ev: ev, sig: ev ? '' : byEventGroupSig(g), group: ev ? null : boardDataObj(r.Data)[MEDIA_GROUP_KEY], plays: undefined, rows: [] }; places.push(at[k]); }
+      if (!at[k]) { at[k] = { ev: ev, sig: ev ? '' : byEventGroupSig(g), group: ev ? null : boardDataObj(r.Data)[MEDIA_GROUP_KEY], plays: undefined, outputs: undefined, rows: [] }; places.push(at[k]); }
       at[k].rows.push(r);
       var pl = boardDataObj(r.Data)[MEDIA_PLAYS_KEY]; if (pl !== undefined && at[k].plays === undefined) at[k].plays = pl;
+      var po = boardDataObj(r.Data)[MEDIA_OUTPUTS_KEY]; if (po !== undefined && at[k].outputs === undefined) at[k].outputs = po;
     });
     var add = [];
     places.forEach(function (P) {
@@ -2712,6 +2777,7 @@
         if (have[idOf(src)]) return;
         var d = boardDataObj(byEventCopyData(src.Data)); d[SLIDESHOW_KEY] = title; d[SLIDESHOW_WAS_KEY] = ''; d[SLIDESHOW_VIA_KEY] = true;
         if (P.plays !== undefined) d[MEDIA_PLAYS_KEY] = P.plays;
+        if (P.outputs !== undefined) d[MEDIA_OUTPUTS_KEY] = P.outputs;
         if (P.group) d[MEDIA_GROUP_KEY] = P.group;
         add.push({ event: P.ev, from: src, kind: 'Board', button: title, data: JSON.stringify(d) });
       });

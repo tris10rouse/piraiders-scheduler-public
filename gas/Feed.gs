@@ -279,7 +279,7 @@ function feedCapsRead_(leaf, pc, key) {
 }
 function feedModel_(db, nowLocal) {
   var S = Core.settingsMap(db), M = Core.buildModel(db, { year: S['Active School Year'], now: nowLocal.slice(0, 16) });
-  var plan = feedCatalogPlan_(M), sels = Core.engineSelections(M, { localOf: feedLocalOf_, boards: plan.version === 2 ? null : feedEngineBoards_(M), plan: plan });
+  var plan = feedCatalogPlan_(M), sels = Core.engineSelections(M, { localOf: feedLocalOf_, boards: plan.version >= 2 ? null : feedEngineBoards_(M), plan: plan });
   var flat = []; sels.events.forEach(function (e) { e.selections.forEach(function (s) { flat.push({ eventKey: e.eventKey, s: s, catalogEvent: e.event }); }); });
   return { S: S, M: M, sels: sels, flat: flat, plan: plan };
 }
@@ -952,13 +952,14 @@ function machinesStatus_(S, F) {
   var kinds = {}; try { Core.boardList(dbRead_(['Boards'])).forEach(function (b) { kinds[b.key] = b.kind; }); } catch (e) { kinds = {}; }
   var EP = engUpdEngine_(), CP = engUpdCourier_(), ust = engUpdState_(EP), cst = engUpdState_(CP);  // Q-079: Engine updates on its row; Q-095: courier updates on a Daktronics Playback row
   var urs = live.some(function (x) { var kd = kinds[String(x.board || '')]; return kd === EP.kind || kd === CP.kind; }) ? feedRptStateRead_(F.exchange) : {};
-  var caps = feedGet_(FEED_CAPS_) || {};  // Q-096: what each machine's signed capabilities file says it reads (feedCatalogPlan_'s rule)
+  var caps = feedGet_(FEED_CAPS_) || {}, reads = function (x, k, v) { return !!k && !!caps[x.id] && caps[x.id].keyId === k.keyId && (caps[x.id].catalogs || []).indexOf(v) >= 0; };  // Q-096: what each machine's signed capabilities file says it reads (feedCatalogPlan_'s rule)
   return live.map(function (x) {
     var k = keys[x.id], f = facts[x.id] || {};
     return { id: x.id, board: x.board, email: x.email, same: x.same, url: x.url, made: x.made, paired: k ? { keyId: k.keyId, at: k.at } : null, heard: f.heard || '', free: f.free === undefined ? null : f.free,
       older: !!k && !f.heard && older.some(function (o) { return o.last > String(k.at || ''); }),  // Q-071: its PC still reports to an earlier pairing's folder
       engine: !!k && engines.indexOf(x.id) >= 0,  // Q-069: it runs the Engine (Today › Needs you when its row serves nothing)
-      catalog2: !!k && !!caps[x.id] && caps[x.id].keyId === k.keyId && (caps[x.id].catalogs || []).indexOf(Core.ENGINE_CATALOG_2) >= 0,  // Q-096: it gets its venue's games
+      catalog2: reads(x, k, Core.ENGINE_CATALOG_2),  // Q-096: it gets its venue's games
+      catalog3: reads(x, k, Core.ENGINE_CATALOG_3),  // Q-108: its Outputs 2 and 3 work
       upd: !k ? null : kinds[String(x.board || '')] === EP.kind ? engUpdFacts_(S, x, ust, urs, EP) : kinds[String(x.board || '')] === CP.kind ? engUpdFacts_(S, x, cst, urs, CP) : null,  // Q-079; Q-095
       newButtons: fresh(x.board), held: held(x.board), health: feedHealth_(served, x, status),
       problems: Core.courierProblems(x.id, served ? served.serves[String(x.board || '')] || [] : [], served ? served.st : null, status, nowMs, feedLocalOf_) };  // Q-058: Needs you

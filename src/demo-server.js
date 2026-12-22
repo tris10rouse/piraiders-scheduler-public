@@ -1825,8 +1825,7 @@ var DemoServer = (function () {
         feedCheckPc: function () { return later(function () { throw new Error('The preview has no Drive to check.'); }, 200); },
         machines: function () { return later(function () { return { made: false, preview: true, machines: [], engineHeld: [],  // Q-039
           // Q-095: a Daktronics Playback row shows the courier's switch with a made-up version (no machine, no key: nothing is saved here)
-          previewUpd: { product: 'courier', mode: 'fast', running: '0.3.0-build.40', newest: { version: '0.3.0-build.41' }, fetching: null, error: null, now: false }, courierKey: { saved: true, works: true, why: '', expires: '' } }; }, 150); },
-        courierKey: function () { return later(function () { throw new Error('The preview keeps no key. In the app, the key is checked with GitHub and kept on the server only.'); }, 150); },  // Q-095
+          previewUpd: { product: 'courier', mode: 'fast', running: '0.3.0-build.40', newest: { version: '0.3.0-build.41' }, fetching: null, error: null, now: false } }; }, 150); },
         courierUpdateNow: function () { return later(function () { throw new Error('The preview has no Drive, so it fetches no courier build.'); }, 200); },  // Q-095
         machinePair: function () { return later(function () { throw new Error('The preview has no Drive, so it can’t pair a machine.'); }, 200); },
         courierHold: function () { return later(function () { throw new Error('The preview has no Drive, so no machine is waiting on a file.'); }, 150); },  // Q-056

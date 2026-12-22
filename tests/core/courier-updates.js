@@ -47,37 +47,10 @@ T('Q-095: his switch on a courier row is its own setting (blank = Fast); the row
   assert.equal(w({ mode: 'safe' }).mode, 'Updates: Safe');
   assert.match(w({ error: { code: 'DRIVE' } }).problem, /PiRaiders Broadcast Exchange › Courier updates/);
   assert.match(w({ error: { code: 'FETCH' } }).problem, /courier’s builds on GitHub/);
-  assert.match(w({ error: { code: 'NO_KEY' } }).problem, /Paste a GitHub key/);
-  assert.match(w({ error: { code: 'KEY' } }).problem, /GitHub refused the key/);
+  assert.match(w({ error: { code: 'LINK' } }).problem, /isn’t one of its own download addresses/);
   assert.equal(C.engineUpdWords({ running: '1.4.1', newest: { version: '1.4.2' }, mode: 'fast' }).line, 'Engine 1.4.1 · 1.4.2 installs in the next few minutes', 'the Engine’s words stay');
   assert.match(C.engineUpdWords({ error: { code: 'DRIVE' } }).problem, /› Engine updates/);
-  assert.equal(C.engineUpdWords({ error: { code: 'NO_KEY' } }).problem, '', 'the Engine needs no key');
-});
-
-T('Q-095: the key: what the page sees (never the key), and the reminder two weeks before it expires', () => {
-  const kw = C.courierKeyWords;
-  deq(kw(null, '2026-10-09'), { line: 'No key yet', problem: '', soon: false, saved: false });
-  deq(kw({ saved: true, works: true, expires: '' }, '2026-10-09').line, 'Key saved · works');
-  deq(kw({ saved: true, works: true, expires: '2027-06-30' }, '2026-10-09').line, 'Key saved · works · expires Jun 30, 2027');
-  const soon = kw({ saved: true, works: true, expires: '2026-10-20' }, '2026-10-09');
-  deq([soon.soon, soon.line], [true, 'Key saved · works · expires Tue Oct 20']);
-  assert.match(soon.problem, /expires in 11 days/);
-  const gone = kw({ saved: true, works: true, expires: '2026-10-08' }, '2026-10-09');
-  deq(gone.soon, true); assert.match(gone.problem, /expired on Thu Oct 8/);
-  assert.match(kw({ saved: true, works: false, why: 'KEY', expires: '' }, '2026-10-09').problem, /GitHub refused the key/);
-  assert.match(kw({ saved: true, works: false, why: 'REPO', expires: '' }, '2026-10-09').problem, /can’t read piraiders-courier/);
-  assert.equal(C.courierKeyRow({ saved: true, works: true, expires: '2026-10-24' }, '2026-10-09'), null, '15 days: not yet');
-  const r = C.courierKeyRow({ saved: true, works: true, expires: '2026-10-23' }, '2026-10-09');
-  deq([r.id, r.level, r.title], ['courierkey:warn:2026-10-23', 'warn', 'The GitHub key for courier updates expires Fri Oct 23']);
-  assert.match(r.sub, /Make a new one/);
-  deq(C.courierKeyRow({ saved: true, works: false, why: 'KEY' }, '2026-10-09').level, 'bad');
-  assert.equal(C.courierKeyRow(null, '2026-10-09'), null, 'no key: no reminder (the row says so)');
-});
-
-T('Q-095: a pasted key is checked for its shape (fine-grained or classic); GitHub’s expiry header becomes a date', () => {
-  const fine = 'github_pat_' + '11ABCDEFG0'.repeat(3) + '_' + 'x'.repeat(59), classic = 'ghp_' + 'A1b2C3d4E5'.repeat(3) + 'zzzzzz';
-  deq([C.courierKeyShape(fine), C.courierKeyShape(' ' + classic + '\n'), C.courierKeyShape('sk-ant-abc'), C.courierKeyShape('github_pat_short'), C.courierKeyShape('')], [fine, classic, '', '', '']);
-  deq([C.courierKeyExpiry('2027-06-30 00:00:00 -0500'), C.courierKeyExpiry('2027-06-30 05:00:00 UTC'), C.courierKeyExpiry(''), C.courierKeyExpiry('soon')], ['2027-06-30', '2027-06-30', '', '']);
+  deq([w({ error: { code: 'NO_KEY' } }).problem, w({ error: { code: 'KEY' } }).problem], ['', ''], 'an answer saved by an older version asks for no key');
 });
 
 const fs = require('fs'), path = require('path');
@@ -109,10 +82,4 @@ T('Q-095: the courier’s versions are always X.Y.Z-build.N; the build’s own n
   ['1.0.0', '01.2.3-build.1', '0.3.0-build.042', '0.3.0-rc.1', '0.3.0-build.1234567890'].forEach(v => assert.equal(ok(manifest({ version: v })), false, v));
   const m = manifest(); m.build.name = m.parts[1].name.toUpperCase(); assert.equal(ok(m), false, 'the build named as a part (M4)');
   const p = manifest(); p.pack = { name: 'pack.zip', bytes: 1, sha256: 'c'.repeat(64), appliesTo: p.version, appliesToBuildSha256: 'd'.repeat(64) }; assert.equal(ok(p), false, 'a pack for its own version (M5)');
-});
-T('Q-095 bug-check: an expired key never reads “works”; the day it expires says today; a key GitHub refuses changes the Today row’s id (so it redraws)', () => {
-  assert.equal(C.courierKeyWords({ saved: true, works: true, why: '', expires: '2026-10-08' }, '2026-10-09').line, 'Key saved · expires Thu Oct 8');
-  assert.match(C.courierKeyWords({ saved: true, works: true, why: '', expires: '2026-10-09' }, '2026-10-09').problem, /^The key expires today\./);
-  const warn = C.courierKeyRow({ saved: true, works: true, why: '', expires: '2026-10-20' }, '2026-10-09'), bad = C.courierKeyRow({ saved: true, works: false, why: 'KEY', expires: '2026-10-20' }, '2026-10-09');
-  assert.notEqual(warn.id, bad.id);
 });

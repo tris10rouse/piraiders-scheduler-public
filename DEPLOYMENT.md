@@ -29,7 +29,7 @@ The code holds no district. These live in the Sheet's Settings and must be fille
 | Attendance Office: High and East | Settings › Crews › Field trip forms | Who gets field trip attendance |
 | Rank One Site | People › Contacts › Import contacts | Reading coaches from the athletics site |
 
-The hiring domains, links, signature and names are rows a Sheet already has since its hiring upgrade. The GitHub key for courier updates is in the app's Script Properties.
+The hiring domains, links, signature and names are rows a Sheet already has since its hiring upgrade. Engine and courier updates come from those repositories' public releases, so they need no key.
 
 ## When a release needs a person
 

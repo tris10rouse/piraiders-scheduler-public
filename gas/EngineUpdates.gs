@@ -15,13 +15,12 @@
  *
  * Q-095 (docs/engine/courier/updates.md): the courier's updates run through the same code as a second product (engUpdCourier_): its rows
  * are the paired Daktronics Playback rows, its switch is "Courier Updates: <board key>", its folder Courier updates, its state PR_COURIER_UPD,
- * its formats Core.COURIER_UPD's. The one difference: its repository is private, so its files come through GitHub's API with his read-only
- * key (PR_COURIER_KEY, Script Properties only: never in the Sheet, a log, the Change Log, the page or the preview). */
+ * its formats Core.COURIER_UPD's. The one difference: its release's tag and download host are checked (curUpdFetcher_). No key: public. */
 var ENGUPD_P_ = 'PR_ENGINE_UPD', ENGUPD_DIR_ = 'Engine updates', ENGUPD_OLD_ = 'Old exchange files (safe to delete)';
 var ENGUPD_URL_ = 'https://github.com/tris10rouse/PiRaiders-Broadcast-Engine/releases/latest/download/';
 var ENGUPD_BUDGET_MS_ = 240000;  // no new part starts after 4 minutes of the run (Apps Script stops a run at 6)
 var ENGUPD_BUSY_ = 'PR_ENGINE_UPD_BUSY', ENGUPD_NOW_ = 'PR_ENGINE_UPD_NOW';  // one run at a time; Update now's marks live apart, so a run never overwrites them
-var CURUPD_KEY_ = 'PR_COURIER_KEY', CURUPD_KEYINFO_ = 'PR_COURIER_KEY_INFO', CURUPD_API_ = 'https://api.github.com/repos/';
+var CURUPD_WEB_ = 'https://github.com/';
 
 /** The products whose builds the app copies (Q-095). Made when asked, never at load (Core loads in its own file). */
 function engUpdEngine_() {
@@ -61,17 +60,16 @@ function engUpdMachines_(boardsDb, P) {
   return feedPcs_().filter(function (p) { return p.board && rows[String(p.board)] && keys[p.id]; })
     .map(function (p) { return { id: p.id, board: String(p.board), email: p.email, same: !!p.same, key: keys[p.id] }; });
 }
-/** Any paired Engine row on Fast (Q-095: or courier row, once his key is saved): the feed's job then runs at least every 10 minutes (feedTimed_). */
+/** Any paired Engine row on Fast (Q-095: or courier row): the feed's job then runs at least every 10 minutes (feedTimed_). */
 function engUpdFastOn_() {
   if (!feedPcs_().length) return false;
   var db = dbRead_(['Settings', 'Boards']), S = Core.settingsMap(db);
   return engUpdProducts_().some(function (P) {
-    if (P.id === 'courier' && !curUpdKey_()) return false;
     return engUpdMachines_(db.Boards, P).some(function (m) { return engUpdMode_(S, m.board, P) === 'fast'; });
   });
 }
-/** A fetch that failed → the row's code: no key or a key GitHub refused (Q-095, the courier), else GitHub didn't answer. */
-function engUpdErrCode_(g) { return g.nokey ? 'NO_KEY' : g.key ? 'KEY' : g.link ? 'LINK' : 'FETCH'; }
+/** A fetch that failed → the row's code: a link that isn't GitHub's (the courier), else GitHub didn't answer. */
+function engUpdErrCode_(g) { return g.link ? 'LINK' : 'FETCH'; }
 /** One download from the newest release. → { ok, code, bytes } (code 404: not published yet, or replaced by a newer release). */
 function engUpdFetch_(name) {
   var r; try { r = UrlFetchApp.fetch(ENGUPD_URL_ + encodeURIComponent(name), { muteHttpExceptions: true, followRedirects: true }); }
@@ -136,7 +134,7 @@ function engUpdLook_(st, F, nowMs, nowLocal, mode, force, P) {
   P = P || engUpdEngine_(); if (!P.fetch) P.fetch = P.fetcher();
   st.lookedAt = nowMs; st.retry = false;
   var g = P.fetch(Core.ENGINE_UPD.manifest);
-  if (!g.ok && (g.code !== 404 || g.nokey || g.key)) { st.err = { code: engUpdErrCode_(g), at: dbNow_() }; return; }  // bug-check: Safe looks again the same night
+  if (!g.ok && g.code !== 404) { st.err = { code: engUpdErrCode_(g), at: dbNow_() }; return; }  // bug-check: Safe looks again the same night
   if (mode === 'safe' && !force) st.nightOf = nowLocal.slice(0, 10);
   if (!g.ok) { st.none = true; st.err = null; return; }
   st.none = false;
@@ -184,7 +182,7 @@ function engUpdCopy_(st, t0, out, P) {
     if (have && +have.getSize() === q.bytes) { done++; continue; }
     if (Date.now() - t0 > ENGUPD_BUDGET_MS_) break;
     var g = P.fetch(q.name);
-    if (!g.ok) { st.err = { code: engUpdErrCode_(g), at: dbNow_() }; if (g.code === 404 && !g.nokey && !g.key) st.retry = true; if (g.link) st.drop = true; break; }  // 404: a newer release replaced it; look again. U1: a link off GitHub's hosts drops the copy
+    if (!g.ok) { st.err = { code: engUpdErrCode_(g), at: dbNow_() }; if (g.code === 404) st.retry = true; if (g.link) st.drop = true; break; }  // 404: a newer release replaced it; look again. U1: a link off GitHub's hosts drops the copy
     if (g.bytes.length !== q.bytes || engUpdSha_(g.bytes) !== q.sha256) { st.err = { code: 'PART', at: dbNow_() }; st.retry = true; break; }  // never saved
     try { if (have) have.setTrashed(true); folder.createFile(g.blob.setName(q.name)); }
     catch (e) { st.err = { code: 'DRIVE', at: dbNow_() }; console.warn(engUpdWho_(P) + ' updates: ' + e.message); break; }
@@ -251,7 +249,7 @@ function engUpdFacts_(S, x, st, rs, P) {
   var run = rs && rs[x.id] && rs[x.id].engineVersion ? rs[x.id].engineVersion.v : '';
   var f = { mode: engUpdMode_(S, x.board, P), running: run, newest: newest ? { version: newest.version } : null, fetching: p ? { version: p.version, done: +p.done || 0, total: +p.total || 0 } : null,
     error: st.err ? { code: st.err.code } : null, now: !!st.now[x.id], none: !!st.none };
-  if (P.id === 'courier') { f.product = 'courier'; if (!curUpdKey_()) f.error = { code: 'NO_KEY' }; }
+  if (P.id === 'courier') f.product = 'courier';
   return f;
 }
 /** Update now (his press on an NDI Playback Engine row): look at once in either mode, copy what fits, and mark that machine's notes now. */
@@ -264,91 +262,50 @@ function engUpdNow_(p, P) {
   if (!F || !Core.feedOn(S)) throw new Error('Make the exchange folder first: Settings › General › Playback Systems › Make the exchange folder.');
   var m = engUpdMachines_(db.Boards, P).filter(function (x) { return x.board === String(p.board || ''); })[0];
   if (!m) throw new Error(P.id === 'courier' ? 'Pair the courier on this row first: Pair….' : 'Pair the Engine on this row first: Pair….');
-  if (P.id === 'courier' && !curUpdKey_()) throw new Error('Paste a GitHub key in Courier updates first (under this table): the courier’s builds are private.');
   engUpdNowSet_(m.id, P);  // a run under way (or the next) looks and writes the mark into the notes
   var r = engUpdRun_({ t0: Date.now(), force: true }, P);
-  return { run: r, machines: machinesStatus_(S, F), courierKey: curUpdKeyFacts_() };
+  return { run: r, machines: machinesStatus_(S, F) };
 }
 
-/* ---------------------------------------------------------------- Q-095: the courier's builds through GitHub's API, with his read-only key.
- * The key (a fine-grained key for tris10rouse/piraiders-courier, Contents: Read-only) lives in Script Properties only. The page sees only
- * curUpdKeyFacts_: saved, works, why it doesn't, and its expiry date (from GitHub's own header). Never in a log line, an error or a result. */
-function curUpdKey_() { return String(PropertiesService.getScriptProperties().getProperty(CURUPD_KEY_) || ''); }
-/** What the page sees of the key: { saved, works, why ('KEY', 'REPO', 'FETCH' or ''), expires ('YYYY-MM-DD' or '') }. Never the key. */
-function curUpdKeyFacts_() {
-  var k = curUpdKey_(), i = feedGet_(CURUPD_KEYINFO_) || {};
-  return { saved: !!k, works: !!k && !!i.works, why: k ? String(i.why || '') : '', expires: k ? String(i.expires || '') : '' };
-}
-/** One call to the courier repository's API. raw: a file's bytes (GitHub answers with a short-lived link, followed without the key). */
-function curUpdApi_(path, key, raw) {
-  return UrlFetchApp.fetch(CURUPD_API_ + Core.COURIER_UPD.repo + path, { muteHttpExceptions: true, followRedirects: false,
-    headers: { Authorization: 'Bearer ' + key, Accept: raw ? 'application/octet-stream' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' } });
-}
+/* ---------------------------------------------------------------- Q-095: the courier's builds from its public releases, with no key.
+ * updates.md U1: the newest release's link redirects to its tag's link, and that one to a short-lived signed link. Each step is checked
+ * before it is fetched. The signed link is never logged or stored. */
+var CURUPD_HOSTS_ = ['objects.githubusercontent.com', 'release-assets.githubusercontent.com'];  // updates.md U1: GitHub's download hosts only
+/** U1 step 2: the signed link is https on one of GitHub's download hosts, else it is never fetched. */
+function curUpdLinkOk_(loc) { var m = /^https:\/\/([^\/?#:@]+)(?:[\/?#]|$)/i.exec(String(loc || '')); return !!m && CURUPD_HOSTS_.indexOf(m[1].toLowerCase()) >= 0; }
 function curUpdHeader_(r, name) {
   var h = {}; try { h = r.getHeaders() || {}; } catch (e) { h = {}; }
   var k = Object.keys(h).filter(function (x) { return x.toLowerCase() === name; })[0]; return k ? String(h[k]) : '';
 }
-/** GitHub's answer says whether the key works: 401 (or a 403 that isn't the rate limit) is a key GitHub refuses. → 'ok', 'key' or ''. */
-function curUpdKeyAnswer_(code, r) {
-  if (code === 200) return 'ok';
-  if (code === 401 || (code === 403 && curUpdHeader_(r, 'x-ratelimit-remaining') !== '0')) return 'key';
-  return '';
+function curUpdGet_(url) { return UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: false }); }
+function curUpdMoved_(code) { return code === 301 || code === 302 || code === 303 || code === 307 || code === 308; }
+/** The tag in the link the newest release answers with, or '' when it isn't a release of the courier's own repository. */
+function curUpdTagOf_(loc) {
+  var base = CURUPD_WEB_ + Core.COURIER_UPD.repo + '/releases/download/', u = String(loc || '');
+  if (u.slice(0, base.length).toLowerCase() !== base.toLowerCase()) return '';
+  var m = /^([A-Za-z0-9][A-Za-z0-9._-]*)\/[^\/?#]+$/.exec(u.slice(base.length)); return m ? m[1] : '';
 }
-/** Remember what GitHub said of the key (works, refused) and its expiry, written only when it changes. */
-function curUpdKeySeen_(code, r) {
-  var a = curUpdKeyAnswer_(code, r); if (!a) return;
-  var was = feedGet_(CURUPD_KEYINFO_) || {}, exp = a === 'ok' ? Core.courierKeyExpiry(curUpdHeader_(r, 'github-authentication-token-expiration')) : String(was.expires || '');
-  var now = { works: a === 'ok', why: a === 'ok' ? '' : 'KEY', expires: exp, at: String(was.at || dbNow_()) };
-  if (now.works !== !!was.works || now.why !== String(was.why || '') || now.expires !== String(was.expires || '')) feedSet_(CURUPD_KEYINFO_, now);
-}
-/** A run's fetch for the courier: the newest release is read once (its assets by name), then each file by its asset id. Same answers as
- * engUpdFetch_ (404: not published, or not in the newest release), plus nokey (no key saved) and key (GitHub refused it). */
-var CURUPD_HOSTS_ = ['objects.githubusercontent.com', 'release-assets.githubusercontent.com'];  // updates.md U1: GitHub's download hosts only
-/** U1 step 2: the signed link is https on one of GitHub's download hosts, else it is never fetched. */
-function curUpdLinkOk_(loc) { var m = /^https:\/\/([^\/?#:@]+)(?:[\/?#]|$)/i.exec(String(loc || '')); return !!m && CURUPD_HOSTS_.indexOf(m[1].toLowerCase()) >= 0; }
+/** A run's fetch for the courier: the newest release's tag is read once, then every file by that tag, so two releases never mix. Same
+ * answers as engUpdFetch_ (404: not published, or not in that release), plus link (a redirect to somewhere that isn't GitHub's). */
 function curUpdFetcher_() {
-  var key = curUpdKey_(), rel = null;
+  var tag = '', web = CURUPD_WEB_ + Core.COURIER_UPD.repo + '/releases/';
   var fetch = function (name) {
-    if (!key) return { ok: false, code: 0, nokey: true };
     try {
-      if (!rel) {
-        var r = curUpdApi_('/releases/latest', key, false), c = +r.getResponseCode();
-        curUpdKeySeen_(c, r);
-        if (curUpdKeyAnswer_(c, r) === 'key') return { ok: false, code: c, key: true };
-        if (c !== 200) return { ok: false, code: c };
-        rel = JSON.parse(r.getContentText()) || {};
+      var r, c;
+      if (!tag) {
+        r = curUpdGet_(web + 'latest/download/' + Core.ENGINE_UPD.manifest); c = +r.getResponseCode();
+        if (!curUpdMoved_(c)) return { ok: false, code: c };
+        tag = curUpdTagOf_(curUpdHeader_(r, 'location')); if (!tag) return { ok: false, code: c, link: true };
       }
-      var a = (rel.assets || []).filter(function (x) { return x && x.name === name; })[0];
-      if (!a) return { ok: false, code: 404 };
-      var g = curUpdApi_('/releases/assets/' + encodeURIComponent(String(a.id)), key, true), gc = +g.getResponseCode();
-      if (curUpdKeyAnswer_(gc, g) === 'key') return { ok: false, code: gc, key: true };
-      if (gc === 301 || gc === 302 || gc === 303 || gc === 307 || gc === 308) {
-        var loc = curUpdHeader_(g, 'location'); if (!curUpdLinkOk_(loc)) return { ok: false, code: gc, link: true };  // never logged, never stored
-        g = UrlFetchApp.fetch(loc, { muteHttpExceptions: true, followRedirects: false }); gc = +g.getResponseCode();  // no Authorization: never the key past GitHub
+      r = curUpdGet_(web + 'download/' + tag + '/' + encodeURIComponent(name)); c = +r.getResponseCode();
+      if (curUpdMoved_(c)) {
+        var loc = curUpdHeader_(r, 'location'); if (!curUpdLinkOk_(loc)) return { ok: false, code: c, link: true };
+        r = curUpdGet_(loc); c = +r.getResponseCode();
       }
-      if (gc !== 200) return { ok: false, code: gc };
-      return { ok: true, code: 200, bytes: g.getContent(), blob: g.getBlob() };
-    } catch (e) { console.warn('Courier updates: GitHub didn’t answer.'); return { ok: false, code: 0 }; }  // never e.message: it could quote the request or the link
+      if (c !== 200) return { ok: false, code: c };
+      return { ok: true, code: 200, bytes: r.getContent(), blob: r.getBlob() };
+    } catch (e) { console.warn('Courier updates: GitHub didn’t answer.'); return { ok: false, code: 0 }; }  // never e.message: it could quote the link
   };
-  fetch.tag = function () { return rel ? String(rel.tag_name || '') : ''; };  // U1: the release's tag, read with the manifest
+  fetch.tag = function () { return tag; };  // U1: the release's tag, checked against its manifest
   return fetch;
-}
-/** Settings › General › Playback Systems › Courier updates: save his key ({ key }, checked with GitHub first: it must read the courier's
- * releases) or remove it ({ clear: true }). → { key: curUpdKeyFacts_(), message }. The key only ever goes to Script Properties. */
-function apiCourierKey(p) {
-  ownerOnly_(); p = p || {};
-  var props = PropertiesService.getScriptProperties();
-  if (p.clear) { props.deleteProperty(CURUPD_KEY_); feedSet_(CURUPD_KEYINFO_, null); return { key: curUpdKeyFacts_(), message: 'Key removed. No courier update arrives until you paste a new one.' }; }
-  var k = Core.courierKeyShape(p.key);
-  if (!k) throw new Error('That doesn’t look like a GitHub key. A fine-grained key starts with github_pat_ (How to make the key).');
-  var r, c;
-  try { r = curUpdApi_('/releases?per_page=1', k, false); c = +r.getResponseCode(); } catch (e) { throw new Error('Couldn’t reach GitHub to check the key. Try again in a minute.'); }
-  if (c === 401) throw new Error('GitHub refused that key. Copy it again (GitHub shows it once), or make a new one.');
-  if (c === 403 && curUpdHeader_(r, 'x-ratelimit-remaining') === '0') throw new Error('GitHub is busy right now. Try again in a few minutes.');
-  if (c === 403 || c === 404) throw new Error('That key can’t read piraiders-courier. Make it with only that repository and Contents: Read-only (How to make the key).');
-  if (c !== 200) throw new Error('GitHub didn’t answer (' + c + '). Try again in a minute.');
-  props.setProperty(CURUPD_KEY_, k);
-  feedSet_(CURUPD_KEYINFO_, { works: true, why: '', expires: Core.courierKeyExpiry(curUpdHeader_(r, 'github-authentication-token-expiration')), at: dbNow_() });
-  engUpdNowSet_('', engUpdCourier_());  // the next run looks at once
-  return { key: curUpdKeyFacts_(), message: 'Key saved. It works: the app fetches the newest courier build on its next look.' };
 }

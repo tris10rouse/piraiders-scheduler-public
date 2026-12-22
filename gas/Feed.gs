@@ -1041,7 +1041,6 @@ function apiMachines(p) {
   if (F && p && p.read) { try { feedReadReports_(); out.read = true; } catch (e) { out.readError = e.message; } }
   out.machines = F ? machinesStatus_(S, F) : [];
   out.engineHeld = F ? feedEngineHeld_(F, Date.now()) : [];
-  out.courierKey = curUpdKeyFacts_();  // Q-095: Settings › General › Playback Systems › Courier updates (never the key)
   return out;
 }
 /** The stadium PC added before Q-039 is on no row: his pick says which Playback machine row it is (its folder and key stay). */

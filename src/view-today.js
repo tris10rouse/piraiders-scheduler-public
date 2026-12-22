@@ -141,11 +141,9 @@ const NEEDS = {
   machines() {
     if (App.readOnly() || typeof MACH === 'undefined') return { out: [], clear: [] };
     const L = MACH.list(), t = App.tmp.machines;
-    // Q-095: the courier updates' GitHub key, two weeks before it expires (or once GitHub refuses it): open Courier updates.
-    const kr = t && !t.preview ? C.courierKeyRow(t.courierKey, App.now().slice(0, 10)) : null, key = kr ? [Object.assign(kr, { btn: NEEDS.goTo('Open Courier updates', 'hm-settings', { hmSet: 'playback' }, '[data-cour-key]') })] : [];
     const eheld = C.engineHeldRows(App.M, (t && t.engineHeld) || [], App.now()).map(r => Object.assign(r, { btn: NEEDS.btn('Send now', 'engHeldSend', { ev: r.eventKey, sel: r.selectionId, gen: r.generationSequence }),
       more: [NEEDS.btn('Wait until after', 'engHeldWait', { ev: r.eventKey, sel: r.selectionId, gen: r.generationSequence })] }));
-    if (!L || !L.length) return { out: eheld.concat(key), clear: [] };
+    if (!L || !L.length) return { out: eheld, clear: [] };
     const silent = C.machineSilentRows(L.map(m => Object.assign({}, m, { name: MACH.name(m) })), App.now()).map(r => Object.assign(r, { btn: NEEDS.goTo('Open its row', 'hm-settings', { hmSet: 'playback' }, '[data-machine-id="' + cssv(r.machine) + '"]') }));
     // Q-056 (decision G): a file a board's courier holds until a game ends: Send now (copy it during the game) or Wait until after.
     const held = C.courierHeldRows(App.M, L, App.now()).map(r => Object.assign(r, { btn: NEEDS.btn('Send now', 'heldSend', { board: r.board, file: r.fileKey, version: r.version }),
@@ -160,7 +158,7 @@ const NEEDS = {
     const open = r => NEEDS.goTo('Open its row', 'hm-settings', { hmSet: 'playback' }, '[data-machine-id="' + cssv(r.machine) + '"]');
     const dak = C.dakServesNothingRows(App.M, named, App.now()).map(r => Object.assign(r, r.fix.kind === 'venue' ? { btn: open(r) }
       : { btn: NEEDS.btn(r.fix.label, 'dakServesFix', { board: r.board, fid: 'dak-serves-fix-' + r.board }), more: [open(r)] }));
-    return { out: silent.concat(none, dak, held, eheld, fails, key), clear: [] };
+    return { out: silent.concat(none, dak, held, eheld, fails), clear: [] };
   },
   /** Q-053: files the app retired by themselves (several at once, or from an import): one row until he opens the list (core's rule). */
   retired() {

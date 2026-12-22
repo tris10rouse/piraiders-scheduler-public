@@ -1,3 +1,7 @@
+## [2.281.0] – 2026-12-22
+
+**For you:** Students’ shifts can go on their own calendars and move or disappear when the schedule changes, with an email the day before they work. Both are off until you turn them on in Settings › Crews › Shifts on calendars. Send me a test there goes only to you.
+
 ## [2.280.0] – 2026-12-22
 
 **For you:** Search everything. Press Ctrl+K on any screen, or tap the magnifier in the top bar on your phone, and type a student, game, school, sponsor, file or setting to go straight to it. Dates work too, like 9/25 or Friday. It also finds contacts, applicants, inventory and the app's own screens. With nothing typed, it lists what you opened last and what is coming up.

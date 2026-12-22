@@ -13,6 +13,7 @@ const seed = (o = {}) => db => {
   db.Shifts = [SHIFT(1, 'EV0014'), SHIFT(2, 'EV0015'), SHIFT(3, 'EV0004')];  // tonight, October 16, and one in August that is over
   db.Assignments = [PUT(1, 'SH2', roles[0], A), PUT(2, 'SH2', roles[1], B), PUT(3, 'SH3', roles[0], A)];
   db.Publications = o.unposted ? [] : [{ 'Publication Key':'PB1', 'School Year':'2026-2027', Month:'2026-10', Kind:'Published', Version:1, 'Recorded At':'2026-10-01T09:00', Snapshot:'' }];
+  if (o.more) o.more(db);
   Object.entries(Object.assign({ 'Shift Calendar':'TRUE', 'Shift Reminder':'TRUE' }, o.set)).forEach(([Setting, Value]) => db.Settings.push({ Setting, Value, Notes:'' }));
 };
 /** A world with a calendar. Its events are cal.items; cal.calls lists each write. */
@@ -62,6 +63,16 @@ T('shift calendars: each student gets their own invitation for a coming posted s
   }
   w.sync(); assert.deepEqual(w.cal.calls, []);
   assert.ok(!/@/.test(JSON.stringify(w.gas.apiShiftCalState())), 'no address reaches the page');
+});
+T('shift calendars: turned on part-way through a month, only shifts still to come go out, never one that is over or under way', () => {
+  const w = start({ more:db => {
+    db.Shifts.push(SHIFT(4, 'EV0017')); db.Assignments.push(PUT(4, 'SH4', db.Assignments[0]['Role Key'], A), PUT(5, 'SH1', db.Assignments[0]['Role Key'], A));
+    db.Publications.push(Object.assign({}, db.Publications[0], { 'Publication Key':'PB2', Month:'2026-08' }));  // the August shift is posted too, so only its date keeps it out
+  } });
+  const days = () => Object.values(w.cal.items).map(e => e.start.dateTime.slice(0, 10));
+  w.now = '2026-10-16T20:00:00'; w.sync();  // October 9 is over, October 16 is under way
+  assert.deepEqual(days(), ['2026-10-28']); w.sync(); assert.deepEqual(w.cal.calls, []);
+  const all = start({ more:db => db.Assignments.push(PUT(5, 'SH1', db.Assignments[0]['Role Key'], A)) }); all.sync(); assert.equal(all.cal.n, 3, 'before they start, both October games go out');
 });
 T('shift calendars: a month you haven’t posted stays off them', () => { const w = start({ unposted:true }); w.sync(); assert.equal(w.cal.n, 0); });
 T('shift calendars: a new time moves the same event, a swap touches only those two students, and a cancelled shift goes away', () => {

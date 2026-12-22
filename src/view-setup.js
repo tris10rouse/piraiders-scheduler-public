@@ -897,6 +897,7 @@ Views.setup = {
       '<div class="row" data-find="Theme" data-find-hint="Standard or ON AIR (studio black, the lit sign). This computer only" data-fid="pref-look"><span style="font-weight:600">Theme</span><div class="seg" role="group" aria-label="Theme">' + C.THEMES.map(([k, l]) => '<button class="' + ((App.ui.look || 'standard') === k ? 'on' : '') + '" data-act="look" data-v="' + esc(k) + '" aria-pressed="' + ((App.ui.look || 'standard') === k) + '">' + esc(l) + '</button>').join('') + '</div></div>' +
       '<div class="row" data-find="Light or dark" data-find-hint="Match device, light or dark. This computer only" data-fid="pref-theme"><span style="font-weight:600">Light or dark</span><div class="seg" role="group" aria-label="Light or dark">' + [['system', 'Match device'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => '<button class="' + (App.ui.theme === k ? 'on' : '') + '" data-act="theme" data-v="' + esc(k) + '">' + l + '</button>').join('') + '</div>' +
       '<button class="btn sm" data-act="shortcuts">Keyboard shortcuts</button></div>' +
+      '<div class="row" data-find="Open from the last visit" data-find-hint="Show the data kept in this browser while the Sheet is read" data-fid="pref-copy"><label class="check" style="margin:0"><input type="checkbox" data-change="copyKeep" data-fid="copy-keep"' + (COPY.on() ? ' checked' : '') + '> Open from the last visit <span class="hint">Keeps a copy of your data, student names included, in this browser, so the app shows sooner. You can make changes once the Sheet’s own data is in. Off deletes the copy.</span></label></div>' +
       '<p class="muted" style="margin:12px 0 0;font-size:13px">Also kept on this computer: filters and sorts, Cards or Table for Share the schedule and the change notice, each calendar’s switches and View settings, To-do › Hide done, the calendar file’s choices, the sound when Claude is done (Settings › General › AI), and unsaved edits (as a draft). Everything else in Settings is in the Settings sheet, the same on every computer.</p>');
     // 2. Program
     // R-45 part 2 (3735): one setting per row; App URL's longer explanations fold under How it works (appLinkPart)
@@ -1094,7 +1095,7 @@ Views.setup = {
         r.cells.map(c => '<td' + (c.slow || c.part || c.inside ? ' class="' + [c.slow ? 'open-slow' : '', c.part ? 'open-part' : '', c.inside ? 'open-inside' : ''].filter(Boolean).join(' ') + '"' : '') + '>' + (c.slow ? '<b>' + esc(c.s) + '</b>' : esc(c.s || '–')) + '</td>').join('') + '<td>' + esc(r.src || '–') + '</td><td data-fid="upd-open-codefrom">' + esc(r.code || '–') + '</td></tr>').join('') +
       '</tbody></table></div>' +
       '<p class="hint" style="margin:8px 0 0">Seconds; bold = the slowest part of that wait. Total is the wait until the app shows; the last two run after it shows. ' +
-      'Draw page is split into the parts after it (they add up to it; older opens have Draw page only). With the Opening screen, Wait for data is the time after the code was read until your data came, and Read Sheet, Build data and Update status happen inside it (not added again). Opening screen is when that screen showed. App code from: <b>this computer</b> when the app’s code came from the copy kept here, <b>sent</b> the first time after an update. ' +
+      'Draw page is split into the parts after it (they add up to it; older opens have Draw page only). With the Opening screen, Wait for data is the time after the code was read until your data came, and Read Sheet, Build data and Update status happen inside it (not added again). Opening screen is when that screen showed. With Open from the last visit on, your data shows sooner than Total: the line above says when. App code from: <b>this computer</b> when the app’s code came from the copy kept here, <b>sent</b> the first time after an update. ' +
       (preview ? 'Preview: no server here, so only Draw page, Download and read, and First draw are real; Fill page and Hand over are not in the preview. ' : 'If Total is far under what you waited, the rest is Google starting the app. Draw page and Hand over use two clocks, so they can be a second off. ') +
       'Kept on this computer only.</p>' +
       '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="copyOpenTimes">Copy the numbers</button></div>';
@@ -1762,6 +1763,11 @@ if (k === 'Every') v = Math.max(1, Math.min(4, Number(v) || 1));
   tplDel(el) { Store.commit('Remove prep template', tx => tx.del('Task Templates', el.dataset.key)); },
   addTpl() { Store.commit('Add prep template', tx => tx.put('Task Templates', { 'Template Key': H.newKey('Task Templates'), 'Event Type': 'Football', Task: 'New task', 'Days Before': 1, 'Show From': '', 'Owner Role': '', Active: true })); },
   viewYear(el) { App.reload(el.dataset.v); },
+  copyKeep(el) {
+    store_.set('piraiders.copy', el.checked ? 'on' : 'off'); const O = COPY.store();
+    if (el.checked) COPY.keep(); else if (O) O.dropCopy().then(ok => { if (!ok) UI.toast('The copy couldn’t be deleted here. It won’t be used; clear this site’s data in Chrome to remove it.', 'err', 8000); });
+    UI.render();
+  },
   theme(el) { App.ui.theme = el.dataset.v; App.persistUI(); UI.applyTheme(); UI.render(); },
   /** R-164 part 1 (3691, 3698): Standard or ON AIR, from Settings › General or Extras › Themes; the colours change at once, no animation. */
   look(el) { const v = el.dataset.v; App.ui.look = C.THEMES.some(t => t[0] === v) ? v : 'standard'; App.persistUI(); UI.applyTheme(); UI.render(); },

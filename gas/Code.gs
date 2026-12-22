@@ -19,6 +19,7 @@ function appPage_(e, t) {
     // 5c part 1 (the Opening screen, his Keep on Option A, Dec 1, 2026): the page no longer waits for the Sheet. It carries only what
     // the address asked for and this call's times; the Opening screen shows at once and asks apiOpen for your data while the code is read.
     var boot = { later: 1, version: APP_VERSION, year: String((e && e.parameter && e.parameter.year) || '').slice(0, 20) };
+    if (ownerHere_()) boot.own = 1;  // the copy of the data kept in the browser is only read for the owner
     boot.timing = T.done();  // 2.96.0 (R-120 part 1): Settings › General › Updates › Opening the app
     // A link from the weekly email (2.10.0): ?go=<place> opens the app on that item. Only a short, plain name gets through.
     var go = String((e && e.parameter && e.parameter.go) || '');

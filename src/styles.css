@@ -618,6 +618,8 @@ body:has(.modal) .toasts { bottom: auto; top: calc(12px + env(safe-area-inset-to
 .linkish { border: 0; background: none; padding: 0; font: inherit; color: var(--accent-text); text-decoration: underline; cursor: pointer; }
 .boot { display: grid; place-items: center; min-height: 60vh; color: var(--muted); }
 /* Phone: the masthead scrolls away, so unsaved edits get a floating Save button. */
+.copy-pill { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 45; display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(680px, calc(100vw - 24px)); box-sizing: border-box; padding: 8px 16px; border-radius: 12px; background: var(--ink); color: var(--surface); font-size: 14px; box-shadow: 0 4px 16px rgba(0,0,0,.3); }
+.copy-pill .btn { flex: none; }
 .save-fab { display: none; position: fixed; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 40; align-items: center; gap: 8px;
   min-height: 48px; padding: 0 16px; border: 0; border-radius: 24px; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 700; box-shadow: var(--shadow-pop); cursor: pointer; }
 .save-fab[hidden] { display: none !important; }

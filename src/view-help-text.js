@@ -659,6 +659,7 @@ Object.assign(HELP_TEXT, {
     parts: [
       ['Theme', 'Standard, or ON AIR (studio black, the lit sign).'],
       ['Light or dark', 'Match device, Light or Dark.'],
+      ['Open from the last visit', 'Shows the copy of your data kept in this browser while the Sheet is read. You can make changes once the Sheet’s own data is in. Off deletes the copy.'],
       ['Keyboard shortcuts', 'Opens the list of keys (? opens it too). Filters, sorts, each calendar’s switches and unsaved edits are kept on this computer as well.'],
       ['Back to the first tab after', 'Come back to a workspace sooner, having only looked around elsewhere, and you are where you left off. Later, or after you saved, imported or sent something in another workspace, you land on its first tab.']
     ],

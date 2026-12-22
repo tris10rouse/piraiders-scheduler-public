@@ -1,3 +1,7 @@
+## [2.278.0] – 2026-12-22
+
+**For you:** Graphics for the NDI Playback Engine, like a matchup with both schools' names and colors, now have a place in the app. Put a graphic's .ograf.zip file in PiRaiders Imports in your Drive and open Library › Media › Graphics…. The app checks it, tells you why if the file is damaged, and asks where it goes: a sport or the games you pick, the playback system, Output 1, 2 or 3, and the words on it. If you close that, it stays not assigned and goes on your To-do. A new version takes the old one's place on the same games. Student names are refused. The graphics start playing once the playback PC gets its own update for them.
+
 ## [2.277.4] – 2026-12-22
 
 **For you:** Editing the crew schedule answers about twice as fast, and Library › Media opens about three times faster when it holds a lot of files. After an edit, the counts of what needs you catch up a moment later.

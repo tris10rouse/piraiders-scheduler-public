@@ -2117,6 +2117,11 @@
     });
     return out;
   }
+  /** Q-172 step 3: the sports (boardSports' entries, a finished season too) whose set holds this recurring media: more than one shares every
+   * change to it; none once its dates or school leave it no game to play at. */
+  function boardSetSports(M, key, B) {
+    return (B || boardSports(M)).all.filter(function (s) { return s.set.some(function (b) { return b.key === str(key); }); });
+  }
   /** Q-074: one system's health, by the rules today's machine rows use (Settings › General › Playback Systems): a Switcher or Replay is
    * loaded by hand; a system with a courier is not paired, silent for 2 hours (machineSilentRows), has a courier problem or a file waiting
    * until after a game, or is online. machines: the server's list (null while it is read). → { state: 'ok'|'warn'|'bad'|'off'|'wait', line }. */

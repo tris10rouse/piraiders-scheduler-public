@@ -70,6 +70,30 @@ test('marking a scoreboard updates the same ticks the Board reads, once each, an
   assert.equal(C.playbackLoadMark(after, 'DAK', 'SB').n, 0);
 });
 
+test('a set edited from the Router: who shares a piece, and dates or a school that leave it no game', () => {
+  const events = [game('G1','2026-10-01'), game('B1','2026-11-05',{'Event Type':'Basketball'})];
+  const M = build({ events, sets:[set('Hype'), set('Shared',{'Event Types':''})] });
+  const who = (m, key) => C.boardSetSports(m, key).map(s => s.sport);
+  assert.deepEqual(who(M, 'Hype'), ['Volleyball']);
+  assert.deepEqual(who(M, 'Shared'), ['Basketball','Volleyball']);
+  assert.deepEqual(who(M, 'Gone'), []);
+  const edit = fields => mark(M, { patches:[{ table:'Board Buttons', key:'Shared', fields }] });
+  assert.deepEqual(who(edit({ 'Season From':'11-01', 'Season To':'11-30' }), 'Shared'), ['Basketball']);
+  assert.deepEqual(who(edit({ 'Season From':'01-05', 'Season To':'01-06' }), 'Shared'), []);
+  assert.deepEqual(who(edit({ 'Season From':'', 'Season To':'', School:'South' }), 'Shared'), []);
+});
+
+test('a piece added to the set or given a new file shows in To load as the Board has it', () => {
+  const M = build({ sets:[set('Hype',{'Loaded For':YEAR})] }), s = C.playbackLoad(M, 'DAK')[0].sets[0], now = '2026-09-17T09:00';
+  const row = C.boardSetButtonRow(s, { key:'NEW', label:'Starters', name:'Starters.png', driveId:'fake-new', now });
+  M.db['Board Buttons'].push(row);
+  Object.assign(M.db['Board Buttons'][0], C.boardSetReplaceFields(M, M.boardButtons[0], { name:'Hype 2.mp4', driveId:'fake-2' }, now));
+  const after = C.buildModel(M.db, { year:YEAR, now }), x = C.playbackLoad(after, 'DAK')[0].sets[0];
+  assert.deepEqual(keys(x.set).sort(), ['Hype','NEW']);
+  assert.equal(x.left, 2); assert.equal(x.reload, 1);
+  assert.deepEqual(C.playbackLoadMark(after, 'DAK', 'SB').patches.map(p => p.key).sort(), ['Hype','NEW']);
+});
+
 test('the zip and the email carry only what the system loads, with no board picked on the game', () => {
   const M = build({ files:[file('Mine','G1',{'On Board':true}), file('Truck','G1',plays('TRI'))] }), ev = M.eventByKey.G1;
   const w = C.playbackLoadWork(M, ev, 'DAK');

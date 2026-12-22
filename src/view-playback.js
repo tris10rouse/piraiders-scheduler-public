@@ -122,14 +122,16 @@ const PBS = {
         (ro || !o.left ? '' : btn('pbsLoadMark', o.mark, o.fid + '-mark', 'check', 'Mark loaded', 'Ticks all of it that has a file (one Undo)')) +
         (ro || !o.zip ? '' : btn('bdZip', o.target, o.fid + '-zip', 'down', 'Download', 'One zip of the files, named in play order')) +
         (ro || !o.mail ? '' : btn('bmOpen', o.target, o.fid + '-mail', 'mail', BOARD.mailWord(o.board), 'Opens the email to whoever plays the media. Nothing goes until you press Send.')) + o.open + '</div>' +
-        (o.ticks ? '<div class="row pbs-ld-t">' + o.ticks + '</div>' : '') + (sent ? '<div class="muted ds-2">Emailed ' + esc(C.fmtStamp(sent.at)) + ' to ' + esc(sent.to) + '</div>' : '') + '</li>';
+        (o.edit || (o.ticks ? '<div class="row pbs-ld-t">' + o.ticks + '</div>' : '')) + (sent ? '<div class="muted ds-2">Emailed ' + esc(C.fmtStamp(sent.at)) + ' to ' + esc(sent.to) + '</div>' : '') + '</li>';
     };
     const tick = (act, attrs, fid, on, label, note) => '<label class="check"><input type="checkbox" data-change="' + act + '"' + attrs + ' data-fid="' + esc(fid) + '"' + (on ? ' checked' : '') + dis + '>' + esc(label) + (note ? ' ' + tag(note, 'warn') : '') + '</label>';
+    const add = x => ro ? '' : '<button class="btn xs" data-act="bdSetAdd" data-sport="' + esc(x.id) + '" data-fid="' + esc('pbs-ld-' + x.id + '-add') + '" title="' + esc('A graphic or video loaded once and played at every ' + x.sport + ' home game at ' + x.board.name) + '">' + icon('plus', 'ico-sm') + 'Add to the set…</button>';
     const setRow = (g, x) => row({ id: x.id, name: x.sport + '’s set', board: x.board, fid: 'pbs-ld-' + x.id, left: x.left,
       sub: x.set.length ? x.loaded + ' of ' + x.set.length + ' loaded · all season' + (x.left && x.due ? ' · load by ' + C.fmtDate(x.due) : '') : 'No media in it yet',
       chip: x.left && x.due && x.due < M.now.slice(0, 10) ? tag('Overdue', 'bad') : '', zip: x.set.some(y => y.driveId), mail: x.set.length && !x.left,
       mark: ' data-sys="' + esc(b.key) + '" data-board="' + esc(g.board.key) + '" data-sport="' + esc(x.id) + '"', target: ' data-sport="' + esc(x.id) + '" data-system="' + esc(b.key) + '"',
-      open: '<button class="linkish" data-act="pbsLoadSet" data-sport="' + esc(x.id) + '" data-fid="pbs-ld-' + esc(x.id) + '-open">Change the set ›</button>',
+      open: !x.set.length ? add(x) : '<button class="linkish" data-act="pbsSetOpen" data-sport="' + esc(x.id) + '" aria-expanded="' + (s.setOpen === x.id) + '" data-fid="pbs-ld-' + esc(x.id) + '-open">' + (s.setOpen === x.id ? 'Close the set' : ro ? 'Show the set' : 'Edit the set') + '</button>',
+      edit: x.set.length && s.setOpen === x.id ? PBS.setEdit(x, add(x)) : '',
       ticks: x.set.map(y => tick('bdSeasonLoaded', ' data-key="' + esc(y.key) + '"', 'pbs-ld-' + x.id + '-' + y.key, y.loadedFor === M.year, y.label, !y.url && !y.driveId ? 'No file yet' : C.boardSetUpdated(M, y) ? 'Reload it' : '')).join('') });
     const gameRow = (g, x) => row({ id: x.ev.key, name: x.ev.name, board: x.work.board, fid: 'pbs-ld-' + x.ev.key, left: !x.work.ticked && x.work.left,
       sub: C.fmtDate(x.ev.date) + (x.work.other && x.work.dak ? ' · ' + x.work.other + ' more on other systems' : ''), chip: Views.board.chip(x.status, x.work.fix),
@@ -150,6 +152,15 @@ const PBS = {
     return L.map(part).join('');
   },
   LOAD_GAMES: 8,
+  /** Q-172 step 3: a sport's set opened in its To load row, one at a time: Library › Board's own cards (the file and its check, Loaded, and …:
+   * Rename, File it plays, Replace, Season dates, School, Remove), then Add to the set…. A piece other sports share says so. */
+  setEdit(x, add) {
+    const B = C.boardSports(App.M);
+    return '<div class="stack bd-btns" style="gap:8px" data-pbs-set="' + esc(x.id) + '">' + x.set.map(b => {
+      const also = C.boardSetSports(App.M, b.key, B).filter(y => y.id !== x.id).map(y => y.sport);
+      return Views.board.setCard(b) + (also.length ? '<div class="muted ds-2" data-pbs-shared="' + esc(b.key) + '">' + esc(b.label + ' is shared with ' + also.join(', ') + ': a change here changes it there too.') + '</div>' : '');
+    }).join('') + (add ? '<div>' + add + '</div>' : '') + '</div>';
+  },
   /** A game: the venue's systems across the top with their media (drag between them), what rests on it, and the box for every system. */
   gamePanel(key) {
     const G = C.byEventGame(App.M, key); if (!G) return '';
@@ -252,6 +263,7 @@ const PBS = {
     const s = PBS.st();
     PBS.card(null);  // bug-check: the card never outlives the press
     if (s.sel) { s.sel = ''; UI.render(); return true; }
+    const set = $('[data-pbs-set]'); if (set) { Act.pbsSetOpen({ dataset: { sport: set.dataset.pbsSet } }); return true; }
     if (App.ui.pbsGame) { Act.pbsGameClose(); return true; }
     if (App.ui.pbsSys) { Act.pbsClose(); return true; }
     return false;
@@ -274,7 +286,7 @@ Object.assign(PBS, {
     return { hide, body: lead + '<div class="byev"><div class="byev-main">' + (V.length ? PBS.tree(V) + panel : '') + '</div>' + PBS.aside() + '</div>' };  // as By event: the toggle and the media stay before any system is added
   },
   after() {
-    PBS.wires();
+    PBS.wires(); BOARD.thumbs();
     const s = PBS.st(); if (!s.unfold) return;
     s.unfold = '';
     const p = $('[data-pbs-game]') || $('[data-pbs-panel]');
@@ -312,7 +324,10 @@ Object.assign(Act, {
     UI.toast(plural(p.n, 'piece') + ' of media ticked Loaded.' + none, '', 6000, { label: 'Undo', run: () => Store.undoStep() });
   },
   pbsLoadMore(el) { const s = PBS.st(), k = el.dataset.board; s.loadAll = Object.assign({}, s.loadAll, { [k]: !(s.loadAll || {})[k] }); UI.render(); },
-  pbsLoadSet(el) { UI.goTo({ tab: 'board', ui: { boardSport: el.dataset.sport, boardKey: '', boardGrid: false }, to: '[data-bd-sport]' }); },
+  pbsSetOpen(el) {
+    const s = PBS.st(), id = el.dataset.sport; s.setOpen = s.setOpen === id ? '' : id; UI.render();
+    const b = $('[data-fid="' + cssv('pbs-ld-' + id + '-open') + '"]'); if (b) b.focus();
+  },
   pbsHide() { App.ui.pbsHide = !App.ui.pbsHide; App.persistUI(); UI.render(); const b = $('[data-fid="pbs-hide"]'); if (b) b.focus(); },
   pbsFor(el) { PBS.st().forGame[el.dataset.key] = el.value; UI.render(); },
   pbsKind(el) { PBS.st().kind = el.dataset.v; UI.render(); const b = $('.byev-aside [data-act="pbsKind"][data-v="' + cssv(el.dataset.v) + '"]'); if (b) b.focus(); },

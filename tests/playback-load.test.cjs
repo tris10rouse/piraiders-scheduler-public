@@ -141,7 +141,12 @@ test('a game’s media is fitted to the scoreboard picked on it, else its venue�
   assert.deepEqual(at('SB2'), [800,true]);
   assert.deepEqual(at('DAK'), [1920,true]);
   assert.equal(at('TRI')[0], null);
-  const M = build({ boards, files }); assert.equal(C.boardWork(M, M.eventByKey.G1).board, null);  // the Board is as before
+  boards[1] = board('SB2','Board',{'Picture Size':'800x600'}); boards[2] = board('DAK','Daktronics Playback',{Serves:'SB2'});
+  assert.deepEqual(at('DAK'), [800,true]);  // the scoreboard that system serves, not the venue’s first
+  const M = build({ boards, files }); assert.equal(C.playbackLoadWork(M, M.eventByKey.G1, 'DAK'), null);
+  const L = build({ files, boards:[board('SB','Board',{'Picture Size':'1920x1080'}), board('DAK','Daktronics Playback')] });
+  assert.equal(C.playbackLoadWork(L, L.eventByKey.G1, 'DAK').fix, 1);  // To load says so before the media is opened
+  assert.equal(C.boardWork(M, M.eventByKey.G1).board, null);  // the Board is as before
 });
 
 test('Unstaffed events are listed at any venue, cancelled ones too, and load with their scoreboard', () => {

@@ -856,14 +856,14 @@ Object.assign(Act, {
   },
   /** A button's … menu (3077): Rename, Add pictures…, Slides to pictures… (a deck), Open, Remove…. */
   bdBtnMore(el) {
-    const ev = App.M.eventByKey[el.dataset.event]; if (!ev) return; const bw = C.boardWork(App.M, ev), b = C.boardWorkSized(App.M, ev).buttons.find(x => x.key === el.dataset.key); if (!b) return;
+    const ev = App.M.eventByKey[el.dataset.event]; if (!ev) return; const bw = C.boardWorkSized(App.M, ev), b = bw.buttons.find(x => x.key === el.dataset.key); if (!b) return;
     const sys = el.dataset.system || '', zw = sys ? C.playbackLoadWork(App.M, ev, sys) : bw, zip = !!zw && !!zw.board && zw.board.kind === 'Board' && zw.buttons.some(x => x.key === b.key);  // Q-172 step 4: from the Media Router, what that system loads
     const one1 = C.boardStillsOnly(App.M, ev), one = b.files.length === 1 ? b.file : null, url = one && (one.url || (one.driveId ? 'https://drive.google.com/file/d/' + encodeURIComponent(one.driveId) + '/view' : ''));
     UI.pop(el, '<button data-act="bdRename" data-keys="' + esc(b.keys.join(',')) + '" data-fid="bd-rename">' + icon('edit', 'ico-sm') + 'Rename…</button>' +
       (one1 ? '' : '<button data-act="bdAttachPop" data-event="' + esc(ev.key) + '" data-button="' + esc(b.label) + '" data-fid="bd-more-pics">' + icon('plus', 'ico-sm') + 'Add pictures…</button>') +  // Q-054: a gym board's button plays one file
       // Q-070: Slideshow or step through… is gone, and a slideshow has no Download (it never goes to Daktronics)
       (zip && !b.slideshow && b.files.some(f => f.driveId || f.row['Drive ID']) && !App.readOnly() ? '<button data-act="bdZipPop" data-event="' + esc(ev.key) + '"' + (sys ? ' data-system="' + esc(sys) + '"' : '') + ' data-button="' + esc(b.key) + '" data-fid="bd-more-zip">' + icon('down', 'ico-sm') + 'Download only this media</button>' : '') +  // R-94 part 2a (3493)
-      ((BOARD.fitWants(C.boardWorkSized(App.M, ev), b) || { files: [] }).files.length ? '<button data-act="bdFitPop" data-event="' + esc(ev.key) + '" data-key="' + esc(b.key) + '" data-fid="bd-more-fit">' + icon('board', 'ico-sm') + 'Fit to the board…</button>' : '') +  // R-94 part 2b (3491)
+      ((BOARD.fitWants(bw, b) || { files: [] }).files.length ? '<button data-act="bdFitPop" data-event="' + esc(ev.key) + '" data-key="' + esc(b.key) + '" data-fid="bd-more-fit">' + icon('board', 'ico-sm') + 'Fit to the board…</button>' : '') +  // R-94 part 2b (3491)
       (BOARD.lookNo('event', b) ? '' : BOARD.lookBtn('event', b.key, ev.key, 'bd-more-look', '')) +  // R-94 part 3 (3498): a sponsor's ad only
       (one && !one1 && (one.driveId || one.url) && C.slideDeckLike(one) ? '<button data-act="bdSlidesPop" data-event="' + esc(ev.key) + '" data-key="' + esc(one.key) + '" data-fid="bd-more-slides">' + icon('board', 'ico-sm') + 'Slides to pictures…</button>' : '') +
       (url && !one.demo ? '<a class="pop-a" href="' + esc(url) + '" target="_blank" rel="noopener" data-fid="bd-more-open">' + icon('drive', 'ico-sm') + 'Open</a>' : '') +
@@ -918,7 +918,7 @@ Object.assign(Act, {
   bdFit(el) {
     const ev = App.M.eventByKey[el.dataset.event]; if (!ev) return; const w = C.boardWorkSized(App.M, ev), b = w.buttons.find(x => x.key === el.dataset.key); if (!b) return;
     const want = BOARD.fitWants(w, b); if (!want || !want.files.length) return;
-    if ([...Store.pending.keys()].some(k => k.indexOf('Event Files\u0001') === 0 || k.indexOf('Boards\u0001') === 0)) { UI.toast('Save first: the app copies the pictures saved on the event.', 'err', 8000); return; }
+    if ([...Store.pending.keys()].some(k => /^(Event Files|Events|Boards)\u0001/.test(k))) { UI.toast('Save first: the app copies the pictures saved on the event.', 'err', 8000); return; }
     if (App.tmp.bdSlidesBusy) { UI.toast('Still making the pictures for ' + App.tmp.bdSlidesBusy + '.', 'err'); return; }
     const n = want.files.length, dims = want.size.w + ' × ' + want.size.h, ch = (v, l, hint, on) => '<label class="check bd-from"><input type="radio" name="bdFitMode" value="' + v + '"' + (on ? ' checked' : '') + '><span><b>' + l + '</b><br><span class="muted">' + hint + '</span></span></label>';
     UI.modal('<div class="modal-h"><div class="modal-t">Fit ' + esc(b.label) + ' to the board</div><button class="icon-btn" data-act="closeModal" aria-label="Close">' + icon('x') + '</button></div><div class="modal-b stack" data-bd-fitwin="' + esc(b.key) + '">' +
@@ -1104,7 +1104,7 @@ Object.assign(Act, {
   async _bdSlidesRun(evKey, key, o) {
     const ev0 = App.M.eventByKey[evKey], row0 = Store.get('Event Files', key); if (!ev0 || !row0) return;
     if (App.tmp.bdSlidesBusy) { UI.toast('Still making the pictures for ' + App.tmp.bdSlidesBusy + '.', 'err'); return; }
-    if ([...Store.pending.keys()].some(k => k.indexOf('Event Files\u0001') === 0)) { UI.toast('Save first: the app reads the deck saved on the event.', 'err', 8000); return; }
+    if ([...Store.pending.keys()].some(k => /^(Event Files|Events|Boards)\u0001/.test(k))) { UI.toast('Save first: the app reads the deck saved on the event.', 'err', 8000); return; }
     const bd0 = C.boardFitPlace(App.M, ev0), bsz = bd0 && bd0.kind === 'Board' ? C.boardSize(bd0) : null;  // R-94 part 2b (3492): at the board's size when it has one
     // Q-070 (his words, Dec 4: "Use one slide as a still needs to be axed"): where only Daktronics plays, a deck stays on the game as a slideshow, never one slide of it
     if (C.boardStillsOnly(App.M, ev0)) { UI.toast('Only Daktronics plays at the ' + ((App.M.boardByKey[ev0.boardKey] || {}).name || 'board') + ', and a slideshow never goes to it: ' + (row0.Name || 'the deck') + ' stays on this game, not playing.', '', 9000); return; }

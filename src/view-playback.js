@@ -194,7 +194,7 @@ const PBS = {
   unstaffed() {
     const M = App.M, ro = App.readOnly(), U = C.playbackUnstaffed(M), hide = !!App.ui.pbsHide;
     if (!U.coming.length && !U.past.length && !Object.keys(M.types).some(t => M.types[t].board)) return '';
-    const row = ev => '<li class="pbs-gd" data-pbs-un="' + esc(ev.key) + '"><span class="byev-fn"><b>' + esc(ev.name) + '</b><span>' + esc(C.fmtDate(ev.date) + ' · ' + (ev.venue || 'No venue')) + '</span></span>' + Views.board.chip(C.libraryStatus(M, ev, 'board'), C.boardWork(M, ev).fix) +
+    const row = ev => '<li class="pbs-gd" data-pbs-un="' + esc(ev.key) + '"><span class="byev-fn"><b>' + esc(ev.name) + '</b><span>' + esc(C.fmtDate(ev.date) + ' · ' + (ev.venue || 'No venue')) + '</span></span>' + Views.board.chip(C.libraryStatus(M, ev, 'board'), C.boardWorkSized(M, ev).fix) +
       '<button class="btn xs" data-act="pbsGame" data-event="' + esc(ev.key) + '" data-fid="pbs-un-' + esc(ev.key) + '">Open</button></li>';
     return '<section class="panel" data-pbs-unstaffed><div class="panel-b stack" style="gap:8px"><div class="row" style="gap:8px;align-items:baseline;flex-wrap:wrap"><h2 class="ds-h2">Unstaffed events</h2><span class="muted ds-2">Nothing but media to load: no crew</span><span class="grow"></span>' +
       (ro ? '' : '<button class="btn sm" data-act="bdNew" data-fid="pbs-un-new">' + icon('plus', 'ico-sm') + 'New unstaffed event</button>') + '</div>' +

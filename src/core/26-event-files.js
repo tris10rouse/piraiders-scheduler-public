@@ -2068,7 +2068,7 @@
   function playbackLoadWork(M, ev, key) {
     var sys = M && M.boardByKey ? M.boardByKey[str(key)] : null, at = ev ? playbackLoadPlace(M, ev) : null;
     if (!sys || !sys.active || !at || (at !== sys && playbackLoaders(M, at.key).indexOf(sys) < 0)) return null;
-    var w = boardWork(M, ev), all = w.buttons.filter(function (b) { return !b.slideshow; }), here = all.filter(function (b) {
+    var w = boardWorkSized(M, ev), all = w.buttons.filter(function (b) { return !b.slideshow; }), here = all.filter(function (b) {
       var p = mediaPlaysOn(M, ev, b);
       return p.picked ? p.keys.indexOf(sys.key) >= 0 : boardKindOf(sys.kind) === 'Daktronics Playback' || systemCanPlay(sys, p.kind);
     });
@@ -2123,11 +2123,13 @@
     return (B || boardSports(M)).all.filter(function (s) { return s.set.some(function (b) { return b.key === str(key); }); });
   }
   /** Q-172 step 4: the scoreboard whose picture size a game's own media is made for (Fit to the board…, Slides to pictures…): the one picked on the
-   * event, else its venue's. null when it is pinned to a Switcher or Replay, or no scoreboard is there. */
+   * event, else one the system it is pinned to Serves, else its venue's. null when it is pinned to a Switcher or Replay, or no scoreboard is there. */
   function boardFitPlace(M, ev) {
     var own = ev && ev.boardKey && M && M.boardByKey ? M.boardByKey[ev.boardKey] : null;
     if (own && own.kind === 'Board') return own;
-    return own && !boardHasCourier(own) ? null : schoolBoardOf(M, ev);
+    if (own && !boardHasCourier(own)) return null;
+    var served = own ? boardServes(M, own.key).map(function (k) { return M.boardByKey[k]; }).filter(function (b) { return b.active; }) : [];
+    return served.filter(function (b) { return norm(b.venue) === norm(ev.venue); })[0] || served[0] || schoolBoardOf(M, ev);
   }
   /** That scoreboard's size from the Sheet's own rows (the server checks a copy by the page's rule). db: { Boards }, row: an Events row. */
   function eventBoardSize(db, row) {

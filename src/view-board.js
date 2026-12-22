@@ -1265,6 +1265,7 @@ const HYPE = {
     const row = x => {
       const ch = HYPE.choice(x), t = x.target;
       const where = t ? '<div data-hype-to>→ ' + esc(t.s.board.name + ' › ' + t.tab + ' › ' + t.label) + (t.button && t.button.driveId ? ' <span class="muted ds-sm">(new file in the media: reload it)</span>' : t.button ? '' : t.s.board.fresh ? HYPE.adds(t) : ' <span class="muted ds-sm">(new media in ' + esc(t.s.sport) + '’s set)</span>') + '</div>' +
+          (t.spirit ? '<div class="muted ds-sm" data-hype-spirit>' + esc(t.button && !t.button.school ? 'Plays with Football’s set' : 'Plays at every ' + t.school + ' home football game, also ones added later') + '</div>' : '') +
           (x.older ? '<div class="muted ds-sm">Older: a newer video fits this media</div>' : '')
         : '<div class="muted ds-sm" data-hype-why>' + esc(x.why) + '</div><label class="field" style="margin-top:4px"><span class="sr-only">Where ' + esc(x.name) + ' goes</span><select class="sel sm" data-change="hypePick" data-id="' + esc(x.id) + '" data-fid="hype-pick-' + esc(x.id) + '">' + HYPE.opts((App.tmp.hypeW || { pick: {} }).pick[x.id] || '') + '</select></label>' +
           (ch && ch.s.board.fresh ? '<div>' + HYPE.adds(ch) + '</div>' : '');

@@ -20,10 +20,10 @@ const HYPEP = {
   row(p) {
     const on = App.tmp.hpOpen === p.key;
     return '<tr class="hp-row' + (on ? ' on' : '') + '" data-hp="' + esc(p.key) + '" data-act="hypeProjOpen" data-enter="hypeProjOpen" data-key="' + esc(p.key) + '" data-fid="hp-' + esc(p.key) + '-row" tabindex="0"' +
-      (on ? ' aria-current="true"' : '') + ' aria-label="' + esc(p.name + ': ' + (p.next ? 'next, ' + p.next.label : 'all done') + ', ' + p.status.word) + '" title="Opens ' + esc(p.name) + ' beside the list">' +
+      (on ? ' aria-current="true"' : '') + ' aria-label="' + esc(p.name + ': ' + (p.reused ? 'no new video' : p.next ? 'next, ' + p.next.label : 'all done') + ', ' + p.status.word) + '" title="Opens ' + esc(p.name) + ' beside the list">' +
       '<td><div style="font-weight:600">' + esc(p.name) + '</div><div class="muted ds-2">' + esc(HYPEP.coachLine(p)) + '</div></td>' +
       '<td class="num">' + (p.first ? esc(HYPEP.short(p.first.date) + (p.first.typed ? ' (typed)' : '')) : '<span class="muted">Not on the schedule</span>') + '</td>' +
-      '<td><div>' + esc(p.next ? p.next.label : 'All done') + '</div>' + (p.next ? '<div class="muted ds-2">waits on ' + esc(HYPEP.whoWord(p.waiting)) + '</div>' : '') + '</td>' +
+      '<td><div>' + esc(p.reused ? 'No new video' : p.next ? p.next.label : 'All done') + '</div>' + (p.next && !p.reused ? '<div class="muted ds-2">waits on ' + esc(HYPEP.whoWord(p.waiting)) + '</div>' : '') + '</td>' +
       '<td>' + tag(p.status.word, HYPEP.level(p.status)) + '</td></tr>';
   },
   lead(list) {
@@ -56,7 +56,9 @@ const HYPEP = {
     const bar = '<div class="hp-phases" data-hp-phases>' + P.phases.map(ph => '<div class="hp-ph-part' + (ph.now ? ' now' : '') + '"><i aria-hidden="true"><b style="width:' + Math.round(ph.done / ph.total * 100) + '%"></b></i><span>' + esc(ph.name + ' ' + ph.done + '/' + ph.total) + '</span></div>').join('') + '</div>';
     const markBtn = (cls) => '<button class="btn' + cls + '" data-act="hypeProjMark" data-key="' + esc(p.key) + '" data-step="' + esc(n.id) + '" data-fid="hp-mark" title="' + esc('Mark “' + n.label + '” done') + '"' + dis + '>Mark “' + esc(n.label) + '” done</button>';
     const reuse = HYPEP.reuseHtml(p, ro);
-    const next = p.reused ? '<div class="hp-next" data-hp-next="reused"><div class="hp-next-k">No new video this year</div><div class="hp-next-t">Last year’s video plays again.</div><div class="hp-next-p muted">No steps are due and the To-do sends no reminders for it.</div><div class="hp-next-b">' + reuse + '</div></div>'
+    const lk = C.hypeLinks(App.M).byProject[p.key], at = lk ? C.hypePlaysAt(App.M, lk.button) : null;  // Q-049: once the video is on its board button
+    const plays = lk ? (at.coming ? plural(at.coming, 'home game') + ' to come, next ' + HYPEP.short(at.next) : 'No home game to come') : 'Not in the Media Router yet';
+    const next = p.reused ? '<div class="hp-next" data-hp-next="reused"><div class="hp-next-k">No new video this year</div><div class="hp-next-t">Last year’s video plays again.</div><div class="hp-next-p muted">' + (lk ? '' : 'It isn’t in the Media Router yet: put last year’s file in your Hype Videos folder. ') + 'No steps are due and the To-do sends no reminders for it.</div><div class="hp-next-b">' + reuse + '</div></div>'
       : n ? '<div class="hp-next" data-hp-next="' + esc(n.id) + '"><div class="hp-next-k">' + esc('Next · step ' + n.n + ' of ' + C.HYPE_PROJECT_STEPS.length + ' · waits on ' + HYPEP.whoWord(n.who)) + '</div>' +
         '<div class="hp-next-t">' + esc(n.label) + '</div><div class="hp-next-p muted">' + esc(n.yours ? 'Your move.' : 'Tick it when the ' + n.who.toLowerCase() + ' is done.') + '</div>' +
         '<div class="hp-next-b">' + (n.mail && !ro ? HYPEP.mailBtn(p, n.mail, null, 'primary').replace('btn xs primary', 'btn primary') : '') + (ro ? '' : markBtn(n.mail ? '' : ' primary')) + '</div></div>'
@@ -73,12 +75,11 @@ const HYPEP = {
     const facts = '<dl class="hp-facts" data-hp-facts>' + fact('Coach', esc(HYPEP.coachLine(p))) +
       fact('First home game', p.first ? esc(C.fmtDate(p.first.date) + (p.first.typed ? ' (you typed it)' : (p.first.football ? ' (the first home football game' : ' (from the schedule') + (ev ? ': ' + ev.name : '') + ')')) : '<span class="muted">Not on the schedule</span>') +
       fact('Due', esc(p.due ? HYPEP.range(p.due) + ' (2 weeks to 8 days before)' : 'Once the first home game is set')) + fact('Shoot', p.shoot ? esc(C.fmtDate(p.shoot)) : '<span class="muted">Not booked</span>') +
-      fact('Song', p.song ? esc(p.song) : '<span class="muted">Not settled yet</span>') + '</dl>';
+      fact('Plays at', '<span' + (lk ? '' : ' class="muted"') + ' data-hp-plays>' + esc(plays) + '</span>') + fact('Song', p.song ? esc(p.song) : '<span class="muted">Not settled yet</span>') + '</dl>';
     const ppl = (cs, what) => cs.length ? cs.map(c => '<div><b>' + esc(c.name) + '</b> <span class="muted">' + esc(what + (c.email ? ' · ' + c.email : '')) + '</span></div>').join('') : '';
     const coaches = ppl(p.coaches.head, 'Head coach') + ppl(p.coaches.assistants, 'Assistant coach') ||
       '<div class="muted">No coach for ' + esc([p.school, p.sport].join(' ')) + ' in People › Contacts. Import contacts… › From Rank One brings in head coaches and varsity assistants.</div>';
     const firstWords = p.first ? (p.first.typed ? 'You typed ' + C.fmtDate(p.first.date) : (p.first.football ? 'The first home football game: ' : 'From the schedule: ') + C.fmtDate(p.first.date) + (ev ? ' · ' + ev.name : '')) : C.hypeFollowsFootball(p.sport) ? 'No home football game at ' + p.school + ' on the schedule: type the date.' : 'No home game of ' + p.sport + ' at ' + p.school + ' on the schedule: type the date.';
-    const lk = C.hypeLinks(App.M).byProject[p.key];  // Q-049: once the video is on its board button
     const onBoard = lk ? '<div data-hp-board><button class="linkish" data-act="hypeProjBoard" data-sport="' + esc(lk.sport) + '" data-button="' + esc(lk.button) + '" data-fid="hp-board">Show it in the Media Router</button> <span class="muted">' + esc(lk.label + ' · ' + lk.board) + '</span></div>' : '';
     const more = '<details class="hp-more" data-hp-more' + (App.tmp.hpMore ? ' open' : '') + '><summary data-fid="hp-more">Coach’s form, Tang Drop Off, dates, emails and notes for ' + esc(kody) + '</summary><div class="stack" style="gap:12px;margin-top:12px">' + onBoard +
       '<div class="stack" style="gap:4px" data-hp-coaches>' + coaches + '</div>' +

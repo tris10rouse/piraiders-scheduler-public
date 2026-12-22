@@ -122,7 +122,7 @@ tintColor: tintColor, hexColor: hexColor, postCards: postCards, postCardsHtml: p
     // Q-024 (part 1): the hype video projects (Hype videos).
     HYPE_PROJECT_TABLE: HYPE_PROJECT_TABLE, HYPE_PROJECT_STEPS: HYPE_PROJECT_STEPS, HYPE_DUE_FROM: HYPE_DUE_FROM, HYPE_DUE_TO: HYPE_DUE_TO, HYPE_DROP_KEY: HYPE_DROP_KEY, hypeSchoolCode: hypeSchoolCode, hypeProgramName: hypeProgramName,
     hypeProjSteps: hypeProjSteps, hypeProjStepsValue: hypeProjStepsValue, hypeFirstHome: hypeFirstHome, hypeDue: hypeDue, hypeStatus: hypeStatus, hypeCoaches: hypeCoaches, hypeProjects: hypeProjects, hypePanel: hypePanel, HYPE_PROJECT_PHASES: HYPE_PROJECT_PHASES, hypeLinks: hypeLinks,
-    hypeProgramChoices: hypeProgramChoices, hypeProjectRow: hypeProjectRow, hypeRollRows: hypeRollRows, hypeRollChoices: hypeRollChoices, HYPE_REUSED: HYPE_REUSED, hypeFollowsFootball: hypeFollowsFootball, hypeDropOn: hypeDropOn, hypeRollWords: hypeRollWords, hypeProjTodo: hypeProjTodo,
+    hypeProgramChoices: hypeProgramChoices, hypeProjectRow: hypeProjectRow, hypeRollRows: hypeRollRows, hypeRollChoices: hypeRollChoices, HYPE_REUSED: HYPE_REUSED, hypeFollowsFootball: hypeFollowsFootball, hypePlaysAt: hypePlaysAt, hypeDropOn: hypeDropOn, hypeRollWords: hypeRollWords, hypeProjTodo: hypeProjTodo,
     // Q-028 (part 2): the coach form, kickoff waves, emails and reminders.
     HYPE_WAVE_DAYS: HYPE_WAVE_DAYS, HYPE_PEOPLE: HYPE_PEOPLE, HYPE_FORM_Q: HYPE_FORM_Q, HYPE_SONG_ASK: HYPE_SONG_ASK, HYPE_SONG_PICK: HYPE_SONG_PICK, HYPE_SONG_PICKED: HYPE_SONG_PICKED, HYPE_ACCESS: HYPE_ACCESS,
     hypeFormKey: hypeFormKey, hypePeople: hypePeople, hypeYearShort: hypeYearShort, hypeFormLink: hypeFormLink, hypeAnswers: hypeAnswers, hypeLatest: hypeLatest,

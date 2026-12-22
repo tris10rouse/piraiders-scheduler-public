@@ -27,6 +27,20 @@ async function verify(browser, file) {
       document.querySelector('[data-pbs-un="UNCHECK"] button').click();
       return [seen, App.ui.tab, App.ui.pbsGame, !!document.querySelector('[data-bd-detail="UNCHECK"]')];
     }), [[true,true,true,true],'e-byevent','UNCHECK',true]);
+    // A Band video found in the Hype Videos folder goes to its school's home football games, and its program says so
+    assert.deepEqual(await page.evaluate(() => {
+      const year = App.M.year, plays = () => { UI.goTo({ tab:'e-hype' }); HYPEP.open('HVCHECK'); return document.querySelector('[data-hp-plays]').textContent; };
+      Store.commit('check', tx => { tx.put('Boards', C.boardRow({ key:'SBCHECK', name:'Check board', kind:'Board', venue:'Check Stadium' }));
+        tx.put('Event Types', { 'Event Type':'Football', 'Has Opponent':true, 'Staffing Mode':'Crew' });
+        [['FB1','2026-09-25','East'], ['FB2','2026-10-02','High'], ['FB3','2026-10-09','East']].forEach(([k, d, h]) => tx.put('Events', { 'Event Key':k, 'School Year':year, 'Event Name':h + ' vs Visitors', 'Event Type':'Football',
+          'Event Date':d, 'Event Start':'19:00', Venue:'Check Stadium', 'Home School':h, 'Away School':'Visitors' }));
+        tx.put('Hype Videos', C.hypeProjectRow({ key:'HVCHECK', year, school:'East', sport:'Band', now:App.now() })); });
+      App.tmp.hype = { year, files:[{ id:'fake-band', name:'Wylie East HS Band Hype Video.mp4', mime:'video/mp4', at:'2026-09-10T10:00' }], folders:[{ name:'Hype Videos' }], copied:{}, ms:Date.now() };
+      App.rebuild(); const before = plays();
+      Act.hypeProjReuse({ dataset:{ key:'HVCHECK', on:'1' } }); const kept = /put last year’s file/.test(document.querySelector('[data-hp-next]').textContent);
+      Act.hypeOpen(); const says = document.querySelector('[data-hype-spirit]').textContent; Act.hypeUse();
+      return [before, kept, says, plays()];
+    }), ['Not in the Media Router yet', true, 'Plays at every East home football game, also ones added later', '2 home games to come, next Sep 25']);
     assert.deepEqual(errors, []);
     console.log('Offline preview passed', file);
   } finally { await page.close(); }

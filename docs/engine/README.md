@@ -1,0 +1,16 @@
+# Exchange contracts
+
+Read only the file you need. Agreed versions are frozen: a change is a new version agreed with the Engine or Courier, never an edit.
+
+| File | What it covers | Status |
+|---|---|---|
+| `R-176-engine-contract.md` | Feed, catalog 1, selections, assets and reports sent to the Engine | Frozen |
+| `EVENT_CATALOG_2.md`, `EVENT_CATALOG_3.md` | A game's playback systems, then each media's output | Frozen |
+| `SEND_NOW.md`, `Q-085-send-now.md` | Sending media during a game | Agreed |
+| `Q-079-engine-updates.md` | Delivering Engine updates | Agreed |
+| `Q-072-cleanup.md`, `Q-083-logos.md` | Clean-up of old exchange files, logos on the playback PC | Agreed |
+| `Q-080-graphics.md` | OGraf graphics as media | Draft, waiting for the Engine's answer |
+| `courier/` | Copies of Courier's `docs/contract/` | Owned by Courier |
+| `r176-schemas/` | Copies of the Engine's schemas, used by the tests | Owned by the Engine |
+
+Old numbers such as R-176 and Q-079 are names in these texts, not a backlog. Open work is in GitHub Issues.

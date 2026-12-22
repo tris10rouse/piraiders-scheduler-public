@@ -60,6 +60,9 @@ function choose(files, quick = false) {
       // Both suites import fresh source via src/core/index.js. Only artifact.test.cjs reads dist/.
       tests.add('tests/saves.test.cjs');
       if (f !== 'src/core/17-saving.js') tests.add('tests/preview.test.cjs');
+      tests.add('tests/core-regressions.test.cjs');
+    } else if (f === 'tests/core-regressions.test.cjs' || /^tests\/core\/[\w-]+\.js$/.test(f)) {
+      tests.add('tests/core-regressions.test.cjs');
     } else {
       full = true;
       if (/^(gas|starter)\//.test(f) || f === 'schema.json') pack = true;

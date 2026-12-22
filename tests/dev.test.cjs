@@ -9,9 +9,10 @@ const { choose, plan } = require('../tools/dev.cjs');
 
 test('source tests need no generated files, even for a mixed core edit', () => {
   const saves = 'src/core/17-saving.js';
-  assert.deepEqual(choose([saves]).tests, ['tests/saves.test.cjs']);
+  assert.deepEqual(choose([saves]).tests, ['tests/core-regressions.test.cjs', 'tests/saves.test.cjs']);
+  assert.deepEqual(choose(['tests/core/buttons.js']).tests, ['tests/core-regressions.test.cjs']);
   assert.deepEqual(choose(['CLAUDE.md', 'src/core/03-model.js', saves]).tests,
-    ['tests/preview.test.cjs', 'tests/saves.test.cjs']);
+    ['tests/core-regressions.test.cjs', 'tests/preview.test.cjs', 'tests/saves.test.cjs']);
   assert.deepEqual(choose(['tools/find.cjs', 'tools/dev.cjs', 'tests/find.test.cjs']).tests,
     ['tests/dev.test.cjs', 'tests/find.test.cjs']);
   assert.equal(choose(['README.md']).mode, 'docs');
@@ -42,7 +43,7 @@ test('quick compiles known views, keeps core tests and falls back on unknown inp
   assert.equal(choose([view]).mode, 'full');
   const both = choose([view, 'src/core/17-saving.js', view], true);
   assert.deepEqual(both.client, [view]);
-  assert.deepEqual(both.tests, ['tests/saves.test.cjs']);
+  assert.deepEqual(both.tests, ['tests/core-regressions.test.cjs', 'tests/saves.test.cjs']);
   assert.deepEqual(choose([view, 'src/app-base.js'], true).client, ['src/app-base.js', view]);
   for (const file of ['src/view-new.js', 'src/vendor-qrcode.js', 'src/shell.html', 'tools/client.cjs',
     'src/styles.css', 'src/demo-real.js', 'gas/Code.gs']) {

@@ -1,6 +1,6 @@
 // ADR: docs/adr/web-entry.md
 
-var APP_VERSION = '2.277.2';
+var APP_VERSION = '2.277.3';
 var YEAR_TABLES = ['Events', 'Assignments', 'Attendance', 'Work Log', 'Availability', 'Availability Overrides', 'Availability Reviews', 'Self Reports', 'Forms', 'Form Map', 'Publications', 'Field Trips', 'Prep Tasks', 'Messages', 'Notice States',
   'Applicants', 'Hiring Scores', 'References', 'Interview Slots', 'Room Holds', 'Hiring Checklist', 'To-do Log', 'Signups', 'Equipment', 'Skyward Hours', 'Event Files', 'Drop-offs', 'Skill Changes', 'Season Awards', 'Hype Videos'];  // 2.38.0 (R-34)  // Q-024
 var CLIENT_HIDDEN = ['District Student ID', 'Phone', 'Personal Email', 'Response Edit URL', 'Employee Number'];  // 2.27.0: Skyward's employee number (decision 780)
@@ -238,7 +238,7 @@ function viewFor_(db, year) {
   var S = Core.settingsMap(db), active = S['Active School Year'];
   year = year || active;
   var out = {};
-  if (!db['Change Log']) db['Change Log'] = dbReadLogTail_(1500);
+  if (!db['Change Log']) db['Change Log'] = dbReadLogYear_(year, 400);
   Object.keys(db).forEach(function (t) {
     var rows = db[t];
     if (t === 'Change Log') rows = rows.filter(function (r) { return !r['School Year'] || r['School Year'] === year; }).slice(-400).map(scrubLog_);
@@ -260,10 +260,10 @@ function viewFor_(db, year) {
   // 2.11.0: a deleted task's key is never handed out again while its ticks are in To-do Log (any year), or a new task would start ticked.
   keyMax['To-do Tasks'] = Core.nextKey('To-do Tasks', (db['To-do Tasks'] || []).concat((db['To-do Log'] || []).map(function (r) { return { 'Task Key': r.Item }; })));
   var forms = (db.Forms || []).filter(function (f) { return f['School Year'] === year && f['Form ID'] && f.State !== 'Closed' && !Core.isHiringForm(f['Form Group']); });
-  var props = PropertiesService.getScriptProperties();
+  var props = PropertiesService.getScriptProperties().getProperties(), prop = function (k) { return Object.prototype.hasOwnProperty.call(props, k) ? props[k] : null; };  // one call, not two or three for each form
   // B-03 (backlog): a form that failed counts from when it failed, so a deleted form is tried every 10 minutes, not on every load.
-  var formsFailed = forms.filter(function (f) { return props.getProperty('PR_FAILED_' + f['Form ID']); }).map(function (f) { return f['Form ID']; });
-  var lastMs = forms.length ? Math.min.apply(null, forms.map(function (f) { return Math.max(Number(props.getProperty('PR_LASTSYNC_' + f['Form ID']) || 0), Number(props.getProperty('PR_FAILED_' + f['Form ID']) || 0)); })) : 0;
+  var formsFailed = forms.filter(function (f) { return prop('PR_FAILED_' + f['Form ID']); }).map(function (f) { return f['Form ID']; });
+  var lastMs = forms.length ? Math.min.apply(null, forms.map(function (f) { return Math.max(Number(prop('PR_LASTSYNC_' + f['Form ID']) || 0), Number(prop('PR_FAILED_' + f['Form ID']) || 0)); })) : 0;
   return { db: out, revision: Number(S['Data Revision']) || 1, year: year, activeYear: active, user: Session.getActiveUser().getEmail() || 'you', tz: S['Time Zone'], version: APP_VERSION,
     years: (db['School Years'] || []).map(function (y) { return { year: y['School Year'], status: y.Status }; }).sort(function (a, b) { return a.year.localeCompare(b.year); }),
     keyMax: keyMax, history: history, applied: Core.priorApplications(db, year, dbNow_()), sponsorPast: Core.sponsorHistory(db, year),  /* 2.46.0 (R-56, 1343): the page holds one year */ boardPast: Core.usualBoardPast(db, year),  /* R-109 part 3 (3053): last years' events with board buttons */ otherYearTypes: Core.typesOtherYears(db, year),  /* Q-099 review: a type other years use keeps its row when renamed */syncDue: forms.length > 0 && !(db['School Years'] || []).some(function (y) { return String(y['School Year']) === String(year) && String(y.Status) === 'Closed'; }) && Date.now() - lastMs > 10 * 60000,  /* 2.19.1: not for a closed year */ formsFailed: formsFailed, updates: updatesInfo_(S) };

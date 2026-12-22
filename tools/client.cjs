@@ -23,6 +23,15 @@ function stripChecked(js, name) {
   return out;
 }
 
+// The server's files (evaluated on every call to Google): no comments or indentation, every line still where it was.
+function stripServer(js, name) {
+  const { stripKeepLines, tokens } = require('./strip_js.js'), out = stripKeepLines(js) + '\n';
+  try { new (require('node:vm').Script)(out, { filename: name }); }
+  catch (e) { throw new Error(name + ' does not parse once stripped (tools/strip_js.js): ' + e.message); }
+  if (tokens(out).join('\0') !== tokens(js).join('\0')) throw new Error(name + ' changed when stripped (tools/strip_js.js)');
+  return out;
+}
+
 function checkClient(js, name) {
   new (require('node:vm').Script)(js, { filename: name });
   const out = stripChecked(js, name);
@@ -33,4 +42,4 @@ function checkClient(js, name) {
   return out;
 }
 
-module.exports = { files, stripChecked, checkClient };
+module.exports = { files, stripChecked, stripServer, checkClient };

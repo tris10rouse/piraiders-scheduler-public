@@ -664,8 +664,9 @@ const COPY = {
       try {
         App.fresh = fresh; App.early = { at: rec.at };
         App.accept(rec.boot); UI.render(); O.finish(); OPENS.copyAt = performance.now();
-        O.onFail(e => { this.err = e; this.pill(); }); this.pill();
+        this.pill();
       } catch (e) { console.warn(e); O.dropCopy(); }  // a copy that can't be drawn: wait for the Sheet
+      O.onFail(e => { this.err = e; this.pill(); });  // either way the Opening screen may be gone, so a failed read shows here
     }
     try { return await fresh; } finally { App.early = null; this.err = ''; this.asked = false; this.pill(); }
   },

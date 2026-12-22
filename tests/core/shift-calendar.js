@@ -22,7 +22,7 @@ function start(o) {
   const write = (kind, calId, id, q) => { if (cal.fail) cal.fail(kind); assert.equal(q.sendUpdates, 'all'); cal.calls.push(kind); if (id && !(cal.items[id] && cal.items[id].cal === calId)) gone(); };
   w.gas.Calendar = { Events:{
     list(calId, q) {
-      if (cal.missing === calId) gone();
+      if (cal.missing === calId) gone(); if (cal.shut === calId) throw new Error('API call to calendar.events.list failed with error: Forbidden');
       const all = Object.values(cal.items).filter(e => e.cal === calId && 'prApp=' + e.extendedProperties.private.prApp === q.privateExtendedProperty), from = Number(q.pageToken || 0), size = cal.page || 2500;
       return { items:clone(all.slice(from, from + size)), nextPageToken:from + size < all.length ? String(from + size) : undefined };
     },
@@ -93,11 +93,34 @@ T('shift calendars: an emptied schedule cancels nothing', () => {
   const w = start(); w.sync(); const M = C.buildModel(Object.assign({}, clone(require('./_shared.js').live), { Events:[], Shifts:[], Assignments:[] }), { year:'2026-2027', now:'2026-10-09T10:00' });
   const P = C.shiftCalPlan(M, [{ id:'a', cal:'primary', key:'SH2|' + A, year:'2026-2027', hash:'x', start:'2026-10-16T17:00', end:'2026-10-16T22:00', to:[at(A)] }], at);
   assert.equal(P.unread, true); assert.equal(P.remove.length, 0);
+  for (const tab of ['Assignments', 'Students']) { const x = start(); x.sync(); x.tab(tab).rows.splice(1); x.cal.calls = []; assert.throws(() => x.gas.shiftCalSync_(), /nothing was changed/); assert.deepEqual(x.cal.calls, [], tab); }
+});
+T('shift calendars: taking most of a season off at once waits for you to press the button', () => {
+  const w = start(); w.sync(); const [x] = Object.values(w.cal.items);
+  for (let i = 0; i < 30; i++) w.cal.items['x' + i] = Object.assign(clone(x), { id:'x' + i, extendedProperties:{ private:{ prApp:'shift', prKey:'GONE' + i + '|' + A, prYear:'2026-2027', prHash:'x' } } });
+  assert.throws(() => w.sync(), /waits for you/); assert.deepEqual(w.cal.calls, []);
+  w.gas.apiShiftCal({ kind:'now' }); assert.equal(w.guests().length, 2);
+});
+T('shift calendars: your main calendar typed by its address is still one calendar', () => {
+  const w = start(); w.sync(); w.save({ table:'Settings', key:'Shift Calendar ID', before:null, after:{ Setting:'Shift Calendar ID', Value:ME.toUpperCase(), Notes:'' } });
+  w.sync(); w.sync(); assert.deepEqual(w.cal.calls, []); assert.equal(w.guests().length, 2); assert.deepEqual(JSON.parse(w.props.PR_SHIFTCAL_CALS), ['primary']);
+});
+T('shift calendars: an old calendar that shuts the app out doesn’t stop the one in use, and a finished one is forgotten', () => {
+  const w = start(); w.props.PR_SHIFTCAL_CALS = '["old@group.example.invalid"]'; w.cal.shut = 'old@group.example.invalid';
+  assert.match(w.sync().message, /no longer lets the app in/); assert.equal(w.guests().length, 2);
+  w.cal.shut = ''; w.sync(); assert.deepEqual(JSON.parse(w.props.PR_SHIFTCAL_CALS), ['primary']);
+});
+T('shift calendars: a run that read Settings before you turned it on never takes the hourly run away', () => {
+  const w = start(); w.change('Settings', 'Shift Calendar', { Value:'TRUE' }); w.gas.shiftCalSchedule_({ 'Shift Reminder':'TRUE' });
+  w.gas.shiftCalMend_(); assert.equal(w.triggers.length, 1);
 });
 T('shift calendars: while you are working in the app the hourly run waits, but not all day', () => {
-  const w = start(); w.gas.shiftCalSync_(); w.change('Shifts', 'SH2', { Cancelled:true }); w.cal.calls = [];
-  w.now = '2026-10-09T11:00:00'; w.gas.shiftCalRun_(); assert.deepEqual(w.cal.calls, []);
-  w.now = '2026-10-09T13:30:00'; w.gas.shiftCalRun_(); assert.deepEqual(w.cal.calls, ['remove', 'remove']);
+  const w = start(); w.change('Settings', 'Shift Reminder', { Value:'FALSE' });
+  w.now = '2026-10-09T11:00:00'; w.gas.shiftCalRun_(); assert.deepEqual(w.cal.calls, [], 'the first run waits too');
+  w.now = '2026-10-09T13:00:00'; w.gas.shiftCalRun_(); assert.deepEqual(w.cal.calls, []);
+  w.now = '2026-10-09T14:05:00'; w.gas.shiftCalRun_(); assert.deepEqual(w.cal.calls, ['insert', 'insert']);
+  w.change('Shifts', 'SH2', { Cancelled:true }); w.cal.calls = []; w.now = '2026-10-09T15:05:00'; w.gas.shiftCalRun_(); assert.deepEqual(w.cal.calls, []);
+  w.ms += 11 * 60000; w.now = '2026-10-09T15:16:00'; w.gas.shiftCalRun_(); assert.deepEqual(w.cal.calls, ['remove', 'remove']);
 });
 T('shift calendars: two runs at once: the second leaves it to the first', () => {
   const w = start(); w.props.PR_SHIFTCAL_BUSY = String(w.ms); assert.equal(w.sync().busy, true); assert.equal(w.cal.n, 0);
@@ -138,6 +161,16 @@ T('day-before reminder: one that fails goes again next hour, alone; without enou
   const w = start(); w.now = '2026-10-15T16:20:00'; w.quota = 1; assert.throws(() => w.gas.shiftRemindSend_(), /daily email limit/); assert.equal(w.mail.length, 0);
   w.quota = 1500; let n = 0; w.failMail = () => { if (n++ === 0) throw new Error('Service unavailable'); };
   w.gas.shiftRemindSend_(); assert.equal(w.mail.length, 1); w.failMail = null; w.gas.shiftRemindSend_(); assert.equal(new Set(w.mail.map(m => m.to)).size, 2); assert.equal(w.mail.length, 2);
+});
+T('day-before reminder: a run cut off part-way goes on with the rest, and saving works while it sends', () => {
+  const w = start(); w.now = '2026-10-15T21:20:00'; w.change('Settings', 'Shift Calendar', { Value:'FALSE' });
+  w.failMail = (m, n) => { assert.equal(w.held, 0, 'the lock is free while mail goes out'); if (n === 1) { w.ms += 10 * 60000; throw Object.assign(new Error('cut'), {}); } };
+  w.gas.shiftRemindSend_(); assert.equal(w.mail.length, 1); assert.equal(JSON.parse(w.props.PR_SHIFTREMIND_SENT).keys.length, 1);
+  w.failMail = null; w.now = '2026-10-15T22:20:00'; w.gas.shiftRemindSend_(); assert.equal(new Set(w.mail.map(m => m.to)).size, 2); assert.equal(w.mail.length, 2);
+});
+T('day-before reminder: when the only students working have no school email, Settings says so', () => {
+  const w = start(); [A, B].forEach(k => w.change('Students', k, { 'Student Email':'' })); w.now = '2026-10-15T16:20:00'; w.gas.shiftRemindSend_();
+  assert.equal(w.mail.length, 0); assert.match(JSON.parse(w.props.PR_SHIFTREMIND_LAST).message, /2 with no school email/); assert.equal(w.gas.apiShiftCalState().noMail, 2);
 });
 T('shift calendars: the Calendar ID never leaves this workbook, and turning it on by import is named as an email change', () => {
   assert.equal(C.settingPart('Shift Calendar ID'), ''); assert.equal(C.settingPart('Shift Calendar'), 'sched');

@@ -9,11 +9,12 @@
  *
  * Reminder: from the chosen hour on, one email per student with a shift tomorrow, listing all their shifts that day.
  *
- * Script properties: PR_SHIFTCAL_SCHED = the trigger; PR_SHIFTCAL_CALS = the calendars used so far; PR_SHIFTCAL_BUSY = a run in progress;
+ * Script properties: PR_SHIFTCAL_SCHED = the trigger; PR_SHIFTCAL_CALS = the calendars used so far; PR_SHIFTCAL_BUSY and PR_SHIFTREMIND_BUSY = a run in progress;
+ * PR_SHIFTCAL_WAIT = since when the hourly run has waited for you to pause;
  * PR_SHIFTCAL_LAST and PR_SHIFTREMIND_LAST = the status lines; PR_SHIFTREMIND_SENT = { date, keys } already emailed about that date;
  * PR_SHIFTCAL_TEST = your test event. No address is ever kept, logged or sent to the page.
  */
-var SHIFTCAL_BUDGET_MS = 3.5 * 60000;  // Google stops a run at 6 minutes; what is left goes on in the next one
+var SHIFTCAL_BUDGET_MS = 3 * 60000, SHIFTREMIND_BUDGET_MS = 90000;  // Google stops a run at 6 minutes; what is left goes on in the next one
 var SHIFTCAL_SETTLE_MIN = 10, SHIFTCAL_WAIT_MAX_MIN = 180;  // wait until you pause, so half-made changes don't reach students; but never hold off longer than this
 
 function shiftCalSchedule_(S) {
@@ -24,49 +25,57 @@ function shiftCalMinutes_(at) { return at ? (Date.parse(dbNow_()) - Date.parse(a
 function shiftCalClean_(e) { return Core.noAddresses(String(e && e.message || e)); }
 function shiftCalStop_(e) { return /quota|rate limit|usage limit|too many times/i.test(String(e && e.message || e)); }
 
-/** One run at a time sends invitations. The mark expires after 6 minutes (Apps Script's longest run). */
-function shiftCalBegin_() {
+/** Your main calendar has two names, 'primary' and your own address: always the first, so it is never read as two calendars. */
+function shiftCalOpts_(S) {
+  var o = Core.shiftCalOptions(S), me = ''; try { me = reminderMe_(); } catch (e) { me = ''; }
+  if (me && o.calendar.toLowerCase() === me) o.calendar = 'primary';
+  return o;
+}
+/** One run at a time sends invitations (and one the reminders): prop is that run's mark. The mark expires after 6 minutes (Apps Script's longest run). */
+function shiftCalBegin_(prop) {
   var lock; try { lock = dbLock_(); } catch (e) { return false; }
   try {
-    var p = PropertiesService.getScriptProperties(), at = Number(p.getProperty('PR_SHIFTCAL_BUSY') || 0);
+    var p = PropertiesService.getScriptProperties(), at = Number(p.getProperty(prop) || 0);
     if (at && Date.now() - at < 6 * 60000) return false;
-    p.setProperty('PR_SHIFTCAL_BUSY', String(Date.now())); return true;
+    p.setProperty(prop, String(Date.now())); return true;
   } finally { lock.releaseLock(); }
 }
-function shiftCalEnd_() { try { PropertiesService.getScriptProperties().deleteProperty('PR_SHIFTCAL_BUSY'); } catch (e) { /* expires on its own */ } }
+function shiftCalEnd_(prop) { try { PropertiesService.getScriptProperties().deleteProperty(prop); } catch (e) { /* expires on its own */ } }
 
 /** The app's shift events on every calendar it has used, from 45 days ago on. A calendar it can't read stops the run (nothing is guessed),
- * unless it is an old one that no longer exists. */
+ * unless it is an old one that no longer exists or no longer lets you in: blocked counts those. → { list, blocked } */
 function shiftCalHave_(cals, current, tz) {
-  var out = [], from = new Date(Date.now() - 45 * 86400000).toISOString();
+  var out = [], seen = {}, blocked = 0, from = new Date(Date.now() - 45 * 86400000).toISOString();
   cals.forEach(function (cal) {
     var page = '';
     do {
       var q = { privateExtendedProperty: 'prApp=shift', timeMin: from, timeZone: tz, singleEvents: true, maxResults: 2500 }, r; if (page) q.pageToken = page;
       try { r = Calendar.Events.list(cal, q); }
       catch (e) {
+        if (cal !== current && !shiftCalStop_(e) && /forbidden|permission|access/i.test(String(e.message || e))) { blocked++; return; }
         if (!hiringGone_(e)) throw e;
         if (cal === current) throw new Error('Google can’t find the calendar in Settings › Crews › Shifts on calendars. Check its Calendar ID, or leave it blank for your main calendar.');
         return;
       }
       (r.items || []).forEach(function (ev) {
         var p = ev.extendedProperties && ev.extendedProperties.private || {};
-        if (ev.status === 'cancelled' || !p.prKey || !ev.start || !ev.start.dateTime) return;
+        if (ev.status === 'cancelled' || !p.prKey || !ev.start || !ev.start.dateTime || seen[ev.id]) return;
+        seen[ev.id] = 1;
         out.push({ id: ev.id, cal: cal, key: p.prKey, year: p.prYear || '', hash: p.prHash || '', start: ev.start.dateTime.slice(0, 16), end: String(ev.end && ev.end.dateTime || '').slice(0, 16), to: (ev.attendees || []).map(function (a) { return String(a.email || '').toLowerCase(); }) });
       });
       page = r.nextPageToken || '';
     } while (page);
   });
-  return out;
+  return { list: out, blocked: blocked };
 }
 /** What is out there and what should be. */
 function shiftCalLook_(db) {
-  var S = Core.settingsMap(db), o = Core.shiftCalOptions(S), M = Core.buildModel(db, { year: S['Active School Year'], now: dbNow_().slice(0, 16) }), byKey = {};
+  var S = Core.settingsMap(db), o = shiftCalOpts_(S), M = Core.buildModel(db, { year: S['Active School Year'], now: dbNow_().slice(0, 16) }), byKey = {};
   var cals = weeklyProp_('PR_SHIFTCAL_CALS') || [], all = o.on && cals.indexOf(o.calendar) < 0 ? cals.concat([o.calendar]) : cals;
   (db.Students || []).forEach(function (r) { byKey[r['Student Key']] = r; });
   var to = function (k) { var r = byKey[k]; return r && String(r.Status || 'Active') === 'Active' ? studentAddresses_(r, { school: true })[0] || '' : ''; };
-  var have = all.length ? shiftCalHave_(all, o.on ? o.calendar : '', M.tz) : [];
-  return { S: S, o: o, M: M, to: to, cals: all, have: have, plan: Core.shiftCalPlan(M, have, to) };
+  var have = all.length ? shiftCalHave_(all, o.on ? o.calendar : '', M.tz) : { list: [], blocked: 0 };
+  return { S: S, o: o, M: M, cals: all, have: have.list, blocked: have.blocked, plan: Core.shiftCalPlan(M, have.list, to) };
 }
 /** Your own calendar gets no pop-up for each student's event; the guest's alerts are theirs to set. */
 function shiftCalBody_(x, tz, guests, props) {
@@ -76,14 +85,16 @@ function shiftCalBody_(x, tz, guests, props) {
   if (props) b.extendedProperties = { private: props };
   return b;
 }
-function shiftCalSync_() {
+/** byHand: you pressed Update calendars now, so taking most of them off at once is what you want. */
+function shiftCalSync_(byHand) {
   var out = { added: 0, changed: 0, removed: 0, left: 0, errors: [] }, t0 = Date.now(), at = dbNow_();
   if (!hiringCalendarOk_()) throw new Error('Google Calendar isn’t turned on for the app (Apps Script › Services › Google Calendar API).');
-  if (!shiftCalBegin_()) return Object.assign(out, { busy: true, message: 'Another run is updating the calendars right now. Try again in a few minutes.' });
+  if (!shiftCalBegin_('PR_SHIFTCAL_BUSY')) return Object.assign(out, { busy: true, message: 'Another run is updating the calendars right now. Try again in a few minutes.' });
   try {
     var b = shiftCalLook_(dbReadAll_()), P = b.plan, stop = false;
     if (!b.o.on) return Object.assign(out, { message: 'Shifts on students’ calendars are off.' });
-    if (P.unread) throw new Error('This school year has no shifts, but some are on students’ calendars, so nothing was changed. Check that the schedule is all there.');
+    if (P.unread) throw new Error('This school year has no shifts, crew or students, but shifts are on students’ calendars, so nothing was changed. Check that the schedule is all there.');
+    if (P.sweep && !byHand) throw new Error('This would take ' + P.remove.length + ' shifts, most of those out there, off students’ calendars, so it waits for you. If the schedule is right, press Update calendars now in Settings › Crews › Shifts on calendars.');
     weeklySetProp_('PR_SHIFTCAL_CALS', b.cals);  // before the first invitation, so a calendar is never forgotten
     var each = function (list, field, act) {
       list.forEach(function (x) {
@@ -99,46 +110,63 @@ function shiftCalSync_() {
     var n = function (k, w) { return k ? k + ' ' + w : ''; }, did = [n(out.added, 'added'), n(out.changed, 'updated'), n(out.removed, 'taken off')].filter(Boolean).join(', ');
     out.message = (did ? did.charAt(0).toUpperCase() + did.slice(1) + '.' : out.left ? 'Nothing changed.' : 'Every calendar already matches the schedule.') + (out.left ? ' ' + out.left + ' left for the next run.' : '') +
       (P.noMail.length ? ' ' + P.noMail.length + ' student' + (P.noMail.length === 1 ? ' has' : 's have') + ' no school email on file.' : '') + (out.errors.length ? ' Google said: ' + out.errors.join('; ') : '');
+    if (b.blocked) out.message += ' An older calendar no longer lets the app in, so its events stay as they are.';
+    if (!out.left && !b.blocked) {  // an old calendar with nothing coming is finished with
+      var busy = {}; b.have.forEach(function (h) { if (h.start > b.M.now && P.remove.indexOf(h) < 0) busy[h.cal] = 1; });
+      weeklySetProp_('PR_SHIFTCAL_CALS', b.cals.filter(function (c) { return c === b.o.calendar || busy[c]; }));
+    }
     weeklySetProp_('PR_SHIFTCAL_LAST', { at: at, ok: !out.errors.length, message: out.message });
     return out;
   } catch (e) { weeklySetProp_('PR_SHIFTCAL_LAST', { at: at, ok: false, message: shiftCalClean_(e) }); throw new Error(shiftCalClean_(e)); }
-  finally { shiftCalEnd_(); }
+  finally { shiftCalEnd_('PR_SHIFTCAL_BUSY'); }
 }
-/** The day-before emails. The script lock covers the plan, the record and the sends, so two runs never email a student twice about one day. */
+/** The day-before emails. A mark keeps two runs apart, so the Sheet's lock isn't held while mail goes out. Each student is written down just
+ * before their own email: a run that is cut off never emails anyone twice, and the next one goes on with the rest. */
 function shiftRemindSend_() {
-  var lock = LockService.getScriptLock(); if (!lock.tryLock(30000)) return { sent: 0, busy: true };
+  var at = dbNow_(), o = Core.shiftCalOptions(Core.settingsMap(dbRead_(['Settings'])));
+  if (!o.remind || Number(at.slice(11, 13)) < o.hour) return { sent: 0 };
+  if (!shiftCalBegin_('PR_SHIFTREMIND_BUSY')) return { sent: 0, busy: true };
   try {
-    var db = dbReadAll_(), S = Core.settingsMap(db), o = Core.shiftCalOptions(S), at = dbNow_(), hour = Number(at.slice(11, 13));
-    if (!o.remind || hour < o.hour || hour > 21) return { sent: 0 };
-    var M = Core.buildModel(db, { year: S['Active School Year'], now: at.slice(0, 16) }), had = weeklyProp_('PR_SHIFTREMIND_SENT') || {};
-    var keys = had.date === Core.addDays(at.slice(0, 10), 1) ? had.keys || [] : [], plan = Core.shiftRemindPlan(M, keys), byKey = {};
+    var t0 = Date.now(), db = dbReadAll_(), S = Core.settingsMap(db), M = Core.buildModel(db, { year: S['Active School Year'], now: at.slice(0, 16) }), had = weeklyProp_('PR_SHIFTREMIND_SENT') || {};
+    var keys = had.date === Core.addDays(at.slice(0, 10), 1) ? had.keys || [] : [], plan = Core.shiftRemindPlan(M, keys), byKey = {}, last = weeklyProp_('PR_SHIFTREMIND_LAST');
     (db.Students || []).forEach(function (r) { byKey[r['Student Key']] = r; });
     plan.list.forEach(function (p) { var r = byKey[p.student]; p.to = r && String(r.Status || 'Active') === 'Active' ? studentAddresses_(r, { school: true })[0] || '' : ''; });
-    var send = plan.list.filter(function (p) { return p.to; }), noMail = plan.list.length - send.length, sent = 0, failed = 0;
-    if (!send.length) return { sent: 0 };
+    var send = plan.list.filter(function (p) { return p.to; }), noMail = plan.list.length - send.length, sent = 0, failed = 0, left = 0;
+    var none = noMail ? ' ' + noMail + ' with no school email on file got nothing.' : '';
+    if (!send.length) {
+      if (noMail && !(last && last.date === plan.date)) weeklySetProp_('PR_SHIFTREMIND_LAST', { at: at, date: plan.date, ok: false, message: 'Nobody was emailed about ' + Core.fmtDate(plan.date) + '.' + none });
+      return { sent: 0 };
+    }
     if (MailApp.getRemainingDailyQuota() < send.length) throw new Error('Google’s daily email limit is nearly used up, so the reminders for ' + Core.fmtDate(plan.date) + ' did not go. The next hourly run tries again.');
-    keys = keys.concat(send.map(function (p) { return p.student; }));
-    weeklySetProp_('PR_SHIFTREMIND_SENT', { date: plan.date, keys: keys });  // before the sends: if it can't be kept, nothing goes
+    var keep = function () { weeklySetProp_('PR_SHIFTREMIND_SENT', { date: plan.date, keys: keys }); };
     send.forEach(function (p) {  // one failure never stops the next
+      if (Date.now() - t0 > SHIFTREMIND_BUDGET_MS) { left++; return; }
+      keys.push(p.student); keep();  // if it can't be kept, nothing goes
       try { MailApp.sendEmail({ to: p.to, subject: p.subject.replace(/[\r\n]+/g, ' ').slice(0, 200), body: p.text.slice(0, 20000), name: programName_() }); sent++; }
-      catch (e) { failed++; console.warn('Day-before reminder: ' + shiftCalClean_(e)); keys = keys.filter(function (k) { return k !== p.student; }); weeklySetProp_('PR_SHIFTREMIND_SENT', { date: plan.date, keys: keys }); }
+      catch (e) { failed++; console.warn('Day-before reminder: ' + shiftCalClean_(e)); keys.pop(); keep(); }
     });
-    weeklySetProp_('PR_SHIFTREMIND_LAST', { at: at, ok: !failed, message: 'Emailed ' + sent + ' student' + (sent === 1 ? '' : 's') + ' about ' + Core.fmtDate(plan.date) + '.' + (failed ? ' ' + failed + ' couldn’t be sent; the next hourly run tries again.' : '') +
-      (noMail ? ' ' + noMail + ' with no school email on file got nothing.' : '') });
-    return { sent: sent, failed: failed };
-  } catch (e) { weeklySetProp_('PR_SHIFTREMIND_LAST', { at: dbNow_(), ok: false, message: shiftCalClean_(e) }); throw new Error(shiftCalClean_(e)); }
-  finally { lock.releaseLock(); }
+    weeklySetProp_('PR_SHIFTREMIND_LAST', { at: at, date: plan.date, ok: !failed, message: 'Emailed ' + sent + ' student' + (sent === 1 ? '' : 's') + ' about ' + Core.fmtDate(plan.date) + '.' +
+      (failed || left ? ' ' + (failed + left) + ' still to go; the next hourly run today tries again.' : '') + none });
+    return { sent: sent, failed: failed, left: left };
+  } catch (e2) { weeklySetProp_('PR_SHIFTREMIND_LAST', { at: dbNow_(), ok: false, message: shiftCalClean_(e2) }); throw new Error(shiftCalClean_(e2)); }
+  finally { shiftCalEnd_('PR_SHIFTREMIND_BUSY'); }
+}
+/** Make the trigger match Settings as they are now (read under the lock, so a save in between is never undone). Skipped while a save holds the lock. */
+function shiftCalMend_() {
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(0)) return;
+  try { shiftCalSchedule_(Core.settingsMap(dbRead_(['Settings']))); } finally { lock.releaseLock(); }
 }
 /** The hourly run. One part's failure never stops the other; Google emails its usual notice about it. */
 function shiftCalRun_() {
   ensureTabs_();
-  var S = Core.settingsMap(dbRead_(['Settings'])), o = Core.shiftCalOptions(S), bad = [];
+  var o = Core.shiftCalOptions(Core.settingsMap(dbRead_(['Settings']))), bad = [];
+  if (o.remind) { try { shiftRemindSend_(); } catch (e) { bad.push('Day-before reminder: ' + e.message); } }  // first: it can't wait for tomorrow
   if (o.on) {
-    var last = weeklyProp_('PR_SHIFTCAL_LAST');
-    if (appIdleMin_() >= SHIFTCAL_SETTLE_MIN || shiftCalMinutes_(last && last.at) >= SHIFTCAL_WAIT_MAX_MIN) { try { shiftCalSync_(); } catch (e) { bad.push('Shifts on calendars: ' + e.message); } }
-  }
-  if (o.remind) { try { shiftRemindSend_(); } catch (e2) { bad.push('Day-before reminder: ' + e2.message); } }
-  if (!o.on && !o.remind) { var lock = LockService.getScriptLock(); if (lock.tryLock(0)) { try { shiftCalSchedule_(S); } finally { lock.releaseLock(); } } }  // turned off in the Sheet by hand
+    var since = weeklyProp_('PR_SHIFTCAL_WAIT');
+    if (appIdleMin_() >= SHIFTCAL_SETTLE_MIN || (since && shiftCalMinutes_(since) >= SHIFTCAL_WAIT_MAX_MIN)) { weeklySetProp_('PR_SHIFTCAL_WAIT', null); try { shiftCalSync_(); } catch (e2) { bad.push('Shifts on calendars: ' + e2.message); } }
+    else if (!since) weeklySetProp_('PR_SHIFTCAL_WAIT', dbNow_());
+  } else weeklySetProp_('PR_SHIFTCAL_WAIT', null);
+  if (!o.on && !o.remind) shiftCalMend_();  // turned off in the Sheet by hand
   if (bad.length) throw new Error(bad.join(' '));
 }
 /** Settings › Crews › Shifts on calendars: what is on, the last runs, and counts (never a name or an address). Mends a missing trigger. */
@@ -146,15 +174,16 @@ function apiShiftCalState() {
   ownerOnly_();
   var b, error = '', db = dbReadAll_(), S = Core.settingsMap(db), o = Core.shiftCalOptions(S), want = o.on || o.remind, have = jobTriggers_('shiftcal').length;
   if ((want ? 1 : 0) !== have) {
-    var lock = LockService.getScriptLock();
-    if (lock.tryLock(0)) { try { shiftCalSchedule_(S); } catch (e) { error = 'Couldn’t set the hourly run: ' + shiftCalClean_(e); } finally { lock.releaseLock(); } have = jobTriggers_('shiftcal').length; }
+    try { shiftCalMend_(); } catch (e) { error = 'Couldn’t set the hourly run: ' + shiftCalClean_(e); }
+    have = jobTriggers_('shiftcal').length;
   }
   var out = { on: o.on && have > 0, remind: o.remind && have > 0, last: weeklyProp_('PR_SHIFTCAL_LAST'), lastRemind: weeklyProp_('PR_SHIFTREMIND_LAST'), test: !!weeklyProp_('PR_SHIFTCAL_TEST'), out: 0, waiting: 0, noMail: 0, error: error };
   if (!hiringCalendarOk_()) return out;
   try {
     b = shiftCalLook_(db); var now = b.M.now;
     out.out = b.have.filter(function (h) { return h.start > now; }).length;
-    if (o.on) { out.waiting = b.plan.add.length + b.plan.change.length + b.plan.remove.length; out.noMail = b.plan.noMail.length; }
+    out.noMail = o.on || o.remind ? b.plan.noMail.length : 0;
+    if (o.on) out.waiting = b.plan.add.length + b.plan.change.length + b.plan.remove.length;
   } catch (e2) { out.error = shiftCalClean_(e2); }
   return out;
 }
@@ -162,7 +191,7 @@ function apiShiftCalState() {
 function apiShiftCal(p) {
   ownerOnly_();
   var kind = p && p.kind, msg;
-  if (kind === 'now') msg = shiftCalSync_().message;
+  if (kind === 'now') msg = shiftCalSync_(true).message;
   else if (kind === 'clear') msg = shiftCalClear_();
   else if (kind === 'test' || kind === 'testMove' || kind === 'testRemove') msg = shiftCalTest_(kind);
   else throw new Error('Unknown request for shifts on calendars.');
@@ -185,7 +214,7 @@ function shiftCalTest_(kind) {
       weeklySetProp_('PR_SHIFTCAL_TEST', Object.assign(t, { start: h(t.start), end: h(t.end) }));
       return 'The test shift moved to ' + Core.fmtRange(t.start, t.end) + '.';
     }
-    var db = dbReadAll_(), S = Core.settingsMap(db), o = Core.shiftCalOptions(S), M = Core.buildModel(db, { year: S['Active School Year'], now: dbNow_().slice(0, 16) }), s = Core.shiftCalSample(M), x = s.event;
+    var db = dbReadAll_(), S = Core.settingsMap(db), o = shiftCalOpts_(S), M = Core.buildModel(db, { year: S['Active School Year'], now: dbNow_().slice(0, 16) }), s = Core.shiftCalSample(M), x = s.event;
     var me = weeklyAddresses_(S, { to: 'both' }, (db.Students || []).concat(weeklyApplicantsAsStudents_(db))).to;
     if (!me.length) throw new Error('Could not find your email address. Open the scheduler signed in as yourself and try again.');
     if (MailApp.getRemainingDailyQuota() < me.length) throw new Error('Google’s daily email limit is used up. Try again tomorrow.');
@@ -198,7 +227,7 @@ function shiftCalTest_(kind) {
 }
 /** Take every coming shift off students' calendars. Only while it is off, or the next run would put them back. */
 function shiftCalClear_() {
-  if (!shiftCalBegin_()) throw new Error('Another run is updating the calendars right now. Try again in a few minutes.');
+  if (!shiftCalBegin_('PR_SHIFTCAL_BUSY')) throw new Error('Another run is updating the calendars right now. Try again in a few minutes.');
   try {
     var b = shiftCalLook_(dbReadAll_()), now = b.M.now, t0 = Date.now(), n = 0, left = 0, why = '';
     if (b.o.on) throw new Error('Turn off Put shifts on students’ calendars and save first.');
@@ -207,5 +236,5 @@ function shiftCalClear_() {
       try { Calendar.Events.remove(h.cal, h.id, { sendUpdates: 'all' }); n++; } catch (e) { if (hiringGone_(e)) n++; else { left++; why = shiftCalClean_(e); } }
     });
     return 'Took ' + n + ' shift' + (n === 1 ? '' : 's') + ' off students’ calendars.' + (left ? ' ' + left + ' left: press it again.' + (why ? ' Google said: ' + why : '') : '');
-  } finally { shiftCalEnd_(); }
+  } finally { shiftCalEnd_('PR_SHIFTCAL_BUSY'); }
 }

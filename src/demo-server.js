@@ -558,7 +558,7 @@ var DemoServer = (function () {
     var db = load().db, S = settings(db), o = Core.shiftCalOptions(S), M = Core.buildModel(db, { year: S['Active School Year'] }), byKey = {};
     (db.Students || []).forEach(function (s) { byKey[s['Student Key']] = s; });
     var P = Core.shiftCalPlan(M, [], function (k) { return (byKey[k] || {})['Student Email'] || ''; });
-    return { on: o.on, remind: o.remind, last: null, lastRemind: null, test: demoShiftTest, out: 0, waiting: o.on ? P.add.length : 0, noMail: o.on ? P.noMail.length : 0, error: '', preview: true };
+    return { on: o.on, remind: o.remind, last: null, lastRemind: null, test: demoShiftTest, out: 0, waiting: o.on ? P.add.length : 0, noMail: o.on || o.remind ? P.noMail.length : 0, error: '', preview: true };
   }
   function weeklyState() {
     var o = Core.weeklyOptions(settings(load().db));

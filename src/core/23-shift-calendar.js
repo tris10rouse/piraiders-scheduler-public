@@ -5,6 +5,7 @@
    * properties, so Google's own list says what is out there: nothing about them is kept in the Sheet. Google never lets an organizer set a
    * guest's alerts, so the day-before reminder is an email. Plans name students by key; the server resolves addresses. */
   var SHIFT_CAL_KEYS = ['Shift Calendar', 'Shift Calendar ID', 'Shift Reminder', 'Shift Reminder Hour'];
+  var SHIFT_CAL_SWEEP = 20;
   function shiftCalOptions(S) {
     S = S || {};
     var h = str(S['Shift Reminder Hour']) ? num(S['Shift Reminder Hour']) : null;
@@ -35,17 +36,18 @@
     return x;
   }
   /** Bring the calendars in step. have: the events out there now, [{ id, cal, key, year, hash, start, end, to: [addresses] }] (start and end as wall time).
-   * to(studentKey) → the address to invite, '' for none. → { add, change, remove, keep, noMail: [student keys], unread }. A shift already on a
+   * to(studentKey) → the address to invite, '' for none. → { add, change, remove, keep, noMail: [student keys], unread, sweep }. A shift already on a
    * calendar stays there while its new month waits to be posted. Another school year's events, and shifts that have started, are left alone. */
   function shiftCalPlan(M, have, to) {
-    var out = { add: [], change: [], remove: [], keep: 0, noMail: [], unread: false }, by = {}, now = str(M.now).slice(0, 16), had = {};
+    var out = { add: [], change: [], remove: [], keep: 0, noMail: [], unread: false, sweep: false }, by = {}, now = str(M.now).slice(0, 16), had = {};
     (have || []).forEach(function (h) {
       if (h.year !== M.year) return;
       if (by[h.key]) { if (h.start > now) out.remove.push(h); return; }  // a second event for the same shift and student
       by[h.key] = h; had[h.key.split('|')[0]] = 1;
     });
-    // No shifts at all while events are out there: the Sheet was misread or emptied. Never cancel everything because of that.
-    if (!M.shifts.length && Object.keys(by).length) { out.unread = true; out.remove = []; return out; }
+    var coming = (have || []).filter(function (h) { return h.year === M.year && h.start > now; }).length;
+    // No shifts, no crew or no students at all while events are out there: a tab was misread or emptied. Never cancel everything because of that.
+    if ((!M.shifts.length || !M.assignments.length || !M.students.some(function (s) { return s.active; })) && Object.keys(by).length) { out.unread = true; out.remove = []; return out; }
     shiftCalShifts(M, function (sh) { return !!had[sh.key]; }).forEach(function (sh) {
       if (!sh.start || !sh.end || sh.end <= sh.start) return;
       var crew = studentsOnShift(M, sh), post = !!latestPost(M, sh.month);
@@ -61,6 +63,7 @@
       });
     });
     Object.keys(by).forEach(function (k) { if (by[k].start > now) out.remove.push(by[k]); });
+    out.sweep = out.remove.length >= SHIFT_CAL_SWEEP && out.remove.length > coming * 0.75;  // most of them at once: the hourly run leaves that to you
     out.add.sort(function (a, b) { return (a.start + a.key).localeCompare(b.start + b.key); });  // soonest first, so a run cut short did the ones that matter
     return out;
   }

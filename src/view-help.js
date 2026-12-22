@@ -195,7 +195,7 @@ const HELP = {
       keys.map(one).join('') + '</body></html>';
   },
   /** Every screen with Help, by workspace in the side menu's order, then Settings by its tabs' order. */
-  WS: ['Today', 'Crews', 'Events', 'Media Router', 'Library', 'Hype videos', 'Sponsors', 'Field trips', 'Independent', 'Hiring', 'Inventory', 'People', 'Extras',  // Q-074: Playback Systems
+  WS: ['Today', 'Game day', 'Crews', 'Events', 'Media Router', 'Library', 'Hype videos', 'Sponsors', 'Field trips', 'Independent', 'Hiring', 'Inventory', 'People', 'Extras',  // Q-074: Playback Systems
     'Settings › General', 'Settings › Crews', 'Settings › Independent', 'Settings › Hiring', 'Settings › Hours', 'Settings › Inventory'],
   all() {
     const WS = this.WS;

@@ -88,7 +88,7 @@ async function verify(browser, file) {
   } finally { await page.close(); }
 }
 // The main screens as you use them: each opens, an edit typed into it is kept, a failed save loses nothing, and a reload shows what was saved.
-const SCREENS = ['home', 'schedule', 'availability', 'events', 'people', 'tell', 'files', 'trips', 'e-library', 'e-schools', 'e-byevent', 'e-hype', 'e-sponsors', 'hm-students', 'hm-contacts',
+const SCREENS = ['home', 'game', 'schedule', 'availability', 'events', 'people', 'tell', 'files', 'trips', 'e-library', 'e-schools', 'e-byevent', 'e-hype', 'e-sponsors', 'hm-students', 'hm-contacts',
   'i-games', 'i-signups', 'i-equipment', 'i-students', 'h-applicants', 'h-interviews', 'h-references', 'h-offers', 'h-season', 'k-checks', 'k-weeks', 'k-events', 'k-report', 'k-import', 'v-items', 'v-repairs',
   'x-notes', 'x-charts', 'x-training', 'x-themes', 'hm-settings', 'setup', 'i-setup', 'h-setup', 'k-setup', 'v-setup'];
 async function screens(browser, file) {
@@ -204,6 +204,78 @@ async function opening(browser) {
     console.log('Opening from the last visit passed');
   } finally { await context.close(); }
 }
+// Game day on a phone, the real page with a stub server and a made-up game night: the app opens on it, and one night goes from call to wrapped up.
+async function gameDay(browser) {
+  const fs = require('node:fs'), { gameNight } = require('../tests/fixtures/game-day.cjs');
+  const seed = await browser.newPage(); await seed.route(/^https?:/, r => r.abort());
+  await seed.goto(pathToFileURL(path.resolve('dist/test.html')).href); await seed.waitForFunction(() => typeof App !== 'undefined' && App.M);
+  const [boot, version] = await seed.evaluate(async () => [JSON.parse(JSON.stringify(await Api.bootstrap(''))), C.VERSION]); await seed.close();
+  boot.db = gameNight(boot.db);
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), page = await context.newPage(), errors = [];
+  const html = fs.readFileSync(path.resolve('dist/gas/Index.html'), 'utf8').replace(/<link[^>]+>/g, '');
+  await context.route(/^https?:/, r => r.request().url() === 'https://app.test/' ? r.fulfill({ contentType: 'text/html', body: html.replace('<?!= bootJson ?>', () => JSON.stringify({ later: 1, version, year: '' })) }) : r.abort());
+  page.on('pageerror', e => errors.push(e.message));
+  await context.addInitScript(() => {
+    window.calls = []; window.__AUTOSAVE_OFF__ = true;
+    const run = (ok, bad) => ({ withSuccessHandler: f => run(f, bad), withFailureHandler: f => run(ok, f), api: (name, args) => { window.calls.push({ name, args, ok, bad }); } });
+    window.google = { script: { run: run(() => {}, () => {}) } };
+  });
+  const open = async when => {
+    await page.clock.setFixedTime(new Date('2026-10-09T' + when + ':00-05:00')); await page.goto('about:blank'); await page.goto('https://app.test/');
+    await page.waitForFunction(() => window.calls && calls.some(c => c.name === 'apiOpen'));
+    await page.evaluate(b => { calls.filter(c => c.name === 'apiOpen').pop().ok(b); }, boot); await page.waitForFunction(() => typeof App !== 'undefined' && App.M && !document.querySelector('#main .boot'));
+  };
+  const later = when => page.clock.setFixedTime(new Date('2026-10-09T' + when + ':00-05:00')).then(() => page.evaluate(() => GD.tick()));
+  const text = sel => page.innerText(sel), part = id => '[data-gd-part="' + id + '"]', tab = () => page.evaluate(() => App.ui.tab);
+  const att = () => page.evaluate(() => Store.rows('Attendance').filter(r => r['Shift Key'] === 'GS1').map(r => r.Status).sort().join());
+  const fits = async () => assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth <= innerWidth && !document.querySelector('#tabs').offsetHeight, [...document.querySelectorAll('.gd button, #overlay button')].filter(b => b.offsetWidth < 44 || b.offsetHeight < 44).map(b => b.outerHTML.slice(0, 80))]), [true, []], 'nothing off the side, every button big enough');
+  try {
+    // Four hours before call the app opens on Today, with one line to Game day; two hours before, on Game day itself
+    await open('12:00'); assert.equal(await tab(), 'home'); assert.match(await text('.gd-line-in'), /Game day: North Example vs Hilltop Sample/);
+    await page.click('.gd-line-in'); assert.equal(await tab(), 'game');
+    await open('15:00'); assert.equal(await tab(), 'game'); await fits();
+    assert.match(await text('.gd-last'), /long headset cable/); assert.match(await text('.gd-times .next'), /Call\s+4:30 PM\s+in 1 h 30 min/);
+    assert.match(await text(part('crew')), /Cleo Goldfinch[^]*Said they can’t come/);
+    // One tap is here, a second takes it off; Late asks for the hours; the open seat is filled by someone who said yes
+    await page.click('[data-act="gdHere"]'); assert.equal(await att(), 'Present');
+    await page.click('[data-act="gdHere"]'); assert.equal(await att(), '');
+    await page.click('[data-act="gdPerson"]'); await page.click('[data-act="gdMark"][data-v="Late"]'); assert.equal(await att(), 'Late');
+    await page.click('#overlay [data-act="gdHours"][data-v="-0.25"]'); await fits();
+    assert.equal(await page.evaluate(() => { const r = Store.rows('Attendance').find(x => x['Shift Key'] === 'GS1'), s = App.M.shiftByKey.GS1; return s.hours - r['Hours Credited']; }), 0.25);
+    await page.click('#overlay .modal-f [data-act="closeModal"]'); await page.waitForFunction(() => !document.querySelector('#overlay'));
+    await page.click('[data-act="gdSeat"]'); assert.match(await text('[data-act="gdPlace"] >> nth=0'), /Available/); await page.click('[data-act="gdPlace"] >> nth=0');
+    await page.waitForFunction(() => !document.querySelector('[data-act="gdSeat"]')); assert.equal(await page.evaluate(() => C.slotsFor(App.M, App.M.shiftByKey.GS1).RPL !== undefined), true);
+    await page.click('[data-act="gdAll"]'); assert.equal(await att(), 'Late,Present,Present,Present,Present,Present');
+    assert.equal(await page.getAttribute(part('crew') + ' .gd-h', 'aria-expanded'), 'false', 'a crew all marked folds to one line');
+    // The same tick as the Media Router's
+    for (let i = 0; i < 2; i++) await page.click('[data-act="gdLoaded"][data-on=""]');
+    assert.deepEqual(await page.evaluate(() => [C.boardWork(App.M, App.M.eventByKey.GAME1).left, document.querySelector('[data-gd-part="media"]').classList.contains('done')]), [0, true]);
+    // The show: the clock moves the cue, Next moves it on, and a word being typed is never lost to the clock
+    await later('18:53'); const now = () => text('.gd-cue.now b'); assert.equal(await now(), 'National anthem');
+    await page.click('[data-fid="gd-next"]'); assert.equal(await now(), 'Kickoff'); await page.click('[data-fid="gd-prev"]'); assert.equal(await now(), 'National anthem');
+    await page.fill('#gdProblem-GAME1', 'Replay lost audio'); await later('19:05'); assert.equal(await page.inputValue('#gdProblem-GAME1'), 'Replay lost audio');
+    await page.keyboard.press('Enter'); assert.match(await text(part('problems')), /Replay lost audio/); assert.equal(await page.inputValue('#gdProblem-GAME1'), '');
+    await page.evaluate(() => document.activeElement.blur()); await later('19:06'); assert.equal(await page.getAttribute('.gd', 'data-gd-phase'), 'live'); await fits();
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('[data-gd-part]')].map(x => x.dataset.gdPart)), ['show', 'problems', 'crew', 'media']);
+    // Afterward: the hours, the gear, and a note for next time
+    await later('22:30'); assert.equal(await page.getAttribute('.gd', 'data-gd-phase'), 'after');
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.gd-part.open')].map(x => x.dataset.gdPart)), ['gear', 'next']); await fits();
+    // A problem still being typed as the event ends isn't lost, and never moves to another event; back at the Today line the page follows it
+    await later('21:59'); await page.evaluate(() => { document.activeElement.blur(); App.rebuild(); UI.render(); }); await page.fill('#gdProblem-GAME1', 'Half typed');
+    await page.clock.setFixedTime(new Date('2026-10-09T22:31:00-05:00')); await page.evaluate(() => { App.rebuild(); UI.render(); });
+    assert.deepEqual([await page.getAttribute('.gd', 'data-gd-phase'), await page.inputValue('#gdProblem-GAME1')], ['after', 'Half typed']);
+    await page.fill('#gdProblem-GAME1', ''); await page.evaluate(() => { document.activeElement.blur(); UI.render(); }); assert.equal(await page.locator('#gdProblem-GAME1').count(), 0);
+    // The phone's Back closes a sheet and stays on the page
+    await page.click(part('att') + ' .gd-h'); await page.click('[data-act="gdPerson"]'); await page.evaluate(() => Nav.restore({ nav: Nav.snap() }));
+    assert.deepEqual(await page.evaluate(() => [!!document.querySelector('#overlay'), App.ui.tab]), [false, 'game']); await page.click(part('att') + ' .gd-h');
+    await page.click(part('hours') + ' .gd-h'); assert.match(await text(part('hours')), /5 people worked the whole[^]*Late/); await fits();
+    await page.click('[data-act="invGearAll"]'); await page.fill('#gdNext-GAME1', 'Test replay audio at call'); await page.click('[data-for="gdNext-GAME1"]');
+    assert.match(await text('.gd-word'), /All wrapped up/);
+    assert.deepEqual(await page.evaluate(() => Store.rows('Scratch Pad').filter(r => r['Event Key'] === 'GAME1').map(r => [r.Text, r.Tags])), [['Replay lost audio', 'problem'], ['Test replay audio at call', 'next-time']]);
+    assert.deepEqual(errors, []);
+    console.log('Game day passed');
+  } finally { await context.close(); }
+}
 // Search everything: Ctrl+K or the magnifier, then each kind of result opens its own place
 async function searching(browser, file) {
   const page = await browser.newPage({ viewport:{ width:1400, height:900 } });
@@ -268,6 +340,7 @@ async function searching(browser, file) {
     if (!process.argv.includes('--dev')) await verify(browser, 'test.html');
     await verify(browser, 'dev.html');
     if (!process.argv.includes('--dev')) await opening(browser);
+    if (!process.argv.includes('--dev')) await gameDay(browser);
     await searching(browser, process.argv.includes('--dev') ? 'dev.html' : 'test.html');
     await screens(browser, process.argv.includes('--dev') ? 'dev.html' : 'test.html');
   } finally { await browser.close(); }

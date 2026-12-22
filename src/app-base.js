@@ -665,7 +665,7 @@ const COPY = {
     if (rec) {
       try {
         App.fresh = fresh; App.early = { at: rec.at };
-        App.accept(rec.boot); UI.render(); O.finish(); OPENS.copyAt = performance.now();
+        App.accept(rec.boot); GD.land(true); UI.render(); O.finish(); OPENS.copyAt = performance.now();
         this.pill();
       } catch (e) { console.warn(e); O.dropCopy(); }  // a copy that can't be drawn: wait for the Sheet
       O.onFail(e => { this.err = e; this.pill(); });  // either way the Opening screen may be gone, so a failed read shows here
@@ -853,6 +853,7 @@ const App = {
       this.accept(boot);
       const draft = store_.get(this.draftKey(), null);
       if (draft && draft.pending && draft.pending.length && draft.year === this.viewYear) UI.offerDraft(draft);
+      if (!boot.go) GD.land();  // on a phone, on the night of an event
       UI.render();
       if (O) O.finish();
       COPY.keep();
@@ -1025,7 +1026,7 @@ const Act = {};
 const HOME_TABS = [['home', 'Today'], ['hm-students', 'Roster'], ['hm-contacts', 'Contacts'], ['hm-settings', 'General settings'], ['x-notes', 'Scratch pad'], ['x-charts', 'Charts and numbers'], ['x-training', 'Training'], ['x-season', 'Season in review'], ['x-themes', 'Themes']];  // R-164 part 1: Themes; R-165: Extras' screens are Home's inside (like People's), lit as Extras  // 2.48.0 (R-44, 1385); 2.85.0 (R-118 slice 2, 2244): the first tab is Today
 /* 2.84.0 (R-118 slice 1, decision 2188): Export split into Tell people and Files; Hours report went to Hours, New hire forms to Hiring › Offers (EXPORT_TO). */
 /* 2.85.0 (R-118 slice 2, 2186): the four Overviews are gone; Today has their Needs you, each workspace's first tab its strip (NEEDS). */
-const SCHED_TABS = [['schedule', 'Schedule'], ['availability', 'Availability'], ['events', 'Events'], ['people', 'Skills'], ['tell', 'Tell people'], ['files', 'Files'], ['e-sponsors', 'Sponsors'], ['e-schools', 'Schools'], ['e-library', 'Library'], ['e-byevent', 'Media Router'], ['e-hype', 'Hype videos'], ['trips', 'Field trips'], ['setup', 'Crews settings']];  // 2.88.0 (R-118 slice 5, 2289): People is Skills
+const SCHED_TABS = [['schedule', 'Schedule'], ['availability', 'Availability'], ['events', 'Events'], ['people', 'Skills'], ['tell', 'Tell people'], ['files', 'Files'], ['e-sponsors', 'Sponsors'], ['e-schools', 'Schools'], ['e-library', 'Library'], ['e-byevent', 'Media Router'], ['e-hype', 'Hype videos'], ['trips', 'Field trips'], ['game', 'Game day'], ['setup', 'Crews settings']];  // 2.88.0 (R-118 slice 5, 2289): People is Skills
 /* 2.91.0 (R-118 slice 8, 2326): Events is its own button (EVT_TABS: Events and Sponsors, 2328) and Hours is a Crews tab (2331). Like Settings and
  * People (2.88.0), the screens keep their inside names and their workspace (Events' are the Crews workspace's, Hours' the hours one's), so
  * Independent's games, Hours' year and every link, bookmark and Back step are unchanged; UI.face says which button is lit. */
@@ -1052,7 +1053,9 @@ const PBS_TABS = [['e-byevent', 'Media Router']];
 /** The places of their own beside Crews: face → [their tabs, the App.ui key of the tab used last, the first tab]. */
 /* R-165 part 1 (decision 2908): Extras, a place of its own after People: Scratch pad (Charts and numbers, Training and Themes join it later). */
 const EXTRA_TABS = [['x-notes', 'Scratch pad'], ['x-charts', 'Charts and numbers'], ['x-training', 'Training'], ['x-season', 'Season in review'], ['x-themes', 'Themes']];  // R-165 part 2 (2920)
-const OWN_FACES = { evt: [EVT_TABS, 'lastEvt', 'events'], lib: [LIB_TABS, 'lastLib', 'e-library'], hype: [HYPE_TABS, '', 'e-hype'], spon: [SPON_TABS, '', 'e-sponsors'], pbs: [PBS_TABS, '', 'e-byevent'], trip: [TRIPS_TABS, '', 'trips'], extra: [EXTRA_TABS, 'lastExtra', 'x-notes'] };
+/** Game day: tonight's event on one phone page (view-game.js), a place of its own right after Today. */
+const GAME_TABS = [['game', 'Game day']];
+const OWN_FACES = { game: [GAME_TABS, '', 'game'], evt: [EVT_TABS, 'lastEvt', 'events'], lib: [LIB_TABS, 'lastLib', 'e-library'], hype: [HYPE_TABS, '', 'e-hype'], spon: [SPON_TABS, '', 'e-sponsors'], pbs: [PBS_TABS, '', 'e-byevent'], trip: [TRIPS_TABS, '', 'trips'], extra: [EXTRA_TABS, 'lastExtra', 'x-notes'] };
 /* 2.16.0 (decision 495): the Independent workspace, for games juniors and seniors film on their own. */
 const IND_TABS = [['i-games', 'Games'], ['i-signups', 'Sign-ups'], ['i-equipment', 'Equipment'], ['i-students', 'Filmers'], ['i-setup', 'Independent settings']];  // 2.88.0 (2289): Students is Filmers
 /* The Events screens' own state, kept apart per workspace (the Scheduler's crew events, Independent's games). */
@@ -1070,7 +1073,7 @@ const HIRE_TABS = [['h-applicants', 'Applicants'], ['h-interviews', 'Interviews'
 const SET_TABS = [['hm-settings', 'General'], ['setup', 'Crews'], ['i-setup', 'Independent'], ['h-setup', 'Hiring'], ['k-setup', 'Hours'], ['v-setup', 'Inventory']];
 const PEOPLE_TABS = [['hm-students', 'Roster'], ['hm-contacts', 'Contacts']];
 /** The Settings tab of each workspace: the gear opens it from there (2284). */
-const SET_OF = { sched: 'setup', evt: 'setup', trip: 'setup', lib: 'setup', spon: 'setup', hype: 'hm-settings', pbs: 'hm-settings', ind: 'i-setup', hire: 'h-setup', hours: 'k-setup', inv: 'v-setup', home: 'hm-settings' };
+const SET_OF = { sched: 'setup', game: 'setup', evt: 'setup', trip: 'setup', lib: 'setup', spon: 'setup', hype: 'hm-settings', pbs: 'hm-settings', ind: 'i-setup', hire: 'h-setup', hours: 'k-setup', inv: 'v-setup', home: 'hm-settings' };
 /** 2.97.0 (R-122, decisions 2468–2473): each screen names its Settings section, as 'settings tab:section'; the gear opens it and outlines
  * it. A screen not listed (Roster, Contacts) keeps the rule above; Hours and Inventory have one page (SET_OF). Files, Events and an
  * event's page pick by the view or tab on screen (GEAR.to). The ui test checks every entry names a section that exists. */
@@ -1314,7 +1317,7 @@ const UI = {
   get tabs() { return App.ui.mode === 'hire' ? HIRE_TABS : App.ui.mode === 'ind' ? IND_TABS : App.ui.mode === 'home' ? HOME_TABS : App.ui.mode === 'hours' ? HOURS_TABS : App.ui.mode === 'inv' ? INV_TABS : SCHED_TABS; },
   allTabs() { return HOME_TABS.concat(SCHED_TABS, HIRE_TABS, IND_TABS, HOURS_TABS, INV_TABS); },
   /** 2.88.0 (R-118 slice 5): which button a screen lights: 'set' (Settings, the gear), 'ppl' (People), else its workspace. */
-  face(tab) { tab = tab || App.ui.tab; return SET_TABS.some(x => x[0] === tab) ? 'set' : PEOPLE_TABS.some(x => x[0] === tab) ? 'ppl' : EVT_TABS.some(x => x[0] === tab) ? 'evt' : EXTRA_TABS.some(x => x[0] === tab) ? 'extra' : LIB_TABS.some(x => x[0] === tab) ? 'lib' : tab === 'e-hype' ? 'hype' : tab === 'e-sponsors' ? 'spon' : tab === 'e-byevent' || tab === 'e-pbs' ? 'pbs' : tab === 'trips' ? 'trip' : UI.modeOf(tab); },  // 2.103.0 (R-121 part 2): Board and Field trips  // 2.91.0: Events, and Hours inside Crews
+  face(tab) { tab = tab || App.ui.tab; return SET_TABS.some(x => x[0] === tab) ? 'set' : PEOPLE_TABS.some(x => x[0] === tab) ? 'ppl' : EVT_TABS.some(x => x[0] === tab) ? 'evt' : EXTRA_TABS.some(x => x[0] === tab) ? 'extra' : LIB_TABS.some(x => x[0] === tab) ? 'lib' : tab === 'e-hype' ? 'hype' : tab === 'e-sponsors' ? 'spon' : tab === 'e-byevent' || tab === 'e-pbs' ? 'pbs' : tab === 'trips' ? 'trip' : tab === 'game' ? 'game' : UI.modeOf(tab); },  // 2.103.0 (R-121 part 2): Board and Field trips  // 2.91.0: Events, and Hours inside Crews
   /** The tab row drawn: Settings' groups, People's two, or the workspace's own tabs without them. */
   shownTabs() {
     const f = UI.face(), out = x => !SET_TABS.some(s => s[0] === x[0]) && !PEOPLE_TABS.some(s => s[0] === x[0]) && !Object.keys(OWN_FACES).some(o => OWN_FACES[o][0].some(s => s[0] === x[0]));
@@ -1422,9 +1425,9 @@ const UI = {
     const face = UI.face();
     if (face === 'set') App.ui.lastSet = App.ui.tab; else if (face === 'ppl') App.ui.lastPeople = App.ui.tab; else if (face === 'evt') App.ui.lastEvt = App.ui.tab;  // 2.91.0 (2326)
     else if (face === 'lib') App.ui.lastLib = App.ui.tab;  // R-158 part 1 (3068): the Library opens on the tab used last this visit
-    else if (face === 'trip' || face === 'hype' || face === 'spon' || face === 'pbs') { /* 2.103.0: a place of its own, never Crews' last tab (Q-049: Hype videos too) */ }
+    else if (face === 'trip' || face === 'hype' || face === 'spon' || face === 'pbs' || face === 'game') { /* 2.103.0: a place of its own, never Crews' last tab (Q-049: Hype videos too) */ }
     else if (App.ui.mode === 'sched') App.ui.lastSched = App.ui.tab; else if (App.ui.mode === 'hire') App.ui.lastHire = App.ui.tab; else if (App.ui.mode === 'ind') App.ui.lastInd = App.ui.tab; else if (App.ui.mode === 'hours') App.ui.lastHours = App.ui.tab; else if (App.ui.mode === 'inv') App.ui.lastInv = App.ui.tab; else if (App.ui.mode === 'home') App.ui.lastHome = App.ui.tab;
-    document.documentElement.classList.toggle('face-set', face === 'set'); document.documentElement.classList.toggle('face-ppl', face === 'ppl'); document.documentElement.classList.toggle('face-evt', face === 'evt');
+    document.documentElement.classList.toggle('face-set', face === 'set'); document.documentElement.classList.toggle('face-ppl', face === 'ppl'); document.documentElement.classList.toggle('face-evt', face === 'evt'); document.documentElement.classList.toggle('face-game', face === 'game');
     if (App.tmp.backTo && App.tmp.backTo.on !== App.ui.tab) App.tmp.backTo = null;  // 2.48.0 (1408): Back to where you were goes once you leave the Overview
     this.renderMast();
     // 2.48.0 (R-44, 1385): Home has tabs too (Home · Students · Contacts · Settings).
@@ -1590,7 +1593,7 @@ const UI = {
     if (this.pendingOpen()) { const ch = $('#mast .save-list'), pp = $('#pop .pend-pop'); if (ch) { this.pendingPop(ch, !!(pp && pp.dataset.byMouse)); if (hadChipFocus) ch.focus(); } else this.closePop(); }
     let fab = $('#saveFab');
     if (!fab) { fab = document.createElement('button'); fab.id = 'saveFab'; fab.className = 'save-fab'; fab.dataset.act = 'save'; document.body.appendChild(fab); }
-    fab.hidden = !n || App.readOnly();
+    fab.hidden = !n || App.readOnly() || (face === 'game' && auto && !gaveUp);  // Game day saves by itself, and the button would sit on a name
     fab.disabled = !!App.busy;
     fab.innerHTML = '<span class="n">' + n + '</span>' + (App.busy ? 'Saving…' : gaveUp ? 'Try again' : auto ? 'Save now' : 'Save');  // R-132
     fab.setAttribute('aria-label', 'Save ' + plural(n, 'unsaved change'));
@@ -2733,7 +2736,7 @@ window.addEventListener('hashchange', () => { const t = location.hash.slice(1); 
  * through the app. In Apps Script the page sits inside Google's frame, so it uses google.script.history; the preview
  * uses the normal history. Your unsaved edits stay as they are: Back only changes what you're looking at. */
 /* What makes a screen on each tab (QA 2.9.1: only these are steps, so a data change elsewhere never adds one). */
-const NAV_TAB_KEYS = { 'v-items': ['invItem'], 'v-repairs': [], 'v-setup': [], home: ['month', 'hcView', 'hcMonth', 'hcWeek'], schedule: ['month', 'schedView', 'shiftKey'], availability: ['month', 'availView'], events: ['month', 'eventScope', 'eventKey', 'evView', 'evTab', 'calView', 'calMonth', 'calWeek'],
+const NAV_TAB_KEYS = { game: [], 'v-items': ['invItem'], 'v-repairs': [], 'v-setup': [], home: ['month', 'hcView', 'hcMonth', 'hcWeek'], schedule: ['month', 'schedView', 'shiftKey'], availability: ['month', 'availView'], events: ['month', 'eventScope', 'eventKey', 'evView', 'evTab', 'calView', 'calMonth', 'calWeek'],
   people: ['peopleView', 'personKey'], tell: ['month', 'tellStep'], files: ['month', 'filesView'], trips: ['month', 'ftScope'], setup: ['setupView', 'sponsorKey'], 'e-sponsors': ['sponsorKey'], 'e-schools': ['schShow', 'schPick', 'schChip', 'schOpen'], 'e-library': ['libGroup', 'libKind', 'libMade', 'libF'], 'e-byevent': ['byevSort', 'byevPath', 'byevGame', 'byevPast', 'pbsVenue', 'pbsSys', 'pbsGame', 'pbsHide'], 'h-season': [], 'h-applicants': ['hView', 'hPaper', 'hPaperView'],
   'h-interviews': ['iView', 'iWeek', 'iSlot'], 'h-references': ['rView'], 'h-offers': ['oView'], 'h-setup': ['hSetup'],
   'i-games': ['month', 'eventScope', 'eventKey', 'evView', 'evTab', 'calView', 'calMonth', 'calWeek'], 'i-signups': [], 'i-equipment': [], 'i-students': [], 'i-setup': ['iSetup'], 'hm-students': [], 'hm-contacts': ['ctFor'], 'hm-settings': ['hmSet'], 'k-setup': [], 'k-checks': [], 'k-weeks': ['hrsWho', 'hrsSel', 'hrsWeek'], 'k-events': [], 'k-report': ['hoursScope', 'hrMonth'], 'k-import': [] };
@@ -2804,7 +2807,7 @@ const ONAIR = {
 };
 const SIDE = {
   open: false,
-  NAMES: { home: 'Today', sched: 'Crews', hours: 'Hours', evt: 'Events', pbs: 'Media Router', lib: 'Library', hype: 'Hype videos', spon: 'Sponsors', trip: 'Field trips', ind: 'Independent', hire: 'Hiring', inv: 'Inventory', ppl: 'People', extra: 'Extras', set: 'Settings' },
+  NAMES: { home: 'Today', game: 'Game day', sched: 'Crews', hours: 'Hours', evt: 'Events', pbs: 'Media Router', lib: 'Library', hype: 'Hype videos', spon: 'Sponsors', trip: 'Field trips', ind: 'Independent', hire: 'Hiring', inv: 'Inventory', ppl: 'People', extra: 'Extras', set: 'Settings' },
   name(f) { return this.NAMES[f] || 'Menu'; },
   /** The menu's buttons (renderMast calls it on every redraw, so the counts and the current workspace follow). The workspace buttons keep
    * their 2.88.0 parts (.mode-sw, data-act="mode", data-v, aria-pressed), so every old way of pressing one still lands. */
@@ -2817,7 +2820,7 @@ const SIDE = {
         '<button class="icon-btn" data-act="menu" aria-label="Close the menu (Esc)" title="Close (Esc)">' + icon('x') + '</button></div>' +
       '<div class="mode-sw" role="group" aria-label="Workspaces">' +
         '<div class="side-group">Work</div>' +
-        item('home', 'home', nb('', face === 'home')) + item('sched', 'rows', nb('crew', face === 'sched')) + item('evt', 'cal', '') +
+        item('home', 'home', nb('', face === 'home')) + item('game', 'stadium', '') + item('sched', 'rows', nb('crew', face === 'sched')) + item('evt', 'cal', '') +
         item('pbs', 'pbs', '') + item('lib', 'board', '') + item('hype', 'play', '') + item('spon', 'award', '') + item('trip', 'clip', NEEDS.badge(NEEDS.tripCount(), face === 'trip')) +  // 2.103.0 (R-121 part 2, 2581, 2582)
         (UI.indOn() ? item('ind', 'film', nb('ind', face === 'ind')) : '') + item('hours', 'clock', nb('hours', face === 'hours')) +
         '<div class="side-group">Running the program</div>' +
@@ -2890,6 +2893,7 @@ const Nav = {
     const s = state && state.nav; if (!s || !App.M) return;
     if (Nav.loading) { Nav.latest = state; return; }
     // A window is open (an email, the schedule review, the work log): Back waits, so nothing you typed is lost.
+    if (UI.modalIs('gd')) { UI.closeModal(); Nav.stay(''); return; }  // Game day's sheets hold nothing typed: Back closes them
     if ($('#overlay')) { Nav.stay('Close this window first, then use Back.'); return; }
     // A box you're typing in saves first (its change runs on blur), as Save does.
     const ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.closest && ae.closest('#main')) ae.blur();

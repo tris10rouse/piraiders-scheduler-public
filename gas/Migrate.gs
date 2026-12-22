@@ -218,7 +218,7 @@ function migrateV1_(grids, opts) {
   var len = Math.max.apply(null, Object.keys(lists).map(function (k) { return lists[k].length; }));
   db.Lists = [];
   for (var j = 0; j < len; j++) { var row = { '#': j + 1 }; Object.keys(lists).forEach(function (k) { row[k] = lists[k][j] || ''; }); db.Lists.push(row); }
-  Core.hiringSeed(db, HIRING_SEED_VALUES);  // 2.5: hiring settings and your rating criteria
+  Core.hiringSeed(db);  // 2.5: hiring settings and your rating criteria
   db['To-do Log'] = []; Core.todoSeed(db, now.slice(0, 10));  // 2.11.0: the To-do starting list
   db['Schedule Links'] = []; db.Imports = []; db.Signups = []; db.Equipment = []; db['Skyward Hours'] = [];  // 2.27.0 (R-21): Skyward weeks  // 2.13.0: independent filming's team links and the imports you made; 2.14.0: sign-ups
   return db;

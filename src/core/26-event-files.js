@@ -3682,7 +3682,7 @@
     where: 'Where do you want to film?', access: 'Is the space booked or unlocked?', contact: 'Who is your facility access contact?', cell: 'Your cell for shoot day',
     feature: 'Who should the video feature, and anything Kody must know?' };
   var HYPE_SONG_ASK = 'I’ll ask the team', HYPE_SONG_PICK = 'Let Kody pick', HYPE_SONG_PICKED = 'Kody’s pick';
-  var HYPE_ACCESS = ['Booked in FMX (please check FMX first)', 'Planned to be unlocked (by Program lead or someone else)', 'Not yet'];
+  var HYPE_ACCESS = ['Booked in FMX (please check FMX first)', 'Planned to be unlocked (by the PiRaiders lead or someone else)', 'Not yet'];
   function hypeHas(steps, id) { return Object.prototype.hasOwnProperty.call(steps || {}, id); }
   function hypeFormKey(kind, year) { return 'Hype Coach Form ' + ({ id: 'ID', url: 'URL', entry: 'Entry', read: 'Read' })[kind] + ': ' + str(year); }
   /** { kody: { name, first, email }, company, april: { name, first, email } }. */
@@ -3808,7 +3808,7 @@
         'It’s your team’s video: tell us now who to feature (the whole team or the seniors), which footage and any must-have shots, so ' + k.first + ' can plan for it. Changes after the edit cost time and can cost a re-edit.', '', 'Thank you!'].join('\n');
     } else if (kind === 'thread') {
       cc = withKody(cc); var a = last || {}, acc = str(a.access);
-      var accWords = acc === HYPE_ACCESS[0] ? 'booked in FMX' : acc === HYPE_ACCESS[1] ? 'to be unlocked' : acc === HYPE_ACCESS[2] ? 'not booked or unlocked yet' : '';
+      var accWords = acc === HYPE_ACCESS[0] ? 'booked in FMX' : /^Planned to be unlocked/.test(acc) ? 'to be unlocked' : acc === HYPE_ACCESS[2] ? 'not booked or unlocked yet' : '';
       body = [k.first + ', ' + coach + '’s team can film ' + (str(a.when) || '[when]') + (str(a.where) ? ' at ' + str(a.where) : '') + (accWords ? ' (' + accWords + ')' : '') + '.' +
         (p.first ? ' Their first home game is ' + fmtDate(p.first.date) + '.' : '') + ' Could you two find a time here?'];
       if (str(a.contact)) body.push('', 'Facility access contact: ' + str(a.contact) + '.');

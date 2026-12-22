@@ -18,10 +18,10 @@
  * its formats Core.COURIER_UPD's. The one difference: its repository is private, so its files come through GitHub's API with his read-only
  * key (PR_COURIER_KEY, Script Properties only: never in the Sheet, a log, the Change Log, the page or the preview). */
 var ENGUPD_P_ = 'PR_ENGINE_UPD', ENGUPD_DIR_ = 'Engine updates', ENGUPD_OLD_ = 'Old exchange files (safe to delete)';
-var ENGUPD_URL_ = 'https://example.invalid/disabled/';
+var ENGUPD_URL_ = 'https://github.com/tris10rouse/PiRaiders-Broadcast-Engine/releases/latest/download/';
 var ENGUPD_BUDGET_MS_ = 240000;  // no new part starts after 4 minutes of the run (Apps Script stops a run at 6)
 var ENGUPD_BUSY_ = 'PR_ENGINE_UPD_BUSY', ENGUPD_NOW_ = 'PR_ENGINE_UPD_NOW';  // one run at a time; Update now's marks live apart, so a run never overwrites them
-var CURUPD_KEY_ = 'PR_COURIER_KEY', CURUPD_KEYINFO_ = 'PR_COURIER_KEY_INFO', CURUPD_API_ = 'https://example.invalid/disabled/';
+var CURUPD_KEY_ = 'PR_COURIER_KEY', CURUPD_KEYINFO_ = 'PR_COURIER_KEY_INFO', CURUPD_API_ = 'https://api.github.com/repos/';
 
 /** The products whose builds the app copies (Q-095). Made when asked, never at load (Core loads in its own file). */
 function engUpdEngine_() {
@@ -271,7 +271,7 @@ function engUpdNow_(p, P) {
 }
 
 /* ---------------------------------------------------------------- Q-095: the courier's builds through GitHub's API, with his read-only key.
- * The key (a fine-grained key for unconfigured/courier, Contents: Read-only) lives in Script Properties only. The page sees only
+ * The key (a fine-grained key for tris10rouse/piraiders-courier, Contents: Read-only) lives in Script Properties only. The page sees only
  * curUpdKeyFacts_: saved, works, why it doesn't, and its expiry date (from GitHub's own header). Never in a log line, an error or a result. */
 function curUpdKey_() { return String(PropertiesService.getScriptProperties().getProperty(CURUPD_KEY_) || ''); }
 /** What the page sees of the key: { saved, works, why ('KEY', 'REPO', 'FETCH' or ''), expires ('YYYY-MM-DD' or '') }. Never the key. */
@@ -281,7 +281,7 @@ function curUpdKeyFacts_() {
 }
 /** One call to the courier repository's API. raw: a file's bytes (GitHub answers with a short-lived link, followed without the key). */
 function curUpdApi_(path, key, raw) {
-  return disabledUpdateRequest_(CURUPD_API_ + Core.COURIER_UPD.repo + path, { muteHttpExceptions: true, followRedirects: false,
+  return UrlFetchApp.fetch(CURUPD_API_ + Core.COURIER_UPD.repo + path, { muteHttpExceptions: true, followRedirects: false,
     headers: { Authorization: 'Bearer ' + key, Accept: raw ? 'application/octet-stream' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' } });
 }
 function curUpdHeader_(r, name) {
@@ -352,5 +352,3 @@ function apiCourierKey(p) {
   engUpdNowSet_('', engUpdCourier_());  // the next run looks at once
   return { key: curUpdKeyFacts_(), message: 'Key saved. It works: the app fetches the newest courier build on its next look.' };
 }
-
-function disabledUpdateRequest_() { throw new Error('Updates are disabled in this review copy.'); }

@@ -12,7 +12,7 @@ For UI iteration, run `npm run build` once and open `dist/dev.html` locally. Ref
 
 The optional browser check uses Playwright. Run `npm ci`, `npx playwright install chromium` and `node tools/preview-check.cjs` after building to check both pages. Add `--dev` to check just the editable preview during iteration. Set `CHROMIUM_PATH` to use an existing Chromium executable instead.
 
-For a quick save test, `node --test tests/saves.test.cjs` needs only an event. For a build without student records, see [Packaging and deployment](DEPLOYMENT.md). The rehearsal ZIP contains a blank workbook.
+For a quick save test, `node --test tests/saves.test.cjs` needs only an event. For a build without student records, see [Packaging and deployment](DEPLOYMENT.md). The release ZIP contains a blank workbook.
 
 ## Short development loop
 
@@ -40,8 +40,8 @@ With `--in`, quote each phrase separately. Search up to eight case-insensitive t
 
 ## Scope
 
-This public development copy contains the scheduling core, web UI, Apps Script source, schema, starter and offline packaging tools. Contact and update destinations are blank or placeholders. The private project retains the historical test corpus, work queue, district setup, desktop tools and live release process. Historical references in code comments may point to omitted files.
+This public development copy contains the scheduling core, web UI, Apps Script source, schema, starter and offline packaging tools. It has no contacts or district addresses. Those are settings in the owner’s own Sheet. Each new version on main is packaged and put on the `packages` branch, see [Packaging and deployment](DEPLOYMENT.md). Historical references in code comments may point to omitted files.
 
-Use only synthetic data. Do not deploy this copy to a live Google account or connect it to production. The Apps Script source includes real mail, Drive and trigger operations if installed and authorized. The read-only GitHub workflow builds and tests locally on its runner. It has no deployment step.
+Use only synthetic data here. The Apps Script source includes real mail, Drive and trigger operations once installed and authorized. Pull request checks are read-only. On main, the release job can write only after both check jobs pass, and it only updates the `packages` branch.
 
 Third-party notices remain in the source. No new license is granted for the project.

@@ -207,30 +207,29 @@
   /* ---- R-138 part 1 (his Nov 12 approval, decision 3034): field trip attendance emailed to each high school's attendance office.
    * One email per school that had students field-tripped out for an event, from him, only on his press of Send: the event's
    * FieldTrips.ahk rows for that school's students plus an Attendance column. The server builds the file (real IDs) and sends;
-   * the page sees IDs as ••12. Addresses: only @example.invalid, and only the ones in that school's setting. */
+   * the page sees IDs as ••12. Addresses: only on the district's domain, and only the ones in that school's setting. */
   var OFFICE_KEY = 'Attendance Office: ', OFFICE_READ_KEY = 'Attendance Office Read: ', OFFICE_PURPOSE = 'Attendance office';
-  var OFFICE_DEFAULTS = { High: '' };
-  var OFFICE_EAST_PAGE = 'https://wehs.example.invalid/our-school/attendance-office';
+  /** The district's web and staff email domain, from Hiring Staff Email Domain. No district is in the code, which is public. */
+  function districtDomain(S) { var d = str((S || {})['Hiring Staff Email Domain']).trim().toLowerCase().replace(/^@+/, ''); return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d) ? d : 'example.invalid'; }
+  function officeEastPage(S) { return 'https://wehs.' + districtDomain(S) + '/our-school/attendance-office'; }
   var OFFICE_WORDS = { Present: 'Present', Late: 'Present (late)', 'Left early': 'Present (left early)', Absent: 'Absent', Excused: 'Absent (excused)' };
-  var OFFICE_DOMAIN_RE = /^[a-z0-9][a-z0-9._%+'-]*@example\.invalid$/;
-  /** The school's attendance office addresses from its setting (High has its default), lower case, only @example.invalid ones. */
+  function officeOnDomain(a, S) { var at = a.lastIndexOf('@'); return at > 0 && a.slice(at + 1) === districtDomain(S) && /^[a-z0-9][a-z0-9._%+'-]*$/.test(a.slice(0, at)); }
+  /** The school's attendance office addresses from its setting, lower case, only the district's own. */
   function officeAddresses(M, school) {
-    var raw = M.settings[OFFICE_KEY + school];
-    if (raw === undefined || raw === null || str(raw) === '') raw = OFFICE_DEFAULTS[school] || '';
-    return str(raw).split(/[\s,;]+/).map(function (a) { return a.trim().toLowerCase(); }).filter(function (a, i, all) { return OFFICE_DOMAIN_RE.test(a) && all.indexOf(a) === i; });
+    return str(M.settings[OFFICE_KEY + school]).split(/[\s,;]+/).map(function (a) { return a.trim().toLowerCase(); }).filter(function (a, i, all) { return officeOnDomain(a, M.settings) && all.indexOf(a) === i; });
   }
-  /** What in the school's setting isn't an @example.invalid address (shown under the box; never sent to). */
+  /** What in the school's setting isn't on the district's domain (shown under the box; never sent to). */
   function officeAddressBad(M, school) {
-    return str(M.settings[OFFICE_KEY + school]).split(/[\s,;]+/).map(function (a) { return a.trim(); }).filter(function (a) { return a && !OFFICE_DOMAIN_RE.test(a.toLowerCase()); });
+    return str(M.settings[OFFICE_KEY + school]).split(/[\s,;]+/).map(function (a) { return a.trim(); }).filter(function (a) { return a && !officeOnDomain(a.toLowerCase(), M.settings); });
   }
-  /** true only for an @example.invalid address that is in that school's attendance office setting. */
+  /** true only for a district address that is in that school's attendance office setting. */
   function officeAddressOk(addr, school, M) {
     var a = str(addr).trim().toLowerCase();
-    return OFFICE_DOMAIN_RE.test(a) && officeAddresses(M, school).indexOf(a) >= 0;
+    return officeAddresses(M, school).indexOf(a) >= 0;
   }
-  /** East's attendance office page → the two clerks' addresses (sample@example.invalid), or [] when it shows anything but two
+  /** East's attendance office page → the two clerks' addresses (first.last@ the district's domain), or [] when it shows anything but two
    * clerks or a name the rule can't turn into an address (then he types them). Reads the page's text only. */
-  function officeNamesFromPage(html) {
+  function officeNamesFromPage(html, S) {
     var text = str(html).replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(h\d|p|div|li|td|th|tr|span|strong|b|a|section|article|header|figcaption|dt|dd)>/gi, '\n')
       .replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&').replace(/&#39;|&rsquo;|&#8217;/gi, '\'');
     var lines = text.split(/\n/).map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean), out = [], odd = false;
@@ -238,7 +237,7 @@
       if (!/^attendance clerk$/i.test(l) || i === 0) return;
       var parts = lines[i - 1].split(' ');
       if (parts.length !== 2 || !parts.every(function (p) { return /^[A-Za-z]+(-[A-Za-z]+)?$/.test(p); })) { odd = true; return; }
-      out.push(parts.join('.').toLowerCase() + '@example.invalid');
+      out.push(parts.join('.').toLowerCase() + '@' + districtDomain(S));
     });
     return !odd && out.length === 2 && out[0] !== out[1] ? out : [];
   }

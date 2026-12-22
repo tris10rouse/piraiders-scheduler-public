@@ -424,7 +424,7 @@ function dbUpgrade_() {
     var cur = Core.settingsMap(db)['Schema Version'] || '';
     if (Core.versionCmp(cur, SCHEMA.schemaVersion) >= 0) return '';  // someone else finished it while we waited
     var said = [], touched = Core.upgradeDb(db, cur, { engineRows: engineRows, now: dbNow_(), said: said });  // Q-086: said, the venue line he sees
-    Core.hiringSeed(db, HIRING_SEED_VALUES).forEach(function (t) { if (touched.indexOf(t) < 0) touched.push(t); });  // 2.5: hiring settings and criteria
+    Core.hiringSeed(db).forEach(function (t) { if (touched.indexOf(t) < 0) touched.push(t); });  // 2.5: hiring settings and criteria
     Core.todoSeed(db, dbNow_().slice(0, 10)).forEach(function (t) { if (touched.indexOf(t) < 0) touched.push(t); });  // 2.11.0: your To-do starting list, the football prep templates
     dbSetting_(db, 'Schema Version', SCHEMA.schemaVersion);
     dbBumpRevision_(db);

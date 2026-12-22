@@ -30,7 +30,7 @@
       // The relationship says it; the name only when it is just a family word ("My mom"), so a surname like Brother is fine.
       if (FAMILY_RE.test(rel.replace(NOT_FAMILY_RE, ' ')) || FAMILY_WORD_RE.test(name.trim())) add('ref' + n + '-family', 'Reference ' + n + ' looks like a family member. References can\'t be your parent, guardian or relative.');
       else if (PEER_RE.test(rel.replace(/family\s+friend/i, 'adult'))) add('ref' + n + '-peer', 'Reference ' + n + ' looks like a friend or classmate. References must be adults (18 or older).');
-      if (n === 1 && domainOf(mail) !== staff) add('ref1-staff', 'Reference 1 must be a Sample district teacher or staff member, using their work email ending in @' + staff + (domainOf(mail) === student ? ' (not their @' + student + ' address)' : '') + '.');
+      if (n === 1 && domainOf(mail) !== staff) add('ref1-staff', 'Reference 1 must be a district teacher or staff member, using their work email ending in @' + staff + (domainOf(mail) === student ? ' (not their @' + student + ' address)' : '') + '.');
     });
     var m1 = str(a['Ref 1 Email']).toLowerCase(), m2 = str(a['Ref 2 Email']).toLowerCase();
     if (m1 && m1 === m2) add('ref-same', 'Both references have the same email. List two different people.');

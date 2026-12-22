@@ -219,6 +219,7 @@ function apiContactsRead(p) {
 function apiContactsRankOne() {
   ownerOnly_();
   var db = dbRead_(['Settings', 'Students', 'Applicants', 'Event Types', 'Campuses', 'Lists']), S = Core.settingsMap(db), base = Core.rankOneSite(S);
+  if (!base) throw new Error('Type your Rank One site first (https://….rankone.com), save, then press From Rank One.');
   var get = function (url, opt) {
     var r; try { r = UrlFetchApp.fetch(url, Object.assign({ muteHttpExceptions: true, followRedirects: true }, opt || {})); }
     catch (e) { throw new Error('Could not reach Rank One (' + String(e && e.message || e) + '). Try again in a minute.'); }
@@ -323,7 +324,7 @@ function calendarAutoCheck_() {
 }
 
 /* ================================================================ district calendar (2.50.0, R-70) */
-/** Read the district's calendar feed (Sample district District Dates) into holidays, notes and the last day of school, for this school year.
+/** Read the district's calendar feed (District Dates) into holidays, notes and the last day of school, for this school year.
  * Returns { ok, dd, at } or { ok: false, message }. The calendar is public; nothing about a student is in it. */
 function districtRead_(db, url) {
   var S = Core.settingsMap(db), year = S['Active School Year'], yr = Core.yearBounds((db['School Years'] || []).filter(function (y) { return y['School Year'] === year; })[0] || {}, year);

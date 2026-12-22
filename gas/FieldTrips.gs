@@ -59,7 +59,7 @@ function apiOfficeSend(p) {
   p = p || {};
   var b = officeBuild_(p), to = Core.officeAddresses(b.M, b.o.school);
   if (!to.length) throw new Error('Add ' + b.o.campus + '’s attendance office address in Settings › Crews › Field trip forms › Attendance offices.');
-  if (to.some(function (a) { return !Core.officeAddressOk(a, b.o.school, b.M); })) throw new Error('Only the school’s attendance office addresses (@example.invalid) can get this email.');
+  if (to.some(function (a) { return !Core.officeAddressOk(a, b.o.school, b.M); })) throw new Error('Only the school’s attendance office addresses can get this email.');
   if (b.o.sent && !p.again) throw new Error('Already sent ' + Core.fmtStamp(b.o.sent.at) + ' to ' + b.o.sent.to + '. Use Send again… to send it again.');
   var me = Session.getActiveUser().getEmail() || Session.getEffectiveUser().getEmail();
   if (!me) throw new Error('Could not find your email address to send from. Open the scheduler signed in as yourself and try again.');
@@ -96,12 +96,12 @@ function apiOfficeSend(p) {
 /** Read East's attendance office page again: two Attendance Clerks → their addresses and today's date in the settings. */
 /** East's attendance office page → the two clerks' addresses, or [] (slow: call it outside the lock). */
 function officeReadEast_() {
-  var html = '';
+  var html = '', S = Core.settingsMap(dbRead_(['Settings']));
   try {
-    var r = UrlFetchApp.fetch(Core.OFFICE_EAST_PAGE, { muteHttpExceptions: true, followRedirects: true });
+    var r = UrlFetchApp.fetch(Core.officeEastPage(S), { muteHttpExceptions: true, followRedirects: true });
     if (r.getResponseCode() === 200) html = r.getContentText();
   } catch (e) { html = ''; }
-  return Core.officeNamesFromPage(html);
+  return Core.officeNamesFromPage(html, S);
 }
 function apiAttendanceOfficeRead(p) {
   ownerOnly_();

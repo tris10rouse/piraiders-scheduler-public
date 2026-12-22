@@ -37,7 +37,7 @@ const HR = {
     const offer = C.payrollOffer(App.M.settings, y);
     return '<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap" data-pay-tools>' + (offer ? '<button class="btn sm primary" data-act="payOpen" data-fid="pay-check">Check it…</button>' : '') +
       '<button class="btn sm" data-act="payLook" data-fid="pay-look">Look now</button>' +
-      '<a class="btn sm" href="' + esc(C.PAYROLL_PAGE) + '" target="_blank" rel="noopener" data-fid="pay-page">Open the Payroll page ↗</a></div>';
+      '<a class="btn sm" href="' + esc(C.payrollPage(App.M.settings)) + '" target="_blank" rel="noopener" data-fid="pay-page">Open the Payroll page ↗</a></div>';
   },
   payLine(y) { return HR.payNext(y) && !App.readOnly() ? '<div class="muted ds-sm" data-pay-line style="margin-top:4px">' + esc(C.payrollLine(App.M.settings, y)) + '</div>' : ''; },
   /** The window: A new pay schedule may be out. Nothing is saved until Use it (3030). */

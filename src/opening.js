@@ -4,7 +4,7 @@
  * A failed read shows the error here with Try again; a code that fails to start shows it with Reload. App.start takes the data from
  * OPENING.data() and marks its steps (OPENING.step). The theme is read, to match the app. Q-041 (5c part 2): the app's code is kept on this computer by version (below, code()). */
 var OPENING = (function () {
-  var B = window.__BOOT__ || null, later = !!(B && B.later), done = false, got = null, waiting = [], err = '', codeErr = '', getErr = '', asked = 0;
+  var B = window.__BOOT__ || null, later = !!(B && B.later), done = false, got = null, waiting = [], err = '', codeErr = '', getErr = '', asked = 0, failed = null;
   var now = function () { try { return performance.now(); } catch (e) { return 0; } };
   var st = { start: 'done', code: 'now', data: later ? 'now' : B && B.db ? 'done' : 'now', draw: '' }, at = { shown: 0, code: 0, data: 0 };
   var STEPS = [['start', 'App started'], ['code', 'App code'], ['data', 'Reading your Sheet'], ['draw', 'Drawing Today']];
@@ -66,11 +66,11 @@ var OPENING = (function () {
     got = boot; draw();
     waiting.splice(0).forEach(function (f) { f(got); });
   }
-  function bad(e) { err = String((e && e.message) || e || 'no answer.'); st.data = 'bad'; draw(); }
+  function bad(e) { err = String((e && e.message) || e || 'no answer.'); st.data = 'bad'; draw(); if (failed) failed(err); }
   /* Q-041 (5c part 2, his Keep on Option A): the app's code kept on this computer by version. The server sends the page with #prCode empty
    * (its version and check value on it); the copy kept in Chrome runs when it is that version's and its check value matches, else
    * apiOpenCode sends it once ("Getting version x.y.z…") and it is kept for the next open. One copy only (an older version's is replaced);
-   * only the page's code, never data. Storage blocked or broken: the code is asked for every time, and the app still opens. */
+   * only the page's code here (the data's own copy is below). Storage blocked or broken: the code is asked for every time, and the app still opens. */
   function codeSum(s) {
     s = String(s === undefined || s === null ? '' : s);
     var h = 0x811c9dc5;
@@ -78,24 +78,50 @@ var OPENING = (function () {
     return s.length + ':' + ('0000000' + h.toString(16)).slice(-8);
   }
   var KEPT = { db: 'piraiders-code', store: 'code', key: 'app' }, from = '', getting = '', meta = null;
-  function idb(cb, ms) {  // the kept copy's store, or null (blocked, refused, or no answer within ms)
+  function idb(cb, ms, at) {  // the kept copy's store, or null (blocked, refused, or no answer within ms)
     var over = false, fin = function (d) { if (!over) { over = true; cb(d); } };
     setTimeout(function () { fin(null); }, ms || 1500);
     try {
-      var r = window.indexedDB.open(KEPT.db, 1);
-      r.onupgradeneeded = function () { try { r.result.createObjectStore(KEPT.store); } catch (e) { /* there already */ } };
+      var r = window.indexedDB.open((at || KEPT).db, 1);
+      r.onupgradeneeded = function () { try { r.result.createObjectStore((at || KEPT).store); } catch (e) { /* there already */ } };
       r.onsuccess = function () { fin(r.result); }; r.onerror = r.onblocked = function () { fin(null); };
     } catch (e) { fin(null); }
   }
-  function keptGet(cb) {
+  function keptGet(cb, at) {
+    at = at || KEPT;
     var over = false, fin = function (v) { if (!over) { over = true; cb(v); } };
     idb(function (db) {
       if (!db) { fin(null); return; }
-      try { var q = db.transaction(KEPT.store, 'readonly').objectStore(KEPT.store).get(KEPT.key); q.onsuccess = function () { fin(q.result || null); }; q.onerror = function () { fin(null); }; }
+      try { var q = db.transaction(at.store, 'readonly').objectStore(at.store).get(at.key); q.onsuccess = function () { fin(q.result || null); }; q.onerror = function () { fin(null); }; }
       catch (e) { fin(null); }
       setTimeout(function () { fin(null); }, 1500);
+    }, 1500, at);
+  }
+  /* The copy of your data kept in this browser (Tristen's yes, Dec 22, 2026): what the Sheet last held, shown while apiOpen reads the Sheet
+   * again. App.start shows it but takes no edits until the Sheet's own data is here, which replaces it whole. Never unsaved edits. Used only
+   * for the owner, the same version, the open year (no ?year=) and within COPY_DAYS; Settings › General › This computer turns it off. */
+  var COPY = { db: 'piraiders-data', store: 'copy', key: 'app' }, COPY_DAYS = 14;
+  function copyOn() { try { return localStorage.getItem('piraiders.copy') !== '"off"'; } catch (e) { return false; } }
+  function copyPut(rec) {  // null takes the copy away
+    return new Promise(function (res) {
+      idb(function (db) {
+        if (!db) { res(false); return; }
+        try {
+          var t = db.transaction(COPY.store, 'readwrite'), s = t.objectStore(COPY.store);
+          if (rec) s.put(rec, COPY.key); else s.delete(COPY.key);
+          t.oncomplete = function () { db.close(); res(true); }; t.onerror = t.onabort = function () { db.close(); res(false); };
+        } catch (e) { res(false); }
+      }, 5000, COPY);
     });
   }
+  var copyRead = new Promise(function (res) {
+    if (!later || !B.own || B.year || !copyOn()) { res(null); return; }
+    keptGet(function (r) {
+      var age = r ? Date.now() - r.at : 0, old = !!r && !(age >= 0 && age < COPY_DAYS * 86400000);
+      if (old) copyPut(null);
+      res(r && !old && r.v === B.version && r.boot && r.boot.db ? r : null);
+    }, COPY);
+  });
   function keep(js, v) {  // after the app shows, so it never slows the open
     setTimeout(function () {
       idb(function (db) {
@@ -158,6 +184,15 @@ var OPENING = (function () {
     asked: function () { return asked; },
     /** The data from apiOpen, once it is here (Try again may take several asks). */
     data: function () { return new Promise(function (res) { if (got) res(got); else waiting.push(res); }); },
+    /** The copy of the data kept in this browser ({ at, v, boot }), or null. */
+    copy: function () { return copyRead; },
+    copyOn: copyOn,
+    /** Keeps what the Sheet last held; nothing while it is off. */
+    keepCopy: function (boot) { return copyOn() && B && B.own ? copyPut({ at: Date.now(), v: String(B.version || ''), boot: boot }) : Promise.resolve(false); },
+    dropCopy: function () { return copyPut(null); },
+    /** While the copy is on screen a failed read is told to App (this screen is gone); ask reads the Sheet again. */
+    onFail: function (f) { failed = f; if (err) f(err); },
+    ask: ask,
     /** App.start: 'code' once the code is read, 'data' when the page already had it (or apiBootstrap brought it). */
     step: function (k) {
       if (k === 'code') at.code = now();

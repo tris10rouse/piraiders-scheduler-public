@@ -141,6 +141,7 @@ const OPENS = {
       ms.data = Math.max(0, Math.round(op.dataAt - this.readAt)); ms.draw = Math.max(0, Math.round(performance.now() - Math.max(this.readAt, op.dataAt)));
       if (typeof op.shownAt === 'number') ms.shownAt = Math.max(0, Math.round(op.shownAt));
     }
+    if (typeof this.copyAt === 'number') ms.copyAt = Math.max(0, Math.round(this.copyAt));  // when Today showed from the kept copy
     const o = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: App.now().slice(0, 16), src: t && (t.src === 'Drive' || t.src === 'cache') ? t.src : '', ms, preview: !!Api.demo };
     // Q-041 (5c part 2): the app's code from the copy kept on this computer, or sent
     const cf = typeof OPENING !== 'undefined' && OPENING && typeof OPENING.codeFrom === 'function' ? OPENING.codeFrom() : '';
@@ -155,7 +156,9 @@ const OPENS = {
     if (!ms || typeof n !== 'number' || !(n >= 0) || typeof ms.page !== 'number' || typeof ms.read !== 'number' || typeof ms.draw !== 'number') return;
     ms.fill = Math.min(Math.round(n), ms.page); ms.hand = Math.max(0, ms.page - ms.fill - ms.read - (ms.data || 0) - ms.draw);
     // 5c part 1: the Opening screen showed after the server's part, the fill, the hand-over and its own moment in this frame
-    if (typeof ms.shownAt === 'number') ms.shown = ['code', 'start', 'layout', 'fill', 'hand', 'shownAt'].reduce((a, k) => a + (typeof ms[k] === 'number' ? ms[k] : 0), 0);
+    const since = k0 => ['code', 'start', 'layout', 'fill', 'hand', k0].reduce((a, k) => a + (typeof ms[k] === 'number' ? ms[k] : 0), 0);
+    if (typeof ms.shownAt === 'number') ms.shown = since('shownAt');
+    if (typeof ms.copyAt === 'number') ms.copy = since('copyAt');
     if (way === 'direct' || way === 'template') o.fillBy = way;
     store_.set(this.KEY, l);
   },
@@ -178,7 +181,9 @@ const Api = HAS_GAS ? {
   demo: false,
   // Every call goes through the server's one door, api(name, args) (2.6.0): with automatic updates the
   // app's functions are loaded from Drive at run time, and google.script.run only sees the starter's.
+  // While the copy kept in this browser is on screen (COPY), a call waits for the Sheet's own data.
   call(fn, ...args) {
+    if (App.early) return App.fresh.then(() => this.call(fn, ...args));
     return new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(e => rej(e instanceof Error ? e : new Error(String(e && e.message || e)))).api(fn, args));
   },
   // Setup › Updates talks to the starter directly, so it still works when the installed version can't start.
@@ -514,6 +519,7 @@ const Store = {
   },
   /** Group edits into one undo step. fn receives tx.put/patch/del. Returns the number of row changes. */
   commit(label, fn, opts) {
+    if (App.early) { COPY.wait(); return 0; }
     if (App.readOnly()) { UI.toast('This school year is closed. Switch to the active year to edit.', 'err'); return 0; }
     const changes = [];
     const stage = c => { if (same(c.before, c.after)) return; changes.push(c); this._apply(c); };
@@ -643,10 +649,75 @@ const DEFAULT_UI = { tab: 'home', month: '', shiftKey: '', schedView: 'shift', s
   autoOpts: clone(Core.AUTO_DEFAULTS), icsWho: 'crew', icsScope: 'month', hoursScope: 'month', boxSel: {}, showAcked: false,
   peopleView: 'students', personKey: '', peopleFilter: 'Active', boardFilter: 'all', hoursBy: 'year',
   mode: 'home', lastSched: 'schedule', lastHire: 'h-applicants', lastInd: 'i-games', lastHours: 'k-checks', lastEvt: 'events', lastLib: 'e-library', lastInv: 'v-items', invItem: '', invQuery: '', invUse: '', invStatus: 'active', schedUi: null, indUi: null, hView: 'board', hKey: '', hf: {}, hSort: { k: 'applied', dir: 1 }, rView: 'action', iView: 'week', iWeek: '', hPaper: '', hSetup: 'season', uiRev: 2, hmSet: 'year', ctFor: 'all', landMin: 10, wsLeft: {}, workAt: {}, lastHome: 'home' };
+/** The copy of your data kept in this browser (src/opening.js has its store): Today shows from it while the server reads the Sheet, then the
+ * Sheet's data replaces it whole. Until then only moving between screens works: nothing can be changed, sent or dragged, so an edit never
+ * starts from old data, and calls to the server wait. */
+const COPY = {
+  MOVES: new Set(['menu', 'mode', 'tab', 'go', 'backTo', 'setBack', 'copyAgain']),
+  timer: 0, err: '', asked: false,  // asked: a change was tried, so the line says when it can be made
+  store() { const O = window.OPENING; return O && O.on && O.keepCopy ? O : null; },
+  on() { const O = this.store(); return O ? O.copyOn() : store_.get('piraiders.copy', '') !== 'off'; },
+  /** App.start's data: the Sheet's, with the copy on screen until it comes (when there is one, and it is here first). */
+  async open(O) {
+    const fresh = O.data(), rec = O.copy ? await Promise.race([fresh.then(() => null), O.copy()]) : null;
+    if (rec) {
+      try {
+        App.fresh = fresh; App.early = { at: rec.at };
+        App.accept(rec.boot); UI.render(); O.finish(); OPENS.copyAt = performance.now();
+        O.onFail(e => { this.err = e; this.pill(); }); this.pill();
+      } catch (e) { console.warn(e); O.dropCopy(); }  // a copy that can't be drawn: wait for the Sheet
+    }
+    try { return await fresh; } finally { App.early = null; this.err = ''; this.asked = false; this.pill(); }
+  },
+  /** Keeps what the Sheet holds now (Store.base: never an unsaved edit), a few seconds after the page settles. */
+  keep() {
+    if (!this.store()) return;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      const O = this.store(), b = App.boot; if (!O || App.early || !b || b.year !== b.activeYear || App.viewYear !== b.year) return;
+      const boot = Object.assign({}, b, { db: Store.base, revision: Store.rev }); ['timing', 'go', 'send'].forEach(k => delete boot[k]);
+      O.keepCopy(boot);
+    }, 4000);
+  },
+  /** The line at the bottom of the screen (over it, so nothing moves when it goes). */
+  pill() {
+    let p = $('#copyPill');
+    if (!App.early) { if (p) p.remove(); return; }
+    if (!p) { p = document.createElement('div'); p.id = 'copyPill'; p.className = 'copy-pill'; p.setAttribute('role', 'status'); document.body.appendChild(p); }
+    p.classList.toggle('err', !!this.err);
+    const at = C.fmtStamp(C.nowIn((App.M && App.M.tz) || 'America/Chicago', new Date(App.early.at)).slice(0, 16));
+    p.innerHTML = this.err ? '<span><b>Couldn’t read your Sheet:</b> ' + esc(this.err) + ' This is your data from ' + esc(at) + '; you can’t change it yet.</span><button class="btn sm primary" data-act="copyAgain">Try again</button>' :
+      '<span>Your data from ' + esc(at) + '. Getting the latest' + (this.asked ? ' from your Sheet; you can make changes in a moment.' : '…') + '</span>';
+  },
+  wait() { this.asked = true; this.pill(); },
+  /** Everything but moving around stops here, before any screen's own handler. */
+  guard(e) {
+    if (!App.early) return;
+    const t = e.target && e.target.closest ? e.target : null, act = t && t.closest('[data-act]'), key = e.type === 'keydown';
+    const move = act ? this.MOVES.has(act.dataset.act) : !!(t && t.closest('a[href], summary'));
+    if (key) {
+      const mod = e.ctrlKey || e.metaKey || e.altKey, press = e.key === 'Enter' || e.key === ' ';
+      if (/^(Shift|Control|Alt|Meta|Tab)$/.test(e.key) || (press && move && !mod && !e.shiftKey)) return;
+      if (e.key === 'Escape' && SIDE.open) return;
+      if (/^(Arrow|Page|Home$|End$)/.test(e.key) && !mod && (SIDE.open || !(t && t.closest('input, select, textarea, [data-act], [tabindex]')))) return;
+      e.stopImmediatePropagation();
+      if (!mod && (press || e.key.length === 1 || /^(Arrow|Backspace|Delete)/.test(e.key))) { e.preventDefault(); if (!/^Arrow/.test(e.key)) this.wait(); }
+      else if ((e.ctrlKey || e.metaKey) && /^s$/i.test(e.key)) { e.preventDefault(); this.wait(); }
+      return;
+    }
+    if (move && /^(pointerdown|mousedown|click)$/.test(e.type)) return;
+    e.stopImmediatePropagation();
+    if (/^(pointerdown|contextmenu)$/.test(e.type)) return;  // the click after it says why; scrolling by touch still works
+    e.preventDefault();
+    if (e.type === 'click' ? !!(t && t.closest('button, input, select, textarea, label, [data-act], [data-dbl], .cell')) : /^(drop|paste)$/.test(e.type)) this.wait();
+  }
+};
+['pointerdown', 'mousedown', 'click', 'dblclick', 'contextmenu', 'keydown', 'beforeinput', 'input', 'change', 'paste', 'dragstart', 'dragenter', 'dragover', 'drop'].forEach(t => window.addEventListener(t, e => COPY.guard(e), true));
 const App = {
   // tmp holds things that must never be saved in the browser: fetched phone numbers, open editors.
   M: null, ui: Object.assign({}, DEFAULT_UI, uiFromStore_()), tmp: {}, boot: null, suggestions: [], shadowSugg: [], openSlots: {}, busy: false, saveError: '', drag: null, lastSaved: '',
   viewYear: '', user: '', years: [], HM: null, afterSave: [],
+  early: null, fresh: null,  // the copy kept in this browser is on screen ({ at }), and the Sheet's own data on its way (COPY)
   now() { return C.nowIn((this.M && this.M.tz) || 'America/Chicago').slice(0, 16) + ':' + C.pad(new Date().getSeconds()); },
   readOnly() { return !!(this.M && this.M.readOnly); },
   /** R-145 part 2 (D-b): the link the app is open at, only when the browser hands over the exact /exec link (Google's frame may show
@@ -729,6 +800,7 @@ const App = {
     if (!(opts && opts.noRender)) NEEDS.later(() => UI.render());
   },
   saveDraft() {
+    if (this.early) return;  // an earlier visit's draft is offered once the Sheet's data is here
     let p = Store.pendingList().map(c => { const g = Store.groupOf(c); return g ? Object.assign({}, c, { group: g }) : c; });  // 2.101.2 (B-02): an import's label rides the draft
     // While an old draft is still waiting for an answer, keep it inside the new one, so a second
     // crash loses neither the old edits nor the new ones.
@@ -773,13 +845,14 @@ const App = {
     } catch (e) { if (O) O.finish(); UI.fatal(e); return; }
     if (O) O.step('code');
     try {
-      const boot = window.__BOOT__ && window.__BOOT__.db ? window.__BOOT__ : O && O.on ? await O.data() : await Api.bootstrap('');
+      const boot = window.__BOOT__ && window.__BOOT__.db ? window.__BOOT__ : O && O.on ? await COPY.open(O) : await Api.bootstrap('');
       if (O) O.step('data');
       this.accept(boot);
       const draft = store_.get(this.draftKey(), null);
       if (draft && draft.pending && draft.pending.length && draft.year === this.viewYear) UI.offerDraft(draft);
       UI.render();
       if (O) O.finish();
+      COPY.keep();
       try { if (typeof MFOLD !== 'undefined') MFOLD.map(); } catch (e) { /* Q-153: the media's Drive folders, asked once per load as it opens (never mid-drag later) */ }
       try { OPENS.begin(boot); } catch (e) { /* the timing never stops the app */ }
       try { this.seeOpenUrl(); } catch (e) { /* R-145 part 2: never stops the app */ }
@@ -808,7 +881,7 @@ const App = {
     if (held || (ae && ae.type === 'date' && ae._dateHold !== undefined)) await new Promise(r => setTimeout(r, 0));  // 2.36.0 bug-check: a typed date commits just after its blur (UI.holdDate)
     if (held) await new Promise(r => setTimeout(r, 0));
     if (typeof EvEdit !== 'undefined' && EvEdit.inflight) { this.saveSoon = true; try { await EvEdit.inflight; } catch (e) { /* its own toast */ } finally { this.saveSoon = false; } }  // 2.12.0: an event edit being checked; backlog B-08: its toast knows this save follows
-    if (this.busy || !Store.pending.size) return;
+    if (this.busy || this.early || !Store.pending.size) return;
     this.busy = true; this.saveError = ''; UI.renderMast();
     // R-173 part 2 (3271): the skill level changes since the last save ride with this one (the Skill Changes tab), outside any undo step.
     // Bug-check: rows a failed save left waiting are worked out again from the saved ones, so an undone or refused level never counts.
@@ -838,7 +911,7 @@ const App = {
         const undo = Store.undo, redo = Store.redo;
         Store.load(res.db, res.revision); Store.undo = undo; Store.redo = redo;
         later.forEach(p => Store._apply({ table: p.table, key: p.key, before: clone(Store.get(p.table, p.key)), after: p.after }));
-        this.lastSaved = this.now(); this.saveDraft(); this.rebuild(); AUTO.saved();
+        this.lastSaved = this.now(); this.saveDraft(); this.rebuild(); AUTO.saved(); COPY.keep();
         if (!quiet || res.weekly) UI.toast('Saved ' + plural(changes.filter(c => c.table !== C.SKILL_TAB).length || changes.length, 'change') + ' to the Sheet' + (Api.demo ? ' (demo copy)' : '') + '.' + (res.weekly ? ' ' + res.weekly : ''), '', res.weekly ? 6000 : undefined);
         if (res.weekly) { App.tmp.weekly = null; App.tmp.reminder = null; }  // Settings › General › Weekly email asks the server again
         if (changes.some(c => c.table === 'Settings' && C.PICKUP_KEYS.indexOf(String(c.key)) >= 0)) { App.tmp.pickup = null; App.tmp.pickupAsk = false; }
@@ -862,7 +935,7 @@ const App = {
     try {
       const res = await (opening ? WAIT.quiet(() => OPENS.timed('sync', () => Api.syncForms(this.viewYear))) : Api.syncForms(this.viewYear));
       if (res && res.formsFailed && this.boot) this.boot.formsFailed = res.formsFailed;  // B-03: Settings' "Can't be opened"
-      if (res && res.db) { const dropped = Store.rebase(res.db, res.revision); this.rebuild(); UI.render(); if (dropped.length) UI.conflictDialog([], dropped); }
+      if (res && res.db) { const dropped = Store.rebase(res.db, res.revision); COPY.keep(); this.rebuild(); UI.render(); if (dropped.length) UI.conflictDialog([], dropped); }
       if (!quiet || (res && (res.updated || res.failed))) UI.toast(res && res.message ? res.message : 'Answers are up to date.', res && res.failed ? 'err' : '');
     } catch (e) { if (!quiet) UI.toast('Couldn’t sync: ' + e.message, 'err'); }
   }
@@ -2851,6 +2924,8 @@ Object.assign(Act, {
   /** Switch between the Scheduler and Hiring; each remembers the tab you were on. */
   /** 2.102.0 (R-121): ☰ opens or closes the side menu (and its own ✕); by a click it slides, by a key it is there at once. */
   menu(el, ev) { const byKey = !!(ev && typeof ev === 'object' && ev.detail === 0); if (SIDE.open) SIDE.hide(byKey, true); else SIDE.show(byKey); },
+  /** The copy is on screen and the Sheet couldn't be read: read it again. */
+  copyAgain() { const O = COPY.store(); COPY.err = ''; COPY.pill(); if (O) O.ask(); },
   mode(el, ev) {
     const v = el.dataset.v;
     // 2.102.0 (R-121, 2591): a pick closes the menu and the cursor goes back to ☰, as the workspace button kept it before (2.19.1)

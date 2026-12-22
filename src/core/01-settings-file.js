@@ -137,12 +137,12 @@
       cells.forEach(function (c) { c.slow = !!best && c.key === best && bestV > 0; });
       if (best && bestV > 0) wins[best] = (wins[best] || 0) + 1;
       var at = str(o.at);
-      return { at: at, when: isDT(at) ? fmtDate(at.slice(0, 10)) + ' ' + fmtTime(at) : at, src: o.src === 'Drive' || o.src === 'cache' ? o.src : '', total: any ? secs(tot) : '', cells: cells, screen: screen, shown: secs(ms.shown),
+      return { at: at, when: isDT(at) ? fmtDate(at.slice(0, 10)) + ' ' + fmtTime(at) : at, src: o.src === 'Drive' || o.src === 'cache' ? o.src : '', total: any ? secs(tot) : '', cells: cells, screen: screen, shown: secs(ms.shown), copy: secs(ms.copy),
         fillBy: o.fillBy === 'direct' || o.fillBy === 'template' ? o.fillBy : '',  // R-120 part 2c: how the server made the page
         code: o.code === 'computer' || o.code === 'sent' ? OPEN_CODE_FROM[o.code] : '' };  // Q-041 (5c part 2): the app's code kept on this computer, or sent
     });
     var last = rows[0], lastSlow = last && last.cells.filter(function (c) { return c.slow; })[0];
-    var verdict = last && last.total ? 'Last open: ' + last.total + ' seconds until the app showed' + (lastSlow ? '; the slowest part: ' + stages.filter(function (s) { return s.key === lastSlow.key; })[0].label + ' (' + lastSlow.s + ')' : '') + '.' + (last.shown ? ' The Opening screen showed after ' + last.shown + ' seconds.' : '') + (last.code ? ' App code from: ' + last.code + '.' : '') : '';
+    var verdict = last && last.total ? 'Last open: ' + last.total + ' seconds until the app showed' + (lastSlow ? '; the slowest part: ' + stages.filter(function (s) { return s.key === lastSlow.key; })[0].label + ' (' + lastSlow.s + ')' : '') + '.' + (last.shown ? ' The Opening screen showed after ' + last.shown + ' seconds.' : '') + (last.copy ? ' Your data from the last visit showed after ' + last.copy + ' seconds.' : '') + (last.code ? ' App code from: ' + last.code + '.' : '') : '';
     var usual = null;
     stages.forEach(function (s) { var n = wins[s.key] || 0; if (n && (!usual || n > usual.n)) usual = { key: s.key, label: s.label, n: n, of: rows.length }; });
     // 2.101.0 (R-120 part 2a, 5-second fix, decision 2561): the newest open's Draw page in its four parts, in one line above the table
@@ -151,6 +151,8 @@
       cells: pc.map(function (c) { return { key: c.key, head: stages.filter(function (s) { return s.key === c.key; })[0].head, s: c.s, slow: c.slow, note: c.key === 'fill' ? last.fillBy : '' }; }) };
     var text = ['PiRaiders ' + str(version) + ': opening the app, in seconds (newest first)', ['When', 'Total'].concat(stages.map(function (s) { return s.head; }), ['Code from', 'Fill page by', 'App code from']).join('\t')]
       .concat(rows.map(function (r) { return [r.when, r.total].concat(r.cells.map(function (c) { return c.s; }), [r.src, r.fillBy, r.code]).join('\t'); }));
+    var kept = rows.filter(function (r) { return r.copy; });
+    if (kept.length) text.push('From the copy kept in this browser: ' + kept.map(function (r) { return r.when + ' ' + r.copy; }).join(', '));
     if (usual) text.push('Usually the slowest: ' + usual.label + ' (' + usual.n + ' of ' + usual.of + ')');
     return { stages: stages, rows: rows, usual: usual, verdict: verdict, parts: parts, text: text.join('\n') };
   }

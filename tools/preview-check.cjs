@@ -123,11 +123,91 @@ async function screens(browser, file) {
     console.log('Screens passed', file);
   } finally { await page.close(); }
 }
+// The real app's page with a stub server: Today shows from the copy kept in the browser, nothing can be changed until the Sheet's data is in,
+// a failed read can be tried again, and only what the Sheet holds is ever kept.
+async function opening(browser) {
+  const fs = require('node:fs'), seed = await browser.newPage();
+  await seed.route(/^https?:/, r => r.abort());
+  await seed.goto(pathToFileURL(path.resolve('dist/test.html')).href);
+  await seed.waitForFunction(() => typeof App !== 'undefined' && App.M);
+  const [boot, version] = await seed.evaluate(async () => [JSON.parse(JSON.stringify(await Api.bootstrap(''))), C.VERSION]);
+  await seed.close();
+  const context = await browser.newContext(), page = await context.newPage(), errors = [];
+  const own = { later: 1, own: 1, version, year: '' };
+  let first = own;
+  const html = fs.readFileSync(path.resolve('dist/gas/Index.html'), 'utf8').replace(/<link[^>]+>/g, '');
+  await context.route(/^https?:/, r => r.request().url() === 'https://app.test/' ? r.fulfill({ contentType: 'text/html', body: html.replace('<?!= bootJson ?>', () => JSON.stringify(first)) }) : r.abort());
+  page.on('pageerror', e => errors.push(e.message));
+  await context.addInitScript(() => {
+    window.calls = []; window.__AUTOSAVE_OFF__ = true;
+    const run = (ok, bad) => ({ withSuccessHandler: f => run(f, bad), withFailureHandler: f => run(ok, f), api: (name, args) => { window.calls.push({ name, args, ok, bad }); } });
+    window.google = { script: { run: run(() => {}, () => {}) } };
+  });
+  const names = () => page.evaluate(() => calls.map(c => c.name));
+  const answer = data => page.evaluate(d => { calls.filter(c => c.name === 'apiOpen').pop().ok(d); }, data);
+  const shown = () => page.waitForFunction(() => typeof App !== 'undefined' && App.M && !document.querySelector('#main .boot'));
+  const fresh = () => page.waitForFunction(() => App.M && !App.early && !document.querySelector('#copyPill'));
+  const kept = () => page.evaluate(() => OPENING.copy().then(r => r && r.boot.revision));
+  const settle = () => page.waitForTimeout(4600);  // COPY.keep waits 4 s
+  const event = boot.db.Events[0], named = (name, revision) => { const b = JSON.parse(JSON.stringify(boot)); b.db.Events[0]['Event Name'] = name; b.revision = revision; return b; };
+  const seen = () => page.evaluate(k => App.M.eventByKey[k].name, event['Event Key']);
+  try {
+    // The first visit has no copy: the Opening screen waits for the Sheet
+    await page.goto('https://app.test/'); await page.waitForFunction(() => typeof App !== 'undefined' && window.calls.length);
+    await page.waitForTimeout(300); assert.equal(await page.evaluate(() => !!App.M), false);
+    await answer(named('First name', 101)); await shown(); await fresh();
+    // An unsaved edit is never in the copy
+    await page.evaluate(k => Store.commit('edit', tx => tx.patch('Events', k, { 'Event Name': 'Unsaved name' })), event['Event Key']);
+    await settle();
+    await page.evaluate(() => { Store.pending.clear(); });
+    // The next visit shows it at once, with the draft waiting its turn
+    await page.reload(); await shown();
+    assert.equal(await seen(), 'First name'); assert.equal(await kept(), 101);
+    assert.match(await page.innerText('#copyPill'), /Getting the latest/);
+    assert.equal(await page.evaluate(() => !!App.offeredDraft), false);
+    assert.equal(await page.evaluate(() => !!store_.get(App.draftKey(), null)), true, 'the draft is still there');
+    // No edit, no key, no server call; moving around works
+    assert.deepEqual(await page.evaluate(k => [Store.commit('no', tx => tx.patch('Events', k, { 'Event Name': 'Too soon' })), Store.pending.size], event['Event Key']), [0, 0]);
+    await page.click('#mast [data-act="noteNew"]'); await page.keyboard.press('n');
+    assert.equal(await page.evaluate(() => !!document.querySelector('#overlay')), false);
+    assert.match(await page.innerText('#copyPill'), /you can make changes in a moment/);
+    await page.click('#mast .menu-btn'); await page.click('#sideMenu [data-v="evt"]');
+    assert.equal(await page.evaluate(() => UI.face()), 'evt');
+    await page.evaluate(() => { Api.feedStatus(); });
+    assert.deepEqual(await names(), ['apiOpen'], 'every other call waits');
+    // A read that fails says so and can be tried again
+    await page.evaluate(() => calls[0].bad(new Error('Service timed out')));
+    assert.match(await page.innerText('#copyPill'), /Couldn’t read your Sheet: Service timed out/);
+    await page.click('#copyPill button'); assert.deepEqual(await names(), ['apiOpen', 'apiOpen']);
+    // The Sheet's data replaces the copy whole, on the screen you moved to
+    await answer(named('Second name', 102)); await fresh();
+    assert.deepEqual([await seen(), await page.evaluate(() => [UI.face(), Store.rev, !!App.offeredDraft])], ['Second name', ['evt', 102, true]]);
+    await page.waitForFunction(() => calls.some(c => c.name === 'apiFeedStatus'));
+    assert.ok(await page.evaluate(() => OPENS.list()[0].ms.copyAt > 0), 'when the copy showed is kept with the open');
+    assert.ok(await page.evaluate(k => Store.commit('now', tx => tx.patch('Events', k, { 'Event Name': 'Edited' })), event['Event Key']) > 0);
+    await page.evaluate(() => { Store.pending.clear(); store_.del(App.draftKey()); });
+    await settle();
+    // Not for another version, a named year or anyone but the owner
+    for (const other of [{ version: '0.0.1' }, { year: '2025-2026' }, { own: 0 }]) {
+      first = Object.assign({}, own, other); await page.reload(); await page.waitForFunction(() => typeof OPENING !== 'undefined');
+      assert.equal(await kept(), null, JSON.stringify(other));
+    }
+    first = own; await page.reload(); await shown(); assert.equal(await kept(), 102);
+    await answer(named('Third name', 103)); await fresh();
+    // Off deletes it and keeps no new one
+    await page.evaluate(() => Act.copyKeep({ checked: false })); await settle();
+    await page.evaluate(() => store_.set('piraiders.copy', 'on')); await page.reload(); await page.waitForFunction(() => typeof OPENING !== 'undefined');
+    assert.equal(await kept(), null);
+    assert.deepEqual(errors, []);
+    console.log('Opening from the last visit passed');
+  } finally { await context.close(); }
+}
 (async () => {
   const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH || undefined});
   try {
     if (!process.argv.includes('--dev')) await verify(browser, 'test.html');
     await verify(browser, 'dev.html');
+    if (!process.argv.includes('--dev')) await opening(browser);
     await screens(browser, process.argv.includes('--dev') ? 'dev.html' : 'test.html');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e.message); process.exitCode = 1; });

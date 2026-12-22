@@ -50,3 +50,12 @@ T('Q-041: the check value is the code’s length and hash; any change to the cod
   const pageSum = new Function(m[0] + '\nreturn codeSum;')();
   [a, '', 'x', 'é😀’'.repeat(77)].forEach(s => assert.equal(pageSum(s), C.codeSum(s), JSON.stringify(s.slice(0, 10))));
 });
+
+T('Open from the last visit: when the copy showed is told apart from the total, and copied with the numbers', () => {
+  const ms = { code: 500, start: 100, layout: 100, page: 5000, fill: 100, hand: 300, read: 300, data: 4100, draw: 200, copyAt: 900, copy: 2000 };
+  const O = C.openTimes([{ at: '2026-12-22T09:00', ms }, { at: '2026-12-21T09:00', ms: { code: 500, page: 4000 } }], '2.279.0');
+  assert.equal(O.rows[0].total, '5.7', 'the copy is never added to the wait for the Sheet');
+  assert.match(O.verdict, /Your data from the last visit showed after 2\.0 seconds\./);
+  assert.ok(O.text.includes('From the copy kept in this browser: Tue Dec 22 9:00 AM 2.0'), O.text);
+  assert.equal(O.rows[1].copy, '');
+});

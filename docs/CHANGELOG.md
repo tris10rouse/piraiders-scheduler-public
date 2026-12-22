@@ -1,3 +1,7 @@
+## [2.280.0] – 2026-12-22
+
+**For you:** Search everything. Press Ctrl+K on any screen, or tap the magnifier in the top bar on your phone, and type a student, game, school, sponsor, file or setting to go straight to it. Dates work too, like 9/25 or Friday. It also finds contacts, applicants, inventory and the app's own screens. With nothing typed, it lists what you opened last and what is coming up.
+
 ## [2.279.0] – 2026-12-22
 
 **For you:** The app now shows your data from your last visit while it gets the latest from the Sheet, so you wait less when you open it. A line at the bottom says when that data is from. You can move around right away and make changes once the latest is in. This keeps a copy of your data, student names included, in each browser you open the app in. To turn it off and delete the copy, go to Settings › General › This computer › Open from the last visit. The first open after an update still waits for the Sheet.

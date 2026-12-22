@@ -166,7 +166,7 @@ async function sponsorGames(browser, file) {
     // a slideshow that has the ad's picture in it isn't the ad: removing one never takes the other
     assert.deepEqual(await page.evaluate(() => { const year = App.M.year, row = (key, name, driveId) => Object.assign(C.eventFileRow({ key, year, event:'CK3', kind:'Board', name, driveId, now:App.now() }), { Button:'Loop' });
       Store.commit('check', tx => { tx.put('Event Files', row('CKS1', '1', 'fake-check-graphic')); tx.put('Event Files', row('CKS2', '2', 'fake-check-other')); }); const n = k => SPON.offPlans(Store.get('Event Files', k)).length;
-      const out = [n('CKS1'), n('CKOLD')]; Store.undoStep(); return out; }), [0, 1]);
+      const out = [n('CKS1'), n('CKOLD'), !!SPON.adOf(Store.get('Event Files', 'CKS1'))]; Store.undoStep(); return out; }), [0, 1, false]);
     await page.setViewportSize({ width:390, height:844 }); await page.click('[data-act="spPickView"][data-v="dates"]');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'the calendar fits a phone');
     assert.deepEqual(errors, []);

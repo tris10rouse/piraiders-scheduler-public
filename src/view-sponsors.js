@@ -316,13 +316,13 @@ const SPON = {
   /** The ad a row is, on its game or on a playback system there, and what takes it off that game everywhere at once ([] when it isn't an ad's). */
   adOf(row) {
     if (C.fileKind(row.Kind) === 'Media') return row['Sponsor Key'] ? this.ad(row['File Key']) : null;
+    const ev = App.M.eventByKey[row['Event Key']]; if (ev && !C.byEventItems(App.M, ev).some(x => x.n === 1 && x.keys.includes(row['File Key']))) return null;  // one picture of a slideshow isn't the ad
     const idx = this.idx(), url = row['Drive ID'] ? '' : row.Link;
     for (const k in idx) { const a = idx[k].find(x => row['Drive ID'] ? x.driveId === row['Drive ID'] : url && !x.driveId && x.base.Link === url); if (a) return a; }
     return null;
   },
   offPlans(row) {
-    const ev = row && App.M.eventByKey[row['Event Key']]; let a = ev ? this.adOf(row) : null;
-    if (a && C.fileKind(row.Kind) === 'Board' && !C.byEventItems(App.M, ev).some(x => x.n === 1 && x.keys.includes(row['File Key']))) a = null;  // one picture of a slideshow isn't the ad
+    const ev = row && App.M.eventByKey[row['Event Key']]; a = ev ? this.adOf(row) : null;
     return a ? C.adOffPlan(App.M, a, [row['Event Key']]).plans : [];
   },
   setGames(adKey, keys, on) {

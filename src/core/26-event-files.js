@@ -3376,7 +3376,7 @@
   /** A video's name read: { hype (it says hype), side, gender, words (what's left: the sport) }. 4K, fixed, edit, V2, Re-Edit and the year are
    * ignored: "Wylie East HS Girls Basketball 2026 - Hype Video 4K fixed.mp4" → { hype, side 'east', gender 'Girls', words 'basketball' }. */
   function hypeRead(name) {
-    var base = norm(str(name).replace(HYPE_VIDEO_RE, '')).replace(/[’`]/g, '\'').replace(/[_.\-–—()\[\],+&]+/g, ' ');
+    var base = norm(str(name).replace(HYPE_VIDEO_RE, '')).replace(/[’`]/g, '\'').replace(/[_.\-–—()\[\],+&\/]+/g, ' ');
     var words = base.replace(/\b20\d\d( ?20)?(\d\d)?\b/g, ' ').replace(/\b(4k|uhd|1080p?|720p?|hd|fixed|final|edit(ed)?|re ?edit|v\d+|version \d+|copy|new|updated?)\b/g, ' ')
       .replace(/\b(wylie|east|high school|high|hs|wehs|whs|school)\b/g, ' ').replace(/\b(hype|video|videos|intro)\b/g, ' ')
       .replace(/\b(girls?|women'?s?|womens|lady|ladies|boys?|men'?s?|mens)\b/g, ' ').replace(/\b\d{1,2}\b/g, ' ').replace(/'/g, '').replace(/\s+/g, ' ').trim();  // \d{1,2}: a copy's "(1)"
@@ -3399,10 +3399,48 @@
       var g = hypeGender(s.sport), tab = hypeTab(s.sport), side = s.board.fresh ? s.side : hypeBoardSide(s.board);
       var gs = g ? [g] : HYPE_GENDERED_RE.test(norm(tab)) ? ['Girls', 'Boys'] : [''];
       gs.forEach(function (gen) {
-        var own = (M.boardButtons || []).filter(function (b) { return b.board === s.board.key && boardSetHas(b, s.board.key, s.sport) && b.types.length && /\bhype\b/i.test(b.label) && hypeGender(b.label) === gen; });
+        var own = (M.boardButtons || []).filter(function (b) { return b.board === s.board.key && boardSetHas(b, s.board.key, s.sport) && b.types.length && /\bhype\b/i.test(b.label) && hypeGender(b.label) === gen && (hypeFollowsFootball(s.sport) || !hypeSpirit(b.label).length); });  // a Band or Cheer video in Football's set is never Football's own
         var label = own.length ? own[0].label : ((gen ? gen + ' ' + tab : s.sport) + ' Hype Video').replace(/\s+/g, ' ').trim();  // the laptop says Girls / Boys, even for Women's Basketball
         out.push({ id: s.id + (gen ? ':' + gen.toLowerCase() : ''), s: s, side: side, gender: gen, label: label, tab: tab, button: own[0] || null,
           pick: ((gen ? gen + ' ' + tab : s.sport) + ' (' + (s.board.venue || s.board.name) + ')').replace(/\s+/g, ' ').trim() });
+      });
+    });
+    var spirit = hypeSpiritTargets(M, out);
+    return out.filter(function (t) { return !hypeFollowsFootball(t.s.sport) || !spirit.some(function (x) { return x.side === t.side; }); }).concat(spirit);
+  }
+  /** The Band and Cheer places: a program that follows football (hypeFollowsFootball) plays at its school's home football games, so its video
+   * is media in Football's set with that Home school. The set's rule picks the games (seasonButtonFits), so a game added, moved or cancelled
+   * later is right by itself. One per program and school where football plays: this year's programs on Hype videos, plus Band and Cheer. Each is
+   * a target as hypeTargets gives, with spirit (its hypeSpirit words), school (the games' Home school) and types (the football types there). */
+  function hypeSpiritTargets(M, targets) {
+    var places = {}, order = [], out = [];
+    targets.forEach(function (t) {
+      if (!hypeIsFootball(t.s.sport)) return;
+      (t.s.games || []).forEach(function (ev) {
+        var side = hypeSide(ev.home) || (norm(ev.home) === 'high' ? 'high' : ''); if (ev.cancelled || !side) return;
+        var k = hypePlaceKey(t) + '|' + norm(ev.home), p = places[k];
+        if (!p) { p = places[k] = { s: t.s, side: side, school: str(ev.home), types: [] }; order.push(p); }
+        if (p.types.indexOf(t.s.sport) < 0) p.types.push(t.s.sport);
+      });
+    });
+    if (!order.length) return out;
+    var rows = (M.db && M.db[HYPE_PROJECT_TABLE] || []).filter(function (r) { return str(r['School Year']) === M.year && hypeFollowsFootball(r.Sport); });
+    order.forEach(function (p) {
+      var programs = [], seen = {};
+      rows.forEach(function (r) {
+        if ((hypeSide(r.School) || (norm(r.School) === 'high' ? 'high' : '')) !== p.side || seen[norm(r.Sport)]) return;
+        seen[norm(r.Sport)] = 1; programs.push(str(r.Sport));
+      });
+      ['Band', 'Cheer'].forEach(function (n) { if (!programs.some(function (x) { return hypeSpirit(x).indexOf(norm(n)) >= 0; })) programs.push(n); });
+      var bd = p.s.board, bdSide = bd.fresh ? '' : hypeBoardSide(bd);
+      programs.forEach(function (n) {
+        var words = hypeSpirit(n), sig = words.join('|');
+        var own = bd.fresh ? null : (M.boardButtons || []).filter(function (b) {
+          if (!b.types.length || !p.types.some(function (t) { return boardSetHas(b, bd.key, t); }) || !/\bhype\b/i.test(b.label) || hypeSpirit(b.label).join('|') !== sig) return false;
+          return b.school ? norm(b.school) === norm(p.school) : (hypeSide(b.label) || bdSide) === p.side;  // one with no Home school counts only when its words or its board say whose it is
+        })[0] || null;
+        out.push({ id: p.s.id + ':' + norm(p.school) + ':' + norm(n), s: p.s, side: p.side, gender: '', tab: n, button: own, spirit: words, school: p.school, types: p.types,
+          label: own ? own.label : ((bdSide === p.side ? '' : hypeSchoolCode(p.school) + ' ') + n + ' Hype Video'), pick: n + ', ' + p.school + ' home football (' + (bd.venue || bd.name) + ')' });
       });
     });
     return out;
@@ -3417,8 +3455,9 @@
         daks: (M.boards || []).filter(function (b) { return b.active !== false && boardKindOf(b.kind) === 'Daktronics Playback' && systemVenues(M, b).indexOf(vk) >= 0; }) };
       if (bd.note === undefined) bd.note = 'new: adds ' + bd.name + (bd.daks.length ? ', played by its ' + joinAnd(bd.daks.map(function (d) { return d.name; })) : '');
       var id = 'g:' + vk + ':' + norm(sport), s = by[id], side = hypeSide(ev.home) || (norm(ev.home) === 'high' ? 'high' : '');
-      if (!s) { s = by[id] = { id: id, board: bd, sport: sport, side: side }; order.push(s); }
+      if (!s) { s = by[id] = { id: id, board: bd, sport: sport, side: side, games: [] }; order.push(s); }
       else if (s.side !== side) s.side = '';
+      s.games.push(ev);
     });
     return order.sort(function (a, b) { return a.board.name.localeCompare(b.board.name) || a.sport.localeCompare(b.sport); });
   }
@@ -3429,7 +3468,10 @@
     if (!rd.hype) return wait('Its name doesn’t say hype', 'pick its sport if it is one, or leave it out');  // bug-check: only labeled hype videos are placed
     if (/\b(jv|junior varsity|freshman|freshmen|frosh|9th|sub ?varsity|b team)\b/.test(rd.words)) return wait('Its name says JV or freshman', 'leave it out, or pick the varsity sport');  // never on a varsity button by itself (Core.notOurGame's rule)
     if (!rd.words) return wait('Its name has no sport', 'pick one, or leave it out');
+    var program = hypeSpirit(rd.words);
+    if (program.length && T.some(function (t) { return t.spirit; })) return hypePlaceSpirit(T, rd, program, wait);
     var sport = T.filter(function (t) {
+      if (t.spirit) return false;
       var w = norm(hypeTab(t.s.sport)); if (!w) return false;
       return (' ' + rd.words + ' ').indexOf(' ' + w + ' ') >= 0 || w.split(' ').every(function (p) { return (' ' + rd.words + ' ').indexOf(' ' + p + ' ') >= 0; });
     });
@@ -3449,6 +3491,18 @@
       if (!sport.length) return wait('No ' + rd.gender + ' ' + tab + ' there', 'pick another, or leave it out');
     }
     return sport.length === 1 ? { target: sport[0], why: '' } : wait('Two sports fit', 'pick the right one');
+  }
+  /** Where a Band or Cheer video goes: the program its name fits best, at its school's home football games. */
+  function hypePlaceSpirit(T, rd, program, wait) {
+    var shared = function (t) { return t.spirit.filter(function (w) { return program.indexOf(w) >= 0; }).length; };
+    var fit = T.filter(function (t) { return t.spirit && shared(t); });
+    if (!fit.length) return wait('No program called that this year', 'add it with Add programs… on Hype videos, pick another, or leave it out');
+    if (!rd.side) return wait('Its name has no school', 'pick the right one');
+    fit = fit.filter(function (t) { return t.side === rd.side; });
+    if (!fit.length) return wait('That school has no such program with a home football game this year', 'pick another, or leave it out');
+    var score = function (t) { return shared(t) * 10 - t.spirit.length; }, top = Math.max.apply(null, fit.map(score));  // the most words in common, then the fewest it doesn't say
+    fit = fit.filter(function (t) { return score(t) === top; });
+    return fit.length === 1 ? { target: fit[0], why: '' } : wait('Two places fit', 'pick the right one');
   }
   function hypeJson(v, dflt) { try { var o = JSON.parse(str(v)); return o && typeof o === 'object' ? o : dflt; } catch (e) { return dflt; } }
   /** The Drive IDs he left out this school year. */
@@ -3488,7 +3542,7 @@
       if (seen[t.id]) { var prev = seen[t.id]; out.skip.push(prev.driveId); }
       var rec;
       if (t.button) rec = { kind: 'patch', key: t.button.key, fields: boardSetReplaceFields(M, t.button, file, now), label: t.label, driveId: x.id };
-      else rec = { kind: 'put', s: t.s, row: boardSetButtonRow(t.s, { label: t.label, name: file.name, link: file.link, driveId: file.driveId, now: now }), label: t.label, driveId: x.id };
+      else rec = { kind: 'put', s: t.s, row: Object.assign(boardSetButtonRow(t.s, { label: t.label, name: file.name, link: file.link, driveId: file.driveId, now: now }), t.spirit ? { School: t.school, 'Event Types': t.types.join('; ') } : {}), label: t.label, driveId: x.id };
       seen[t.id] = rec; rec.use = { name: x.name, label: t.label, board: t.s.board.name, sport: t.s.sport };
     });
     Object.keys(seen).forEach(function (k) {
@@ -3579,6 +3633,22 @@
   }
   var HYPE_FOOTBALL_RE = /\b(band|cheer|cheerleaders?|cheerleading|drill team|dance team|color guard|colour guard|drum ?line|pacesetters?)\b/i;
   function hypeFollowsFootball(sport) { return HYPE_FOOTBALL_RE.test(str(sport)) && !/football/i.test(str(sport)); }
+  /** A type whose home games Band and Cheer play at. */
+  function hypeIsFootball(type) { return /\bfootball\b/i.test(str(type)) && !hypeSpirit(type).length; }
+  /** The programs that follow football a text names, one word each: "Wylie HS Band/Pacesetter" → ['band', 'pacesetter']. */
+  function hypeSpirit(text) {
+    var t = norm(text).replace(/[^a-z]+/g, ' '), out = [];
+    [['band', /\bband\b/], ['cheer', /\bcheer(leaders?|leading)?\b/], ['drill', /\bdrill team\b/], ['dance', /\bdance team\b/], ['guard', /\bcolou?r guard\b/], ['drumline', /\bdrum ?line\b/], ['pacesetter', /\bpacesetters?\b/]]
+      .forEach(function (x) { if (x[1].test(t)) out.push(x[0]); });
+    return out;
+  }
+  /** The games a program's video plays at, from its media (hypeLinks): the media's own rule, so it is what the playback systems get.
+   * → { coming, next (the first one's date) } */
+  function hypePlaysAt(M, buttonKey) {
+    var b = (M.boardButtons || []).filter(function (x) { return x.key === buttonKey; })[0], today = dayOf(M.now);
+    var days = !b ? [] : (M.events || []).filter(function (e) { return isDate(e.date) && e.date >= today && seasonButtonFits(M, b, e); }).map(function (e) { return e.date; }).sort();
+    return { coming: days.length, next: days[0] || '' };
+  }
   /** The program's first home game this school year: its own typed First Game wins; else the earliest game of that sport at that school on the
    * schedule (not cancelled, with a date; a tentative one counts). → { date, ev, typed } or null. */
   function hypeFirstHome(M, school, sport, typed) {

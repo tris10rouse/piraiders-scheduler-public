@@ -1,3 +1,7 @@
+## [2.277.0] – 2026-12-22
+
+**For you:** Band and Cheer hype videos now follow the football schedule. Put one in your Hype Videos folder with its school and Band or Cheer in the name, press Use, and it plays at every home football game of that school. Games added later get it, and moved or cancelled games sort themselves out. It carries into next year, so a program that keeps last year’s video needs no new file; you only check it is loaded again. On Hype videos, each program says how many games its video plays at and when the next one is.
+
 ## [2.276.0] – 2026-12-22
 
 **For you:** In the Media Router, media on an NDI Playback Engine has an Output 1, 2 or 3 choice. Pick it on a game for that game, or on a group’s media (On every coming game of a group) for every game it reaches. Everything you have now stays on Output 1. Outputs 2 and 3 start once every paired Engine is up to date; until then it all plays on Output 1, and the app says so there.

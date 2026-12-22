@@ -500,6 +500,7 @@ const Store = {
   rows(table) { return this.work[table] || []; },
   /** Write one row change into work and pending. */
   _apply(c) {
+    if (App.M) App.M.memo = null;  // what was worked out from the rows before this edit is over (App.rebuild starts afresh)
     const t = c.table, rows = this.work[t] = this.work[t] || [];
     const i = this.idx[t] ? this.idx[t].get(c.key) : undefined;
     if (c.after === null) { if (i !== undefined) { rows.splice(i, 1); this.reindex(t); } }
@@ -664,6 +665,7 @@ const App = {
   persistUI() { const u = Object.assign({}, this.ui); UI_PRIVATE.forEach(k => delete u[k]); store_.set('piraiders.ui.v2', u); },
   rebuild() {
     this.M = C.buildModel(Store.work, { year: this.viewYear });
+    this.M.memo = {};  // what core works out once per model (C.eventFiles); Store._apply drops it before an edit lands
     this.M.boardPast = this.boot && this.boot.year === this.viewYear ? this.boot.boardPast || [] : [];  // R-109 part 3: last years' events with board buttons (the page holds one year)
     this.M.otherYearTypes = this.boot && this.boot.year === this.viewYear && Array.isArray(this.boot.otherYearTypes) ? this.boot.otherYearTypes : null;  // Q-099 review: not known → a renamed type keeps its row
     this.M.hypeFound = this.tmp && this.tmp.hype && this.tmp.hype.year === this.M.year ? C.hypeFound(this.M, this.tmp.hype.files) : [];  // Q-022: new videos in the Hype Videos folder

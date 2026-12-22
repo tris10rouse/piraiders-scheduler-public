@@ -67,8 +67,9 @@
   function eventRundown(M, ev) {
     if (!ev) return null;
     var best = null, readable = function (r) { try { var d = JSON.parse(str(r.Data) || 'null'); return !!(d && d.rows && d.rows.length); } catch (e) { return false; } };
-    (M.db['Event Files'] || []).forEach(function (r) {
-      if (str(r['Event Key']) !== ev.key || fileKind(r.Kind) !== 'Rundown' || !readable(r)) return;  // bug-check: a Rundown row with no rows never wins
+    (fileIndex(M).by[ev.key] || []).forEach(function (x) {
+      var r = x.r;
+      if (fileKind(r.Kind) !== 'Rundown' || !readable(r)) return;  // bug-check: a Rundown row with no rows never wins
       var v = num(r.Version) || 1;
       if (!best || v > best.version || (v === best.version && str(r['Added At']) > str(best.row['Added At']))) best = { row: r, version: v };
     });

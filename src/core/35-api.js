@@ -175,7 +175,7 @@ tintColor: tintColor, hexColor: hexColor, postCards: postCards, postCardsHtml: p
     busyWords: busyWords,  // Q-016: a busy button's words
     FEED_KEYS: FEED_KEYS, FEED_ALL_TABLES: FEED_ALL_TABLES, feedOn: feedOn, feedDirtyKeys: feedDirtyKeys, engineButtonLine: engineButtonLine,  // R-176 part 1b: Settings › General › Event feed; part 2 (8.0): the Engine’s line on a Board card
     ENGINE_UPD_PREFIX: ENGINE_UPD_PREFIX, engineUpdMode: engineUpdMode, engineUpdModeValue: engineUpdModeValue, engineVerCmp: engineVerCmp, engineUpdWords: engineUpdWords,  // Q-079: Engine updates, his switch and the row's words
-    COURIER_UPD_PREFIX: COURIER_UPD_PREFIX, courierUpdMode: courierUpdMode, courierKeyWords: courierKeyWords, courierKeyRow: courierKeyRow,  // Q-095: courier updates, his switch and the key's words
+    COURIER_UPD_PREFIX: COURIER_UPD_PREFIX, courierUpdMode: courierUpdMode,  // Q-095: courier updates, his switch
     fromSerial: null, clockMin: null, clockRange: null, importOverview: null, importSummary: null
   };
   /*SERVER-ONLY*/
@@ -210,7 +210,7 @@ tintColor: tintColor, hexColor: hexColor, postCards: postCards, postCardsHtml: p
   api.ENGINE_REPORT_3 = ENGINE_REPORT_3; api.engineButtonCheckOver = engineButtonCheckOver; api.courierHealth = courierHealth; api.engineReportPin = engineReportPin;  // Q-057 (contract 1.1, decision J)
   api.ENGINE_UPD = ENGINE_UPD; api.engineReleaseOk = engineReleaseOk; api.engineUpdPick = engineUpdPick; api.engineUpdKeep = engineUpdKeep; api.engineUpdDue = engineUpdDue;  // Q-079: Engine updates through Drive
   api.engineUpdNote = engineUpdNote; api.engineUpdNoteName = engineUpdNoteName; api.engineUpdNoteSame = engineUpdNoteSame;
-  api.COURIER_UPD = COURIER_UPD; api.courierKeyShape = courierKeyShape; api.courierKeyExpiry = courierKeyExpiry; api.courierReleaseOk = courierReleaseOk; api.courierReleaseRead = courierReleaseRead;  // Q-095: courier updates through Drive, with his GitHub key
+  api.COURIER_UPD = COURIER_UPD; api.courierReleaseOk = courierReleaseOk; api.courierReleaseRead = courierReleaseRead;  // Q-095: courier updates through Drive
   api.ENGINE_SWEEP = ENGINE_SWEEP; api.engineSweepDue = engineSweepDue; api.engineSweepPlan = engineSweepPlan; api.engineSweepRefs = engineSweepRefs; api.engineSweepFrom = engineSweepFrom; api.engineSweepCatalog = engineSweepCatalog;  // Q-072: the exchange cleans itself
   api.ENGINE_SEND_NOW = ENGINE_SEND_NOW; api.ENGINE_SEND_NOW_FILE = ENGINE_SEND_NOW_FILE; api.engineHoldWindow = engineHoldWindow; api.engineHeld = engineHeld; api.engineSendNowKeep = engineSendNowKeep; api.engineSendNow = engineSendNow; api.ENGINE_SEND_NOW_PRESS_MAX = ENGINE_SEND_NOW_PRESS_MAX; api.engineHeldUntil = engineHeldUntil;
   api.courierHoldKeep = courierHoldKeep; api.courierHeld = courierHeld;  // Q-056 (decision G): Send now and Wait until after

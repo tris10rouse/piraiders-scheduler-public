@@ -1,3 +1,7 @@
+## [2.277.1] – 2026-12-22
+
+**For you:** Courier updates no longer need a GitHub key. The app finds each new courier build by itself, so the key box is gone from Settings › General › Playback Systems. The version, Fast or Safe and Update now stay on each Daktronics Playback row.
+
 ## [2.277.0] – 2026-12-22
 
 **For you:** Band and Cheer hype videos now follow the football schedule. Put one in your Hype Videos folder with its school and Band or Cheer in the name, press Use, and it plays at every home football game of that school. Games added later get it, and moved or cancelled games sort themselves out. It carries into next year, so a program that keeps last year’s video needs no new file; you only check it is loaded again. On Hype videos, each program says how many games its video plays at and when the next one is.

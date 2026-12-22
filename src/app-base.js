@@ -214,7 +214,6 @@ const Api = HAS_GAS ? {
   feedButtons() { return this.call('apiFeedButtons'); },
   engineUpdateNow(p) { return this.call('apiEngineUpdateNow', p || {}); },  // Q-079: Update now on an NDI Playback Engine row
   courierUpdateNow(p) { return this.call('apiCourierUpdateNow', p || {}); },  // Q-095: Update now on a Daktronics Playback row
-  courierKey(p) { return this.call('apiCourierKey', p || {}); },  // Q-095: Courier updates › Save key / Remove key
   machines(p) { return this.call('apiMachines', p || {}); },  // Q-057: { read: true } is the Health check's Check now (reads the reports first)  // Q-039: the machines paired on their Playback machine rows (Settings › General › Playback Systems)
   machinePair(p) { return this.call('apiMachinePair', p || {}); },
   courierHold(p) { return this.call('apiCourierHold', p || {}); },  // Q-056 (decision G): Send now, Wait until after, or take the press back

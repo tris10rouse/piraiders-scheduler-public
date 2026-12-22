@@ -57,7 +57,7 @@
     }
     return xa.length === ya.length ? 0 : xa.length < ya.length ? -1 : 1;
   }
-  /** The row's one plain line when a look or a copy failed, per product (Q-095: the courier's needs his GitHub key). */
+  /** The row's one plain line when a look or a copy failed, per product (Q-095: the courier's download links are checked). */
   function engineUpdErrors(courier) {
     var who = courier ? 'the courier’s' : 'the Engine’s', dir = courier ? 'Courier updates' : 'Engine updates', o = {
       FETCH: 'Couldn’t reach ' + who + ' builds on GitHub. The app tries again on its next look.',
@@ -66,8 +66,6 @@
       DRIVE: 'Couldn’t save the new ' + (courier ? 'courier' : 'Engine') + ' build in PiRaiders Broadcast Exchange › ' + dir + '. The app tries again on its next look.'
     };
     if (courier) {
-      o.NO_KEY = 'Paste a GitHub key in Courier updates, under this table: the courier’s builds are private, so the app needs it to fetch them.';
-      o.KEY = 'GitHub refused the key for courier updates: it expired, was deleted or can’t read piraiders-courier any more. Make a new one and paste it under this table.';
       o.LINK = 'GitHub sent the new courier build from a place that isn’t one of its own download addresses, so the app didn’t fetch it. Nothing was copied; the app tries again on its next look.';
     }
     return o;
@@ -85,31 +83,6 @@
     var f = u.fetching; if (f && str(f.version)) line += ' · getting ' + str(f.version) + (+f.total ? ' (' + (+f.done || 0) + ' of ' + plural(+f.total, 'part') + ')' : '');
     var code = u.error && str(u.error.code);
     return { mode: mode === 'safe' ? 'Updates: Safe' : 'Updates: Fast (testing)', line: line, problem: code && Object.prototype.hasOwnProperty.call(errs, code) ? errs[code] : '' };
-  }
-  /** Q-095: the courier's GitHub key as the page sees it (never the key): k { saved, works, why ('KEY' refused, 'REPO' can't read the
-   * repository, 'FETCH' GitHub didn't answer), expires ('YYYY-MM-DD' or '') }, today 'YYYY-MM-DD'. → { saved, line, problem, soon }
-   * (soon: it expires within 14 days or has expired: his reminder). */
-  var COURIER_KEY_SOON_DAYS = 14;
-  function courierKeyDays(exp, today) { return /^\d{4}-\d\d-\d\d$/.test(str(exp)) && /^\d{4}-\d\d-\d\d/.test(str(today)) ? Math.round((dtMin(str(exp) + 'T00:00') - dtMin(str(today).slice(0, 10) + 'T00:00')) / 1440) : null; }
-  function courierKeyWords(k, today) {
-    if (!k || !k.saved) return { line: 'No key yet', problem: '', soon: false, saved: false };
-    var exp = str(k.expires), days = courierKeyDays(exp, today), soon = days !== null && days <= COURIER_KEY_SOON_DAYS, problem = '';
-    var when = days === null ? '' : days > COURIER_KEY_SOON_DAYS ? fmtDate(exp, { weekday: false, year: true }) : fmtDate(exp);
-    if (k.why === 'KEY') problem = 'GitHub refused the key: it expired or was deleted. Make a new one (How to make the key) and paste it.';
-    else if (k.why === 'REPO') problem = 'The key can’t read piraiders-courier. Make it again with only that repository and Contents: Read-only (How to make the key), then paste it.';
-    else if (days !== null && days < 0) problem = 'The key expired on ' + fmtDate(exp) + '. Make a new one (How to make the key) and paste it: until then no courier update arrives.';
-    else if (soon) problem = 'The key expires ' + (days === 0 ? 'today' : 'in ' + plural(days, 'day')) + '. Make a new one (How to make the key) and paste it before then.';
-    var ok = k.works && !k.why && !(days !== null && days < 0);  // bug-check: an expired key never reads "works"
-    var line = 'Key saved' + (ok ? ' · works' : k.why === 'FETCH' ? ' · GitHub didn’t answer the last check' : '') + (when ? ' · expires ' + when : '');
-    return { line: line, problem: problem, soon: soon || k.why === 'KEY' || k.why === 'REPO', saved: true };
-  }
-  /** Q-095: Today › Needs you while the key expires within 14 days, has expired or GitHub refuses it (his "reminds him two weeks before"). */
-  function courierKeyRow(k, today) {
-    var w = courierKeyWords(k, today); if (!w.saved || !w.soon) return null;
-    var exp = str(k.expires), days = courierKeyDays(exp, today), bad = k.why === 'KEY' || k.why === 'REPO' || (days !== null && days < 0);
-    return { id: 'courierkey:' + (bad ? 'bad:' : 'warn:') + (exp || str(k.why)), ws: 'crew', level: bad ? 'bad' : 'warn',  // bug-check: the level in the id, so a key GitHub refuses redraws the row
-      title: bad ? (k.why ? 'GitHub refused the key for courier updates' : 'The GitHub key for courier updates expired on ' + fmtDate(exp)) : 'The GitHub key for courier updates expires ' + fmtDate(exp),
-      sub: w.problem.replace(' (How to make the key)', '') + ' It is in Settings › General › Playback Systems › Courier updates.', due: str(today).slice(0, 10) };
   }
   /*SERVER-ONLY: the Broadcast Engine publisher runs in Apps Script (part 1b) and in the build-time fixture generator only, so tools/build.js
    * leaves it out of the page (decision 3464 of R-176). Everything here is pure: no Drive, no clock (every id, sequence and time is passed in),
@@ -2721,15 +2694,8 @@
       n.toLowerCase() !== ENGINE_UPD.manifest && n.toLowerCase().indexOf(ENGINE_UPD.notePrefix) !== 0;
   }
   /* Q-095 (docs/engine/courier/updates.md): the courier's builds, the same format 1 shape under its own names (its row C-037), read from its
-   * private repository with his read-only GitHub key. */
-  var COURIER_UPD = { format: 'piraiders-courier-release', note: 'piraiders-courier-update', repo: 'tris10rouse/piraiders-courier' };
-  /** A pasted GitHub key, trimmed: a fine-grained key (github_pat_…) or a classic one (ghp_…). → the key, or '' when it isn't one. */
-  function courierKeyShape(text) {
-    var k = str(text).replace(/\s+/g, '');
-    return /^github_pat_[A-Za-z0-9_]{40,255}$/.test(k) || /^ghp_[A-Za-z0-9]{30,255}$/.test(k) ? k : '';
-  }
-  /** GitHub's github-authentication-token-expiration header ('2027-06-30 00:00:00 -0500') → '2027-06-30', or '' (no expiry). */
-  function courierKeyExpiry(h) { var m = /^(\d{4}-\d\d-\d\d)[ T]\d\d:\d\d/.exec(str(h)); return m ? m[1] : ''; }
+   * public repository's releases. */
+  var COURIER_UPD = { format: 'piraiders-courier-release', note: 'piraiders-courier-update', repo: 'tris10rouse/piraiders-courier-public' };
   /* docs/engine/courier/updates.md (format 1, agreed): the courier's manifest is the Engine's format 1 plus M2's version (always
    * X.Y.Z-build.N, no leading zeros), M4 (the build's name differs from every part's and the pack's, ignoring case) and M5 (no pack for its own
    * version), read strictly (M1). */

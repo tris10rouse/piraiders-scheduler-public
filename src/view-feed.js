@@ -246,13 +246,13 @@ const MACH = {
     setTimeout(() => WAIT.quiet(() => Api.machines()).then(r => MACH.seen(r), e => MACH.put(Object.assign({ machines: [] }, App.tmp.machines, { got: Date.now(), error: (e && e.message) || String(e) })))
       .then(() => { MACH._looking = false; if (typeof NEEDS !== 'undefined') NEEDS.checkingSync(); }), 0);
   },
-  seen(r) { const was = App.tmp.machines; MACH.put(Object.assign({ machines: [] }, was && was.courierKey ? { courierKey: was.courierKey } : {}, r, r && r.engineHeld === null ? { engineHeld: (was && was.engineHeld) || [] } : {}, { got: Date.now() })); },  // Q-095: an answer without the key's facts keeps the last ones
+  seen(r) { const was = App.tmp.machines; MACH.put(Object.assign({ machines: [] }, r, r && r.engineHeld === null ? { engineHeld: (was && was.engineHeld) || [] } : {}, { got: Date.now() })); },
   /** Keep the answer; redraw only where it shows (a machine's row, Library › Engine) or when a Needs you row comes or goes, so a lookup that
    * lands while he types (Find, a box) never redraws the page (2.59.0's rule). */
   put(t) {
     // bug-check: an empty answer reads as no rows at all (never a redraw of its own: it wiped a message on the page)
     const rows = x => x ? C.machineSilentRows(x.machines || [], App.now()).map(r => r.id).concat(C.courierButtonTodo(App.M, x.machines || [], App.now().slice(0, 10), Store.work).map(r => r.id),
-      C.courierHeldRows(App.M, x.machines || [], App.now()).map(r => r.id), C.engineHeldRows(App.M, x.engineHeld || [], App.now()).map(r => r.id), C.courierProblemRows(App.M, x.machines || [], App.now()).map(r => r.sub + r.id), C.engineServesNothingRows(App.M, x.machines || [], App.now()).map(r => r.sub + r.id), C.dakServesNothingRows(App.M, x.machines || [], App.now()).map(r => r.title + r.id), [((C.courierKeyRow(x.courierKey, App.now().slice(0, 10)) || {}).id || '')]).join() : '', was = rows(App.tmp.machines);  // Q-095: the key's reminder  // Q-056: a file waiting until after a game comes and goes too; Q-058: a courier failure, or its numbers changing
+      C.courierHeldRows(App.M, x.machines || [], App.now()).map(r => r.id), C.engineHeldRows(App.M, x.engineHeld || [], App.now()).map(r => r.id), C.courierProblemRows(App.M, x.machines || [], App.now()).map(r => r.sub + r.id), C.engineServesNothingRows(App.M, x.machines || [], App.now()).map(r => r.sub + r.id), C.dakServesNothingRows(App.M, x.machines || [], App.now()).map(r => r.title + r.id)).join() : '', was = rows(App.tmp.machines);  // Q-056: a file waiting until after a game comes and goes too; Q-058: a courier failure, or its numbers changing
     const first = !App.tmp.machines && !!$('.out-pick');  // Q-108: its quiet line waits for the first answer
     App.tmp.machines = t; App.M.machines = t.machines || [];  // Q-055: the To-do's Daktronics buttons come and go with the answer
     const need = was !== rows(t); if (need && typeof NEEDS !== 'undefined') NEEDS._d = null;
@@ -314,23 +314,6 @@ const MACH = {
       (ro ? '' : '<div class="muted ds-2">' + how + '</div>') +
       (w.problem ? '<div class="note bad ds-2" style="margin:0" data-eng-upd-problem>' + icon('warn') + ' ' + esc(w.problem) + '</div>' : '') + '</div>';
   },
-  /** Q-095: Courier updates, under the table while a Daktronics Playback row is there: his read-only GitHub key (the courier's builds are
-   * private). The page only ever sees whether a key is saved, whether it works, why not and when it expires; the box is emptied at once. */
-  courierKey(boards, ro) {
-    if (!boards.some(b => b.kind === 'Daktronics Playback')) return '';
-    const t = App.tmp.machines, k = t ? t.courierKey : null, w = C.courierKeyWords(k, App.now().slice(0, 10)), busy = App.tmp.courKeyBusy;
-    const box = ro || (t && t.preview) ? '' : '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><input class="inp" id="courKeyIn" type="password" autocomplete="off" spellcheck="false" placeholder="' + (w.saved ? 'Paste a new key to replace it' : 'Paste the key: github_pat_…') +
-      '" data-fid="cour-key" aria-label="GitHub key for courier updates" style="min-width:260px;flex:1">' + '<button class="btn sm primary" data-act="courKeySave"' + (busy ? ' disabled' : '') + '>' + (busy === 'save' ? 'Checking…' : 'Save key') + '</button>' +
-      (w.saved ? '<button class="btn sm" data-act="courKeyClear"' + (busy ? ' disabled' : '') + '>Remove key</button>' : '') + '</div>';
-    const steps = ['On GitHub, signed in as you: your picture › <b>Settings</b> › <b>Developer settings</b> › <b>Personal access tokens</b> › <b>Fine-grained tokens</b> › <b>Generate new token</b>.',
-      '<b>Token name:</b> PiRaiders courier updates. <b>Expiration:</b> a date after the school year (July 31, say). The app reminds you two weeks before it.',
-      '<b>Repository access:</b> Only select repositories › <b>piraiders-courier</b>.', '<b>Permissions</b> › Repository permissions › <b>Contents: Read-only</b>. Leave everything else as it is.',
-      '<b>Generate token</b>, copy it (GitHub shows it once) and paste it here, then Save key.'];
-    return '<div class="lbl" style="margin-top:16px" data-cour-key>Courier updates</div><p class="muted ds-2" style="margin:4px 0 0">The courier’s builds are private on GitHub, so the app reads them with a read-only key you make once. It then copies each new build to PiRaiders Broadcast Exchange › Courier updates, and each Daktronics Playback machine installs it the way its row says.</p>' +
-      '<div class="ds-2" style="margin-top:8px" data-cour-key-line>' + esc(t && t.preview ? 'Key saved · works (in the preview nothing is saved)' : w.line) + '</div>' +
-      (w.problem ? '<div class="note ' + (k && (k.why === 'KEY' || k.why === 'REPO') ? 'bad' : 'warn') + ' ds-2" style="margin:8px 0 0" data-cour-key-problem>' + icon('warn') + ' ' + esc(w.problem) + '</div>' : '') + box +
-      '<details class="ds-2" style="margin-top:8px" data-cour-key-how><summary>How to make the key</summary><ol style="margin:8px 0 0;padding-left:24px">' + steps.map(s => '<li>' + s + '</li>').join('') + '</ol></details>';
-  },
   /** A machine paired before Q-039 is on no row: his pick says which playback system row (with a courier) it is. */
   loose(boards, ro) {
     const L = MACH.list(); if (!L) return '';
@@ -377,27 +360,11 @@ Object.assign(Act, {
     const key = el.dataset.key, b = App.M.boardByKey[key]; if (!b || App.tmp.engUpdBusy) return;
     App.tmp.engUpdBusy = key; UI.render();
     try {
-      const r = await (cour ? Api.courierUpdateNow({ board: key }) : Api.engineUpdateNow({ board: key })); MACH.seen(Object.assign({ made: true, machines: r.machines || [] }, r.courierKey ? { courierKey: r.courierKey } : {}));
+      const r = await (cour ? Api.courierUpdateNow({ board: key }) : Api.engineUpdateNow({ board: key })); MACH.seen(Object.assign({ made: true, machines: r.machines || [] }));
       const m = (r.machines || []).find(x => x.board === key), u = m && m.upd;
       UI.toast(u && u.error ? C.engineUpdWords(u).problem : u && u.fetching ? 'Getting ' + Who + ' ' + u.fetching.version + ': the rest comes on the next runs, then the ' + who + ' installs it.' : u && u.newest ? Who + ' ' + u.newest.version + ' is in Drive. The ' + who + ' installs it at its next safe moment.' : 'No ' + who + ' build is published yet.', u && u.error ? 'err' : 'ok');
     } catch (e) { UI.toast('Couldn’t look for a new ' + who + ' build: ' + ((e && e.message) || e), 'err'); }
     finally { App.tmp.engUpdBusy = null; UI.render(); }
-  },
-  /** Q-095: Save key (checked with GitHub first: the server keeps it only when it reads the courier's builds) and Remove key. */
-  async courKeySave() {
-    const i = $('#courKeyIn'), k = i ? String(i.value || '').trim() : ''; if (i) i.value = '';
-    if (!k) { UI.toast('Paste the key in the box first.', 'err'); return; }
-    return Act._courKey('save', () => Api.courierKey({ key: k }));
-  },
-  async courKeyClear() {
-    if (!(await UI.confirm('Remove the key?', 'No courier update arrives until you paste a new one. The key itself still works on GitHub until you delete it there.', 'Remove key'))) return;
-    return Act._courKey('clear', () => Api.courierKey({ clear: true }));
-  },
-  async _courKey(kind, fn) {
-    App.tmp.courKeyBusy = kind; UI.render();
-    try { const r = await fn(); if (App.tmp.machines) MACH.seen(Object.assign({}, App.tmp.machines, { courierKey: r.key })); UI.toast(r.message, 'ok'); }
-    catch (e) { UI.toast('Couldn’t save the key: ' + ((e && e.message) || e), 'err'); }
-    finally { App.tmp.courKeyBusy = null; UI.render(); }
   },
   bdServes(el) {
     const key = el.dataset.key, b = App.M.boardByKey[key], x = App.M.boardByKey[el.dataset.board]; if (!b || !x) return;

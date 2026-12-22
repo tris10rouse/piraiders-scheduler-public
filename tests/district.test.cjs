@@ -40,12 +40,8 @@ test('an application form built with a district name in its question is still re
   assert.deepEqual({ ...read }, { 'Ref 1 Name':'Pat Example', 'Ref 1 Email':'pat@old.example.org', 'Ref 2 Name':'Lee Example', _other:'' });
 });
 
-test('update downloads point at the published repositories', () => {
+test('Engine updates download from the public repository', () => {
   const ctx = { Core:C };
   vm.runInNewContext(fs.readFileSync('gas/EngineUpdates.gs', 'utf8'), ctx);
   assert.match(ctx.ENGUPD_URL_, /^https:\/\/github\.com\/[\w-]+\/PiRaiders-Broadcast-Engine\/releases\/latest\/download\/$/);
-  const asked = [];
-  ctx.UrlFetchApp = { fetch:(url, o) => { asked.push([url, o.headers.Authorization]); return 'ok'; } };
-  assert.equal(ctx.curUpdApi_('/releases/latest', 'fake-key', false), 'ok');
-  assert.deepEqual(asked, [['https://api.github.com/repos/' + C.COURIER_UPD.repo + '/releases/latest', 'Bearer fake-key']]);
 });

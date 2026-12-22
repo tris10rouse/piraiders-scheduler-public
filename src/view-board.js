@@ -428,7 +428,7 @@ BOARD.setupPart = function (mid) {
       (sv ? '<td>' + MACH.serves(b, dis) + '</td>' : '') + '<td>' + MACH.cell(b, ro) + '</td>' +  // Q-039 (Courier, decision D); Q-096: Serves only with a scoreboard row
       '<td><label class="cbx"><input type="checkbox" data-change="bdSetActive" data-key="' + esc(b.key) + '"' + (b.active ? ' checked' : '') + dis + ' aria-label="' + esc(b.name) + ' in use"></label></td>' +
       '<td>' + (ro ? '' : '<button class="icon-btn sm" data-act="bdDelBoard" data-key="' + esc(b.key) + '" aria-label="Remove ' + esc(b.name) + '"' + (used[b.key] ? ' disabled title="Events or recurring media use it: untick In use instead"' : '') + '>' + icon('minus', 'ico-sm') + '</button>') + '</td></tr>').join('')
-      : '<tr><td colspan="' + (sv ? 12 : 11) + '" class="muted">No boards yet. Add the scoreboard you load graphics on (the stadium’s Daktronics board, say).</td></tr>') + '</tbody></table></div>' + MACH.loose(boards, ro) + MACH.courierKey(boards, ro);  // Q-095: Courier updates, his GitHub key
+      : '<tr><td colspan="' + (sv ? 12 : 11) + '" class="muted">No boards yet. Add the scoreboard you load graphics on (the stadium’s Daktronics board, say).</td></tr>') + '</tbody></table></div>' + MACH.loose(boards, ro);
   // R-180 part 2 (3868): a sport's set is added to and changed in the Media Router; here only the buttons no sport's set holds (a Board only
   // event's, a board no sport plays at), so nothing becomes unreachable.
   const BS = C.boardSports(M), inSet = {}; BS.all.forEach(s => s.set.forEach(b => { inSet[b.key] = 1; }));

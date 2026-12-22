@@ -201,6 +201,7 @@ const Api = HAS_GAS ? {
   pcfFolder(o) { return this.call('apiPcfFolder', o || {}); },  // 2.34.0 (decision 996)
   agreementSave(p) { return this.call('apiAgreementSave', p || {}); },
   eventFileSave(p) { return this.call('apiEventFileSave', p || {}); },  // 2.38.0 (R-34): attach a file, or read a linked Drive file's title
+  sponsorSheet(p) { return this.call('apiSponsorSheet', p); },  // Sponsors › Shared sheet…
   sponsorAdRoute(p) { return this.call('apiSponsorAdRoute', p || {}); },
   eventFileCheck(p) { return this.call('apiEventFileCheck', p || {}); },  // 2.38.0 (decision 1078): who can open it
   readLengths(p) { return this.call('apiReadLengths', p || {}); },  // R-126: videos' lengths from Drive (Read lengths)
@@ -2170,7 +2171,7 @@ const H = {
 const cssv = v => H.css(v);
 
 /* Actions that change data. On a closed school year they are refused and their controls disabled. */
-const EDIT_ACTS = new Set(['sgNotUsed', 'bdServes', 'dakServesFix','engUpdMode', 'engUpdNow', 'machPair', 'machLink', 'availPop', 'availSet', 'availClear', 'dropLook', 'dropShare', 'dropTidyOpen', 'dropTidyGo', 'dropTidyFinish', 'dropTidyUndo', 'dropNotThis', 'dropUndo', 'trnNew', 'trnMore', 'trnEdit', 'trnMoveS', 'trnRemove', 'trnAgendaAdd', 'trnMatAdd', 'trnItemMore', 'trnItemEdit', 'trnItemMove', 'trnItemRemove', 'openShiftEmail', 'osSend', 'filmersOpen', 'indMovedEmail', 'fmSend', 'openShiftTook', 'tkGo', 'indFlagHandled', 'alertAll', 'alertKind', 'alertN', 'alertQuiet', 'trainAdd', 'trainAsst', 'noticeDelAll', 'fhStudents', 'fhDrive', 'fhDriveGo', 'fhDriveUndo', 'coverGo', 'coverUnmark', 'fillSlot', 'unassign', 'toggleLock', 'toggleShiftRole', 'resetRoles', 'toggleRolePick', 'toggleAttendee', 'addAllAvailable', 'clearAttendees', 'autofill', 'runAuto',
+const EDIT_ACTS = new Set(['spSheetDo', 'sgNotUsed', 'bdServes', 'dakServesFix','engUpdMode', 'engUpdNow', 'machPair', 'machLink', 'availPop', 'availSet', 'availClear', 'dropLook', 'dropShare', 'dropTidyOpen', 'dropTidyGo', 'dropTidyFinish', 'dropTidyUndo', 'dropNotThis', 'dropUndo', 'trnNew', 'trnMore', 'trnEdit', 'trnMoveS', 'trnRemove', 'trnAgendaAdd', 'trnMatAdd', 'trnItemMore', 'trnItemEdit', 'trnItemMove', 'trnItemRemove', 'openShiftEmail', 'osSend', 'filmersOpen', 'indMovedEmail', 'fmSend', 'openShiftTook', 'tkGo', 'indFlagHandled', 'alertAll', 'alertKind', 'alertN', 'alertQuiet', 'trainAdd', 'trainAsst', 'noticeDelAll', 'fhStudents', 'fhDrive', 'fhDriveGo', 'fhDriveUndo', 'coverGo', 'coverUnmark', 'fillSlot', 'unassign', 'toggleLock', 'toggleShiftRole', 'resetRoles', 'toggleRolePick', 'toggleAttendee', 'addAllAvailable', 'clearAttendees', 'autofill', 'runAuto',
   'acceptOne', 'acceptAll', 'clearUnlocked', 'lockShift', 'copyCrewDialog', 'copyCrew', 'review', 'unreview', 'confirmByText', 'quickOverride', 'clearOverride', 'saveOverride', 'toggleOverride',
   'buildForms', 'syncForms', 'replace', 'evField', 'evCheck', 'evTrains', 'shField', 'shCrew', 'shCrewUsual', 'shCheck', 'addShift', 'newEvent', 'createEvent', 'taskDone', 'taskOwner', 'taskDel', 'taskAdd', 'taskTemplates', 'tripStatus',
   'attOpen', 'attSet', 'attHours', 'attAll', 'attPick', 'recordPub', 'crewCell', 'crewReviewed', 'setting', 'settingWhole', 'typeField', 'typeCheck', 'addType', 'createType', 'roleField', 'roleCheck', 'addRole', 'createRole',

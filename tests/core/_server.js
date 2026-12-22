@@ -26,7 +26,7 @@ function unzip(blob) {
 const blank = v => v === '' || v === null || v === undefined;
 
 function makeSheet(name, rows = [], maxRows = 40, maxCols = 26) {
-  const sh = { name, rows:rows.map(r => r.slice()), maxRows:Math.max(maxRows, rows.length), maxCols:Math.max(maxCols, ...rows.map(r => r.length)), frozen:1 };
+  const sh = { name, rows:rows.map(r => r.slice()), maxRows:Math.max(maxRows, rows.length), maxCols:Math.max(maxCols, ...rows.map(r => r.length)), frozen:1, rules:[], rich:{}, hidden:[], guard:null };
   const get = (r, c) => { const v = (sh.rows[r - 1] || [])[c - 1]; return v === undefined ? '' : v; };
   sh.put = (r, c, v, raw) => {
     if (r > sh.maxRows || c > sh.maxCols) throw new Error('Range exceeds grid limits');
@@ -40,13 +40,19 @@ function makeSheet(name, rows = [], maxRows = 40, maxCols = 26) {
     const x = { getValues:() => grid(v => v), getDisplayValues:() => grid(v => v === true ? 'TRUE' : v === false ? 'FALSE' : String(v)),
       setValues(vals) { if (vals.length !== nr || vals.some(v => v.length !== nc)) throw new Error('The data does not match the range.'); vals.forEach((row, i) => row.forEach((v, j) => sh.put(r + i, c + j, v))); return x; },
       setValue(v) { sh.put(r, c, v); return x; } };
-    for (const f of ['setFontWeight', 'setBackground', 'setFontColor', 'setNumberFormat', 'setNumberFormats', 'insertCheckboxes', 'setDataValidation', 'setNote']) x[f] = () => x;
+    for (const f of ['setFontWeight', 'setBackground', 'setFontColor', 'setNumberFormat', 'setNumberFormats', 'insertCheckboxes', 'setNote', 'setWrap', 'setVerticalAlignment']) x[f] = () => x;
+    x.at = { r, c, nr, nc }; x.getA1Notation = () => 'R' + r + 'C' + c + ':R' + (r + nr - 1);
+    x.setDataValidation = v => { sh.rules.push(Object.assign({ r, c, nr, nc }, v)); return x; };
+    x.setRichTextValue = v => { sh.put(r, c, v.text, true); sh.rich[r + ',' + c] = v.links; return x; };
     return x;
   };
   return Object.assign(sh, { getName:() => sh.name, setName(n) { sh.name = n; return sh; }, getRange:range, getFormUrl:() => null,
     getLastRow() { for (let i = sh.rows.length; i > 0; i--) if ((sh.rows[i - 1] || []).some(v => !blank(v))) return i; return 0; },
     getLastColumn:() => Math.max(0, ...sh.rows.map(r => { let n = r.length; while (n && blank(r[n - 1])) n--; return n; })),
     getMaxRows:() => sh.maxRows, getMaxColumns:() => sh.maxCols, getFrozenRows:() => sh.frozen, setFrozenRows(n) { sh.frozen = n; },
+    setColumnWidth() {}, setFrozenColumns() {}, hideColumns(c) { sh.hidden.push(c); }, hideSheet() { sh.hidden = true; }, getProtections:() => sh.guard ? [sh.guard] : [],
+    /** Who may edit a protected tab, and the ranges anyone may: sh.guard. */
+    protect() { const g = sh.guard = { open:[], people:[ME, 'organizer@school.example.invalid'], domain:true, setDescription() {}, setUnprotectedRanges(list) { g.open = list.map(x => x.at); }, getEditors:() => g.people.map(e => ({ getEmail:() => e })), removeEditors(list) { const off = list.map(u => u.getEmail()); g.people = g.people.filter(e => !off.includes(e)); }, canDomainEdit:() => g.domain, setDomainEdit(v) { g.domain = v; } }; return g; },
     getDataRange:() => range(1, 1, Math.max(1, sh.getLastRow()), Math.max(1, sh.getLastColumn())),
     insertRowsAfter(at, n) { if (at < sh.rows.length) sh.rows.splice(at, 0, ...Array.from({ length:n }, () => [])); sh.maxRows += n; },
     insertColumnsAfter(at, n) { if (at !== sh.maxCols) throw new Error('only at the end'); sh.maxCols += n; },
@@ -76,7 +82,7 @@ function world({ api = true, seed, drive = false } = {}) {
         createFile(a, text, mime) { return typeof a === 'string' ? item('file', a, x, { text, mime:mime || 'text/plain' }) : item('file', a.name, x, { text:String(a.data), mime:a.mime, bytes:a.bytes }); } });
     } else {
       Object.assign(x, { getMimeType:() => x.mime || 'text/plain', getSize:() => raw(x).length, setContent(t) { x.text = t; return x; }, getBlob:() => blobOf(raw(x), x.name),
-        makeCopy:(n, to) => item('file', n, to, { text:x.text, mime:x.mime, bytes:x.bytes }) });
+        makeCopy:(n, to) => { if (w.failCopy) w.failCopy(x); return item('file', n, to, { text:x.text, mime:x.mime, bytes:x.bytes }); } });
     }
     w.items[x.id] = x; return x;
   };
@@ -102,12 +108,13 @@ function world({ api = true, seed, drive = false } = {}) {
     } } } };
   const cache = {}, store = { get:k => k in cache ? cache[k] : null, put:(k, v) => { cache[k] = v; }, remove:k => { delete cache[k]; }, putAll:o => Object.assign(cache, o), removeAll:ks => ks.forEach(k => delete cache[k]) };
   const say = (...a) => { w.errors.push(a.join(' ')); };
-  const validation = () => { const x = {}; for (const f of ['requireValueInList', 'setAllowInvalid']) x[f] = () => x; x.build = () => ({}); return x; };
+  const validation = () => { const x = {}; const o = {}; x.requireValueInList = l => { o.list = l; return x; }; x.requireValueInRange = r => { o.range = r.at; return x; }; x.setAllowInvalid = v => { o.loose = v; return x; }; x.build = () => o; return x; };
+  const richText = () => { const o = { text:'', links:[] }, x = { setText(t) { o.text = t; return x; }, setLinkUrl(a, b, url) { if (a < 0 || b > o.text.length) throw new Error('Invalid argument'); o.links.push([o.text.slice(a, b), url]); return x; }, build:() => o }; return x; };
   // the app's own clock is the made-up day too, so no check goes stale
   w.now = NOW;
   const Core = Object.assign({}, C, { nowIn:(tz, d) => C.nowIn(tz, d || new Date(w.ms)), buildModel:(d, o) => C.buildModel(d, Object.assign({ now:w.now.slice(0, 16) }, o)) });
   const ctx = w.gas = vm.createContext({ Core, SCHEMA:schema, console:{ log() {}, warn:say, error:say }, MimeType:{ CSV:'text/csv' },
-    SpreadsheetApp:{ getActiveSpreadsheet:() => book, flush() {}, newDataValidation:validation, openById:id => { if (!w.books[id]) throw new Error('No such workbook'); return w.books[id]; },
+    SpreadsheetApp:{ getActiveSpreadsheet:() => book, flush() {}, newDataValidation:validation, newRichTextValue:richText, ProtectionType:{ SHEET:'SHEET' }, openById:id => { if (!w.books[id]) throw new Error('No such workbook'); return w.books[id]; },
       openByUrl:u => { const b = w.books[(/\/d\/([\w-]+)/.exec(u) || [])[1]]; if (!b) throw new Error('No such workbook'); return b; }, create:n => w.addBook(n, { Sheet1:[] }) },
     LockService:{ getScriptLock:() => ({ tryLock() { if (w.busy || w.held) return false; w.held++; w.locks++; return true; }, releaseLock() { w.held = 0; }, hasLock:() => !!w.held }) },
     PropertiesService:{ getScriptProperties:() => ({ getProperty:k => k in w.props ? w.props[k] : null, setProperty(k, v) { w.props[k] = String(v); }, deleteProperty(k) { delete w.props[k]; }, getProperties:() => Object.assign({}, w.props), getKeys:() => Object.keys(w.props) }) },
@@ -115,7 +122,7 @@ function world({ api = true, seed, drive = false } = {}) {
     ScriptApp:{ getProjectTriggers:() => [] }, UrlFetchApp:{ fetch(u) { throw new Error('No network in tests: ' + u); } },
     MailApp:{ getRemainingDailyQuota:() => w.quota, sendEmail(m) { if (w.failMail) w.failMail(m, w.mail.length); w.mail.push(m); } },
     DriveApp:{ Access:{ PRIVATE:'PRIVATE' }, getRootFolder:() => w.root, getFolderById:id => find('folder', id), getFileById:id => find('file', id), getFoldersByName:n => iter(byName(n)), createFolder:n => w.folder(n) },
-    Utilities:{ newBlob:(data, mime, name) => ({ data, mime, name }), formatDate:(d, tz, f) => C.nowIn(tz, d).slice(0, f === 'yyyy-MM-dd' ? 10 : 16), getUuid:() => nextId('uuid') } });
+    Utilities:{ newBlob:(data, mime, name) => ({ data, mime, name }), formatDate:(d, tz, f) => C.nowIn(tz, d).slice(0, f === 'yyyy-MM-dd' ? 10 : 16), getUuid:() => nextId('uuid'), sleep() {} } });
   vm.runInContext('Date', ctx).now = () => w.ms;  // the server's clock: each Drive move takes w.perMove
   if (api) ctx.Sheets = Sheets;
   if (drive) {

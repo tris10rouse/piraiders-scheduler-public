@@ -58,6 +58,7 @@ const SPON = {
     const returning = this.returning(idx);
     const btns = ro ? '' : (nAct ? '<button class="btn sm" data-act="spWiz" data-fid="sp-add-any" title="A video, picture or PDF in Drive, or a web page: the app reads it, works out whose it is and asks where it goes, one question at a time">' + icon('drive', 'ico-sm') + 'Add media…</button>' : '') + '<button class="btn sm" data-act="spNew" data-fid="sp-new">' + icon('plus', 'ico-sm') + 'New sponsor</button>' +
       '<button class="btn sm" data-act="spFile" data-fid="sp-file" data-find="Import sponsors" data-find-hint="Add sponsors from a file" title="A CSV, Google Sheet or Excel file with a Name column (and Kind, School, Contact, Email, Work Phone, Notes), from PiRaiders Imports or a link">Import sponsors…</button>' +
+      '<button class="btn sm" data-act="spSheet" data-fid="sp-sheet" data-find="Shared sheet" data-find-hint="A Google Sheet for whoever organizes the sponsors" title="A Google Sheet you share with whoever organizes the sponsors. It and the app keep each other up to date">Shared sheet…</button>' +
       (returning.length ? '<button class="btn sm" data-act="spReturning" data-fid="sp-returning" title="Copy last year’s ads for the active sponsors that have none this year">Copy returning sponsors… (' + returning.length + ')</button>' : '');
     const card = sp => {
       const ads = idx[sp.key] || [], ready = ads.filter(a => a.ready).length, miss = [];
@@ -75,7 +76,7 @@ const SPON = {
       : '<div class="empty">' + (all.length ? 'No ' + (f === 'inactive' ? 'inactive ' : '') + (kind ? kind.toLowerCase() + 's' : 'sponsors') + ' here.' : 'No sponsors yet. Add one, or bring in your list with Import sponsors….') + '</div>';
     return '<section class="panel" data-sp-section>' +  // 2.91.0 (2328): the page's title says Sponsors (Events › Sponsors)
       '<div class="panel-b stack" style="gap:8px"><div class="row" style="gap:8px;flex-wrap:wrap">' + seg('spFilter', f, [['active', 'Active (' + nAct + ')'], ['inactive', 'Inactive (' + (all.length - nAct) + ')'], ['all', 'All']]) +
-      seg('spKind', kind, [['', 'Both kinds'], ['Sponsor', 'Sponsored'], ['Organization', 'In district']]) + '<span class="grow"></span>' + btns + FIND.box('sponsors', 'a sponsor') + '</div>' + body +  // 2.59.0 (R-81)
+      seg('spKind', kind, [['', 'Both kinds'], ['Sponsor', 'Sponsored'], ['Organization', 'In district']]) + '<span class="grow"></span>' + btns + FIND.box('sponsors', 'a sponsor') + '</div>' + SPSHEET.line() + body +  // 2.59.0 (R-81)
       // R-45 part 4b (3741): the explanation folds under How this works (open or shut is kept for the visit: data-set-more)
       '<details class="set-how" data-set-more="sp-how" data-sp-how' + ((App.tmp.setMore || {})['sp-how'] ? ' open' : '') + ' style="margin-top:0"><summary>How this works</summary><div class="note" style="font-size:13px">An ad is a Media file: open a sponsor to add its media and tick the games it plays at. A sponsor’s page shows where its ads play, dot by dot; <b>In the Media Router</b> on an ad lets you drag it onto games, groups and playback systems, and both places show the same games. When <b>Remind me when a game that fits is missing its ad</b> is ticked, a game that fits without its ad shows a problem with <b>Add</b> (the app never adds one by itself). The To-do checks each game’s ads ' + plural(C.todoOptions(M.settings).adDays, 'day') + ' before. <b>Inactive</b> keeps a sponsor and its history but takes it off the games to come.</div></details></div></section>';
   },
@@ -1020,3 +1021,74 @@ Object.assign(Act, {
   retRestore(el) { RETIRE.restore([el.dataset.id], { list: true }); }
 });
 ['spRetire', 'retRestore'].forEach(a => EDIT_ACTS.add(a));
+
+/* ---------------- the shared sheet (docs/adr/sponsor-sheet.md): a Google Sheet for whoever organizes the sponsors. gas/SponsorSheet.gs keeps it and the app in step */
+const SPSHEET = {
+  on() { return C.sponsorSheetOptions(App.M && App.M.settings).on; },
+  /** Ask the server. Its answer brings the page's data along when the Sheet has moved on (an edit on the shared sheet). */
+  async ask(kind) {
+    const r = await Api.sponsorSheet({ do: kind, rev: Store.rev, year: App.viewYear }) || {};
+    if (r.db) { const dropped = Store.rebase(r.db, r.revision); COPY.keep(); App.rebuild(); if (dropped.length) UI.conflictDialog([], dropped); }
+    const was = App.tmp.spSheet || {};
+    if (r.sheet) App.tmp.spSheet = Object.assign(r.sheet, { got: Date.now() }); else if (r.last) App.tmp.spSheet = Object.assign(was, { last: r.last });
+    return r;
+  },
+  /** While it is on, opening Sponsors looks for edits that came in (at most once a minute). */
+  look() {
+    const t = App.tmp.spSheet; if (this._busy || (t && Date.now() - t.got < 60000)) return;
+    this._busy = true; setTimeout(() => WAIT.quiet(() => this.ask('state')).catch(e => { App.tmp.spSheet = Object.assign({ settings: {} }, t, { got: Date.now(), error: e.message || String(e) }); }).then(() => { this._busy = false; this.draw(); if (App.ui.tab === 'e-sponsors') UI.render(); }), 0);
+  },
+  at(x) { return C.fmtDate(String(x).slice(0, 10)) + ', ' + C.fmtTime(String(x).slice(11, 16)); },
+  line() {
+    if (!this.on() || SetFind.building) return ''; this.look();
+    const L = (App.tmp.spSheet || {}).last, n = L && L.ok ? L.lookN || 0 : 0;
+    if (!L || (L.ok && !n)) return '';
+    return '<div class="note warn" data-sp-sheet-note>' + esc(L.ok ? 'Shared sheet: ' + plural(n, 'sponsor') + ' need' + (n === 1 ? 's' : '') + ' a look.' : 'The shared sheet isn’t updating: ' + L.message) + ' <button class="linkish" data-act="spSheet">Show</button></div>';
+  },
+  draw() {
+    if (!document.querySelector('[data-sp-sheet]')) return;
+    const st = App.tmp.spSheet, ro = App.readOnly(), busy = App.tmp.spSheetBusy, L = st && st.last;
+    const btn = (kind, label, cls) => '<button class="btn ' + (cls || '') + '" data-act="spSheetDo" data-kind="' + kind + '" data-fid="sp-sheet-' + kind + '"' + (busy === kind ? BUSY.attr(1) : ro || busy ? ' disabled' : '') + '>' + (busy === kind ? 'Working…' : label) + '</button>';
+    const about = '<p style="margin:0">Whoever organizes the year’s sponsors works in this sheet, with no access to the app. One tab lists every sponsor with its contacts and a Drive link to its media. The other picks which football games each one plays at.</p>';
+    const rules = '<ul class="muted" style="margin:0;padding-left:24px;font-size:13px"><li>An edit on the sheet reaches the app in about a minute. A change you save here reaches the sheet in seconds. New files added to a linked folder take up to an hour.</li>' +
+      '<li>Linked pictures, videos and PDFs are copied into the sponsor’s folder. The originals are never moved or changed.</li><li>A deleted row comes back. Nothing on the sheet can delete a sponsor or its media.</li><li>If you both change the same thing, yours is kept and the sheet says so.</li><li>It holds sponsor contacts and football games only, never students or your notes.</li></ul>';
+    let body, foot = '';
+    if (!st) body = BUSY.line('Checking the sheet…');
+    else if (!st.made) {
+      body = (st.gone ? '<div class="note warn">The sheet can’t be opened. If it is in Drive’s trash, restore it there. Or make a new one: it starts from what the app has.</div>' : '') + about + rules;
+      foot = btn('make', st.gone ? 'Make a new sheet' : 'Make the sheet', 'primary');
+    } else {
+      const look = L && L.ok ? L.look || [] : [];
+      body = '<dl class="kv" style="gap:8px 16px"><dt>Updates</dt><dd>' + (st.on ? '<span class="tag ok">On</span>' : '<span class="tag outline">Off</span> The sheet and the app no longer follow each other.') + '</dd>' +
+        (L ? '<dt>Last update</dt><dd>' + (L.ok ? '' : '<span class="tag bad">Problem</span> ') + esc(this.at(L.at) + ' · ' + L.message) + '</dd>' : '') + '</dl>' +
+        (st.error ? '<div class="note warn">' + esc(st.error) + '</div>' : '') +
+        (look.length ? '<div class="note warn" data-sp-sheet-look><b>Needs a look</b><ul style="margin:4px 0 0;padding-left:24px">' + look.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' + (L.lookN > look.length ? esc('And ' + (L.lookN - look.length) + ' more on the sheet.') : '') + '</div>' : '') +
+        '<p style="margin:0">To share it, open the sheet, press <b>Share</b> and add the organizer as an <b>Editor</b>.</p>' + rules;
+      foot = btn(st.on ? 'off' : 'on', st.on ? 'Turn off' : 'Turn on', st.on ? 'ghost' : 'primary') + btn('make', 'Repair the sheet', 'ghost') + (st.on ? btn('sync', 'Update now') : '') +
+        (st.url ? '<a class="btn' + (st.on ? ' primary' : '') + '" target="_blank" rel="noopener" href="' + esc(st.url) + '">Open the sheet</a>' : '');
+    }
+    UI.modal('<div class="modal-h"><div class="modal-t">Shared sponsor sheet</div><button class="icon-btn" data-act="closeModal" aria-label="Close">' + icon('x') + '</button></div>' +
+      '<div class="modal-b stack" data-sp-sheet style="gap:12px">' + body + '</div><div class="modal-f" style="flex-wrap:wrap"><span class="grow"></span>' + foot + '</div>', { wide: true });
+  }
+};
+Object.assign(Act, {
+  spSheet() {
+    UI.modal('<div class="modal-b" data-sp-sheet></div>', { wide: true }); SPSHEET.draw();
+    SPSHEET.ask('state').catch(e => { App.tmp.spSheet = App.tmp.spSheet || null; UI.toast(e.message || String(e), 'err', 8000); }).then(() => SPSHEET.draw());
+  },
+  async spSheetDo(el) {
+    const kind = el.dataset.kind; if (App.tmp.spSheetBusy || App.readOnly()) return;
+    if (Store.pending.size) { UI.toast('Save first: the sheet uses what is saved.', 'err'); return; }
+    App.tmp.spSheetBusy = kind; SPSHEET.draw();
+    try { const r = await SPSHEET.ask(kind); UI.toast(r.message || (kind === 'off' ? 'The shared sheet is off. It stays in Drive.' : 'Done.')); }
+    catch (e) { UI.toast(e.message || String(e), 'err', 8000); try { await SPSHEET.ask('state'); } catch (e2) { /* the first message says it */ } }
+    finally { App.tmp.spSheetBusy = ''; UI.render(); SPSHEET.draw(); }
+  }
+});
+/* What you save here goes to the sheet in the background; the hourly run is the guarantee. */
+App.afterSave.push(changes => {
+  if (Api.demo || !SPSHEET.on()) return;
+  const about = c => { const r = c.after || c.before || {}; return c.table === 'Sponsors' || (c.table === 'Contacts' && !!(r.Sponsor || (c.before || {}).Sponsor)) || (c.table === 'Event Files' && (!!r['Sponsor Key'] || r.Kind === 'Board')) || (c.table === 'Events' && /football/i.test(String(r['Event Type']) + String((c.before || {})['Event Type']))); };
+  if (!changes.some(about)) return;
+  clearTimeout(SPSHEET._later); SPSHEET._later = setTimeout(() => WAIT.quiet(() => SPSHEET.ask('saved')).then(() => UI.render(), e => console.warn('Shared sheet: ' + (e && e.message))), 3000);
+});

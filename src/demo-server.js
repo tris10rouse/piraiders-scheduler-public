@@ -553,7 +553,7 @@ var DemoServer = (function () {
     var db = load().db, S = settings(db), o = Core.reminderOptions(S), M = Core.buildModel(db, { year: S['Active School Year'] }), plan = Core.reminderPlan(M, o);
     return { on: o.on, next: o.on ? Core.reminderNext(Core.nowIn('America/Chicago'), o, '') : '', last: demoReminderLast, students: plan.students.length, addresses: plan.students.length, forms: plan.forms, skip: plan.skip, fixed: '', plan: plan };
   }
-  var demoShiftTest = false;
+  var demoShiftTest = false, demoSponsorSheet = null;
   function shiftCalDemo() {
     var db = load().db, S = settings(db), o = Core.shiftCalOptions(S), M = Core.buildModel(db, { year: S['Active School Year'] }), byKey = {};
     (db.Students || []).forEach(function (s) { byKey[s['Student Key']] = s; });
@@ -2280,6 +2280,18 @@ var DemoServer = (function () {
         inventoryRead: function (p) {  // 2.51.0 (R-71, 1480): Import items… (as Imports.gs: Core.invFileRows; 2.78.0: a link or a tab too)
           return later(function () { var f = demoImportOpen(p); if (f.needTab) return demoAskTab(f);
             var r = Core.invFileRows(f.grid, Core.contactKnownPeople(load().db)); if (r.error) throw new Error(f.name + ': ' + r.error); return { id: f.id, name: f.name, tab: f.tab || '', link: f.link, rows: r.rows, dropped: r.dropped || 0 }; }, 200);
+        },
+        /* ---- the shared sponsor sheet: only its switch; no sheet is made here */
+        sponsorSheet: function (p) {
+          return later(function () {
+            var kind = p && p['do'], held = load(), db = held.db, K = Core.SPS_KEYS, had = Core.sponsorSheetOptions(settings(db));
+            if (kind === 'make' || kind === 'on' || kind === 'off') {
+              if (kind === 'make') setSetting(db, K.id, 'demo-sponsor-sheet'); setSetting(db, K.on, kind === 'off' ? 'FALSE' : 'TRUE'); held.revision += 1; persist();
+              demoSponsorSheet = kind === 'off' ? demoSponsorSheet : { at: Core.nowIn('America/Chicago'), ok: true, look: [], lookN: 0, message: 'Preview: in Apps Script this makes a real Google Sheet and keeps it up to date.' };
+            } else if (kind === 'sync') demoSponsorSheet = { at: Core.nowIn('America/Chicago'), ok: true, look: [], lookN: 0, message: 'Preview: nothing is sent from here.' };
+            var o = Core.sponsorSheetOptions(settings(load().db)), out = { sheet: { made: !!o.id, gone: false, on: o.on, url: '', last: o.id ? demoSponsorSheet : null, settings: {}, error: '' }, message: kind === 'state' ? '' : kind === 'off' ? '' : demoSponsorSheet ? demoSponsorSheet.message : '' };
+            return had.id !== o.id || had.on !== o.on ? Object.assign(view(p.year), out) : out;
+          }, 200);
         },
         sponsorAdRoute: function (p) {
           return later(function () {

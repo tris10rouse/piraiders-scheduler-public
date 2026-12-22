@@ -2,7 +2,8 @@
  * A small JavaScript reader (strings, template literals with ${…}, regular expressions, comments) so nothing inside a
  * string, a template or a regular expression is ever touched. Line breaks are kept (one per line of code), so a line
  * that ends without a semicolon still ends there, and an error's function name is the one in src/.
- * Build time only (tools/build.js); the server's Core.gs and dist/core.js keep their comments. */
+ * Build time only (tools/build.js). The server's files lose their comments the same way, with every line kept where it was (stripKeepLines),
+ * so an error's Core.gs line number still finds its source (tools/find.cjs); dist/core.js keeps its comments. */
 'use strict';
 
 const KW_BEFORE_REGEX = new Set(['return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await']);
@@ -19,9 +20,10 @@ function fail(msg, s, i) {
 }
 
 // Build one output per scan. The page build never needs the separate token array.
-function scan(s, tokensOnly) {
+function scan(s, tokensOnly, keepLines) {
   const out = [], braces = [], parens = [];  // braces: one counter per open ${ … } of a template; parens: is this ( an if/for/while/with head
   let i = 0, pend = '', prev = null;        // pend: '' | ' ' | '\n' (what whitespace stood between two tokens)
+  let lines = 0;  // keepLines: line breaks since the last token, all of them put back
   const regexOk = () => {
     if (!prev) return true;
     if (prev.t === 'name') return KW_BEFORE_REGEX.has(prev.v);
@@ -30,8 +32,9 @@ function scan(s, tokensOnly) {
     return !(prev.v === ']' || prev.v === '++' || prev.v === '--');
   };
   const emit = (t, v) => {
-    if (!tokensOnly && out.length && pend) out.push(pend);
-    pend = '';
+    if (keepLines && lines) out.push('\n'.repeat(lines));
+    else if (!tokensOnly && out.length && pend) out.push(pend);
+    pend = ''; lines = 0;
     out.push(v); prev = { t: t, v: v };
   };
   // A template's text from i (just after ` or after the } closing a ${…}); returns the index after it, pushing a ${ when one opens.
@@ -48,7 +51,7 @@ function scan(s, tokensOnly) {
   };
   while (i < s.length) {
     const c = s[i], d = s[i + 1];
-    if (isWs(c)) { if (isNl(c)) pend = '\n'; else if (!pend) pend = ' '; i++; continue; }
+    if (isWs(c)) { if (isNl(c)) { pend = '\n'; if (!(c === '\r' && d === '\n')) lines++; } else if (!pend) pend = ' '; i++; continue; }
     if (c === '/' && d === '/') {
       let j = i; while (j < s.length && !isNl(s[j])) j++;
       if (!pend) pend = ' ';
@@ -57,7 +60,7 @@ function scan(s, tokensOnly) {
     if (c === '/' && d === '*') {
       const j = s.indexOf('*/', i + 2); if (j < 0) fail('unclosed comment', s, i);
       const body = s.slice(i, j + 2);
-      if (/[\n\r\u2028\u2029]/.test(body)) pend = '\n'; else if (!pend) pend = ' ';
+      if (/[\n\r\u2028\u2029]/.test(body)) { pend = '\n'; lines += body.split(/\r\n|[\n\r\u2028\u2029]/).length - 1; } else if (!pend) pend = ' ';
       i = j + 2; continue;
     }
     if (c === '"' || c === "'") {
@@ -113,4 +116,4 @@ function scan(s, tokensOnly) {
   return tokensOnly ? out : out.join('');
 }
 
-module.exports = { strip: s => scan(s, false), tokens: s => scan(s, true) };
+module.exports = { strip: s => scan(s, false), stripKeepLines: s => scan(s, false, true), tokens: s => scan(s, true) };

@@ -14,8 +14,8 @@ const coreSrc = require(path.join(root, 'src/core/glue.js')).source();
 const CORE_GS_HEADER = '/** Shared scheduling logic. Generated from src/core/ (00-base.js … 35-api.js, glued by tools/build.js) — edit there. */';
 try { new (require('vm').Script)(coreSrc, { filename: 'dist/core.js' }); } catch (e) { throw new Error('src/core/*.js does not parse once glued (dist/core.js): ' + e.message); }
 // R-120 part 2d-2 (row 5c, 3930): the page's own code ships without comments and indentation (tools/strip_js.js; nothing renamed,
-// line breaks kept). The vendored QR code library keeps its licence text as is; dist/core.js and Core.gs keep their comments.
-const { files: clientFiles, stripChecked, checkClient } = require('./client.cjs');
+// line breaks kept). The vendored QR code library keeps its licence text as is; dist/core.js keeps its comments, and the .gs files lose theirs with every line kept in place.
+const { files: clientFiles, stripChecked, stripServer, checkClient } = require('./client.cjs');
 const app = clientFiles.map(f => f === 'vendor-qrcode.js' ? src(f) : checkClient(src(f), f)).join('\n');
 // 2.24.0: every client file must at least parse; a syntax error would otherwise only show as a page that never loads.
 fs.readdirSync(path.join(root, 'src')).filter(f => /\.js$/.test(f) && f !== 'demo-data.js' && f !== 'demo-real.js' &&
@@ -87,10 +87,13 @@ fs.writeFileSync(path.join(root, 'dist/gas/SeasonReview.html'), seasonHtml);  //
 // R-22 part 1 (3473): the page every open gets carries only Season in review's loader (src/view-season.js), at most 2 KB.
 if (gasHtml.indexOf('srAwardsOpen') >= 0) throw new Error('Season in review\'s screen code is in the page: it belongs in SeasonReview.html');
 fs.writeFileSync(path.join(root, 'dist/core.js'), coreSrc);
-fs.writeFileSync(path.join(root, 'dist/gas/Core.gs'), CORE_GS_HEADER + '\n' + coreSrc);
-for (const f of fs.readdirSync(path.join(root, 'gas'))) fs.copyFileSync(path.join(root, 'gas', f), path.join(root, 'dist/gas', f));
+fs.writeFileSync(path.join(root, 'dist/gas/Core.gs'), CORE_GS_HEADER + stripServer('\n' + coreSrc, 'Core.gs'));
+for (const f of fs.readdirSync(path.join(root, 'gas'))) {
+  const from = path.join(root, 'gas', f), to = path.join(root, 'dist/gas', f);
+  if (f.endsWith('.gs')) fs.writeFileSync(to, '/** ' + f + ': from gas/' + f + ', without its comments. Edit there. */ ' + stripServer(fs.readFileSync(from, 'utf8'), f)); else fs.copyFileSync(from, to);
+}
 const schema = JSON.parse(fs.readFileSync(path.join(root, 'schema.json'), 'utf8'));
-fs.writeFileSync(path.join(root, 'dist/gas/Schema.gs'), '/** Sheet layout. Generated from schema.json — edit there. */\nvar SCHEMA = ' + JSON.stringify({ schemaVersion: schema.schemaVersion, tables: schema.tables }, null, 1) + ';\n');
+fs.writeFileSync(path.join(root, 'dist/gas/Schema.gs'), '/** Sheet layout. Generated from schema.json — edit there. */\nvar SCHEMA = ' + JSON.stringify({ schemaVersion: schema.schemaVersion, tables: schema.tables }) + ';\n');
 console.log('Built Apps Script and starter');
 // The starter (2.6.0): the one file pasted into Apps Script for automatic updates from Drive. Its manifest is the
 // app's manifest, and it must name every function the app hands to a menu or trigger (Google calls those by name).

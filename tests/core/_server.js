@@ -80,7 +80,7 @@ function world({ api = true, seed } = {}) {
   const byName = n => Object.values(w.items).filter(x => x.kind === 'folder' && !x.trashed && x.name === n);
   const range = a1 => { const m = /^'(.+)'!([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(a1), col = s => [...s].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0); return { sh:book.getSheetByName(m[1]), r:+m[3], c:col(m[2]) }; };
   const Sheets = { Spreadsheets:{ Values:{
-    batchGet:(id, o) => ({ valueRanges:o.ranges.map(r => { const s = book.getSheetByName(r.slice(1, -1)); if (!s) throw new Error('Unable to parse range: ' + r); return { values:s.getLastRow() ? s.getDataRange().getValues() : [] }; }) }),
+    batchGet:(id, o) => ({ valueRanges:o.ranges.map(r => { const part = /^'(.+)'!(\d+):(\d+)$/.exec(r); if (part) return { values:book.getSheetByName(part[1]).rows.slice(part[2] - 1, +part[3]) }; const s = book.getSheetByName(r.slice(1, -1)); if (!s) throw new Error('Unable to parse range: ' + r); return { values:s.getLastRow() ? s.getDataRange().getValues() : [] }; }) }),
     get:(id, a1) => { const x = range(a1); return { values:x.sh.rows.slice(x.r - 1) }; },
     batchUpdate(o) {
       if (w.failWrite) w.failWrite(o.data.map(d => d.range));

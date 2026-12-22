@@ -2714,7 +2714,7 @@
   }
   /* Q-095 (docs/engine/courier/updates.md): the courier's builds, the same format 1 shape under its own names (its row C-037), read from its
    * private repository with his read-only GitHub key. */
-  var COURIER_UPD = { format: 'piraiders-courier-release', note: 'piraiders-courier-update', repo: 'unconfigured/courier' };
+  var COURIER_UPD = { format: 'piraiders-courier-release', note: 'piraiders-courier-update', repo: 'tris10rouse/piraiders-courier' };
   /** A pasted GitHub key, trimmed: a fine-grained key (github_pat_…) or a classic one (ghp_…). → the key, or '' when it isn't one. */
   function courierKeyShape(text) {
     var k = str(text).replace(/\s+/g, '');

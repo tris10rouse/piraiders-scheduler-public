@@ -16,8 +16,6 @@ var HIRING_GROUPS = { application: 'Hiring Application', reference: 'Reference C
 var HIRING_NO_SLOTS = 'No times are open right now. Reply to my email and we\'ll find one.';
 var ROOM_QUESTION = 'Where would you like to meet?';
 var ROOM_ANY = 'No preference';
-/* Your signature for staff and reference emails. Kept here, on the server, so it is not in the preview. */
-var HIRING_SEED_VALUES = { 'Hiring Staff Signature': 'Program lead\\nDistrict Videographer\\nSample district', 'Hiring Email From Name': 'Program lead', 'Hiring PCF Interview Committee': 'Program lead' };
 /** The setting that remembers when you closed this year's application form (one per school year). */
 function hiringClosedKey_(year) { return 'Hiring Form Closed At: ' + year; }
 
@@ -94,7 +92,7 @@ function hiringBuildApplication_(form, db, H) {
     it.setTitle(q.title).setRequired(!!q.required);
     if (q.help) it.setHelpText(q.help);
     if (q.type === 'email') it.setValidation(FormApp.createTextValidation().requireTextIsEmail().setHelpText('Enter an email address.').build());
-    if (q.type === 'staffEmail') it.setValidation(FormApp.createTextValidation().requireTextMatchesPattern(hiringDomainPattern_(q.domain)).setHelpText('Use their Sample district work email, ending in @' + q.domain + '.').build());
+    if (q.type === 'staffEmail') it.setValidation(FormApp.createTextValidation().requireTextMatchesPattern(hiringDomainPattern_(q.domain)).setHelpText('Use their district work email, ending in @' + q.domain + '.').build());
     if (q.type === 'check') it.setChoiceValues(q.choices);
     if (q.type === 'choice') { if (q.branch) branching.push({ item: it, q: q }); else it.setChoiceValues(q.choices); }
   });
@@ -238,8 +236,8 @@ function hiringMarkRead_(seen) {
 function plural_(n, w, many) { return n + ' ' + (n === 1 ? w : many || w + 's'); }
 function hiringAnswers_(resp, spec) {
   var byTitle = {}, other = [];
-  // A title that names the staff email domain still matches after you change Hiring Staff Email Domain.
-  var plain = function (t) { return String(t).replace(/\(ends in @[^)]*\)/, '').trim(); };
+  // A title that names the staff email domain or the district still matches after either changes.
+  var plain = function (t) { return String(t).replace(/\(ends in @[^)]*\)/, '').replace(/^(Reference 1 )\([^)]*teacher or staff\)/, '$1(teacher or staff)').trim(); };
   spec.forEach(function (q) { if (q.title) { byTitle[q.title] = q; byTitle[plain(q.title)] = byTitle[plain(q.title)] || q; } });
   var o = {};
   resp.getItemResponses().forEach(function (ir) {
@@ -1071,7 +1069,7 @@ function menuHiringSync_() { ensureTabs_(); var r = apiHiringSync(''); Spreadshe
 /** One fetch of the district's Payroll page (slow: call it outside the lock). Never the PDF itself (3031). */
 function payrollFetch_() {
   try {
-    var r = UrlFetchApp.fetch(Core.PAYROLL_PAGE, { muteHttpExceptions: true, followRedirects: true }), code = r.getResponseCode();
+    var r = UrlFetchApp.fetch(Core.payrollPage(Core.settingsMap(dbRead_(['Settings']))), { muteHttpExceptions: true, followRedirects: true }), code = r.getResponseCode();
     return { code: code, html: code === 200 ? r.getContentText() : '' };
   } catch (e) { return { code: 0, error: String((e && e.message) || e) }; }
 }

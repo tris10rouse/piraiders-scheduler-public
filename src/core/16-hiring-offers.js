@@ -246,7 +246,7 @@
   /* ---- R-153 (2.142.0, decisions 3026–3033): the district's Payroll page, watched for next school year's pay schedule. The buttons'
    * words carry no year, so the app watches what the Monthly Payroll Cutoff Calendar button points at (3026), calls a different file
    * "may be out" (3027), and saves nothing until he presses Use it (3030). The PDF is never opened (3031); no Claude (3032). */
-  var PAYROLL_PAGE = 'https://www.example.invalid/departments/payroll';
+  function payrollPage(S) { return 'https://www.' + districtDomain(S) + '/departments/payroll'; }
   var PAYROLL_SEEN_PREFIX = 'Hiring Payroll Seen: ';          // per target year: { at, state, url, words, base, why, fails } (SET_OWN_RE)
   var PAYROLL_DECLINED_PREFIX = 'Hiring Payroll Declined: ';  // per target year: the link he said Not that one to (SET_OWN_RE)
   function payrollText_(s) {
@@ -255,7 +255,7 @@
   }
   /** The page's links as [{ words, url }] (plain text parse, no DOM): a link's own text, else its aria-label or title. Only http(s); a link
    * that starts with / is on the district's site. */
-  function payrollLinks(html) {
+  function payrollLinks(html, S) {
     var out = [], re = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi, m;
     html = str(html).replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ');
     while ((m = re.exec(html))) {
@@ -263,7 +263,7 @@
       if (!h) continue;
       var url = payrollText_(h[1] !== undefined ? h[1] : h[2] !== undefined ? h[2] : h[3]).replace(/ /g, '%20');
       if (/^\/\//.test(url)) url = 'https:' + url;  // bug-check: a link without its https:
-      else if (/^\/[^/]/.test(url)) url = 'https://www.example.invalid' + url;
+      else if (/^\/[^/]/.test(url)) url = 'https://www.' + districtDomain(S) + url;
       if (!/^https?:\/\/\S+$/i.test(url)) continue;
       var words = payrollText_(m[2]);
       if (!words) { var al = /(?:^|\s)(?:aria-label|title)\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs); words = al ? payrollText_(al[1] !== undefined ? al[1] : al[2]) : ''; }
@@ -289,7 +289,7 @@
       // bug-check: a failed look keeps a file still waiting for his answer (the row and the window stay)
       return { at: at, state: prev.state === 'new' ? 'new' : 'unread', url: str(prev.url), words: str(prev.words), base: str(prev.base), why: why, fails: fails };
     }
-    var picked = payrollPick(payrollLinks(res.html));
+    var picked = payrollPick(payrollLinks(res.html, S));
     if (!picked) return { at: at, state: prev.state === 'new' ? 'new' : 'none', url: str(prev.url), words: str(prev.words), base: str(prev.base), why: 'the page has no Monthly Payroll Cutoff Calendar button', fails: fails };
     var mine = payScheduleUrl(S, thisYear), base = mine && payrollHost_(mine) === payrollHost_(picked.url) ? mine : str(prev.base) || picked.url;
     var same = picked.url === base || picked.url === payScheduleUrl(S, year) || picked.url === str(S[PAYROLL_DECLINED_PREFIX + year]);

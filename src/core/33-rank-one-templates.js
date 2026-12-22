@@ -3,8 +3,8 @@
    * The server fetches the pages (gas/Imports.gs › apiContactsRankOne); these read them, so the tests use saved pages.
    * Contacts page → each school's id; a school's sport list → its sports (under Men's, Women's or Combined Sports); one staff list per sport.
    * Only your sports come in: a Rank One sport becomes one of your event types (Setup › Event types and Independent › Setup › Sports). */
-  var RANKONE_SITE_KEY = 'Rank One Site', RANKONE_SITE = 'https://sports.example.invalid';
-  function rankOneSite(S) { var v = str((S || {})[RANKONE_SITE_KEY]).replace(/\/+$/, ''); return /^https:\/\/[a-z0-9.-]+\.rankone\.com$/i.test(v) ? v : RANKONE_SITE; }
+  var RANKONE_SITE_KEY = 'Rank One Site';  // the district's site is a setting: none is in the code
+  function rankOneSite(S) { var v = str((S || {})[RANKONE_SITE_KEY]).replace(/\/+$/, ''); return /^https:\/\/[a-z0-9.-]+\.rankone\.com$/i.test(v) ? v : ''; }
   function htmlText(s) {
     return str(s).replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&#x([0-9a-f]+);/gi, function (m, h) { return String.fromCharCode(parseInt(h, 16)); })
       .replace(/&#(\d+);/g, function (m, n) { return String.fromCharCode(+n); }).replace(/&rsquo;|&lsquo;/g, '’').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
@@ -95,12 +95,12 @@
             b.any++; var head = rankOneHead(p.position) === top;
             if (!head && !rankOneAssistant(p.position)) return;  // Q-024: varsity assistants come in too, never JV or freshman staff
             var k = s.school + '|' + t + '|' + norm(p.name), ak = s.school + '|' + t;
-            if (!head) { if (seen[k] || seen['a|' + k]) return; seen['a|' + k] = 1; (assist[ak] = assist[ak] || []).push([p.name, 'Assistant coach', s.school, p.email, p.phone, t, '', 'No', 'No', 'No', (site || RANKONE_SITE) + ' (' + sp.name + ')', /^assistant coach$/i.test(p.position) ? '' : 'Listed as "' + p.position + '"']); return; }
+            if (!head) { if (seen[k] || seen['a|' + k]) return; seen['a|' + k] = 1; (assist[ak] = assist[ak] || []).push([p.name, 'Assistant coach', s.school, p.email, p.phone, t, '', 'No', 'No', 'No', (site || 'Rank One') + ' (' + sp.name + ')', /^assistant coach$/i.test(p.position) ? '' : 'Listed as "' + p.position + '"']); return; }
             if (seen[k]) return; seen[k] = 1;  // the same coach on "Tennis Fall" and "Tennis"
             // bug-check: listed as an assistant on one page and head coach on another: the head coach wins
             if (seen['a|' + k]) assist[ak] = (assist[ak] || []).filter(function (a) { return norm(a[0]) !== norm(p.name); });
             b.heads++; b.names.push(p.name);
-            rows.push([p.name, 'Head coach', s.school, p.email, p.phone, t, '', 'Yes', 'No', 'Yes', (site || RANKONE_SITE) + ' (' + sp.name + ')', /^head coach$/i.test(p.position) ? '' : 'Listed as "' + p.position + '"']);
+            rows.push([p.name, 'Head coach', s.school, p.email, p.phone, t, '', 'Yes', 'No', 'Yes', (site || 'Rank One') + ' (' + sp.name + ')', /^head coach$/i.test(p.position) ? '' : 'Listed as "' + p.position + '"']);
           }); });
       });
       Object.keys(bySport).sort().forEach(function (t) {

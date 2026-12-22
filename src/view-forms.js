@@ -102,7 +102,7 @@ const FH = {
   mine(ro) {
     const S = App.M.settings, mine = C.driveMine(S), mv = (() => { try { const r = JSON.parse(S[C.DRIVE_MOVE_KEY] || 'null'); return r && r.items && r.items.length ? r : null; } catch (e) { return null; } })();
     return '<label class="field" style="margin-top:12px" data-find="My other accounts" data-find-hint="Your own Google accounts (a personal Gmail) that can open PiRaiders: not sharing" data-fid="fh-mine">My other accounts <span class="hint">Your own Google accounts (a personal Gmail) that can open PiRaiders: they don’t count as sharing. Never a student’s or a colleague’s.</span>' +
-      '<input class="inp" data-change="fhMine" data-fid="fh-mine-in" value="' + esc(mine.join(', ')) + '" placeholder="sample@example.invalid"' + ro + '></label>' +
+      '<input class="inp" data-change="fhMine" data-fid="fh-mine-in" value="' + esc(mine.join(', ')) + '" placeholder="name@example.com"' + ro + '></label>' +
       '<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap" data-find="Event files: what landed outside PiRaiders, extra copies" data-fid="fh-outside"><span class="lbl">Event files</span>' +
       '<button class="btn xs" data-act="fhOutside" data-fid="fh-outside-check"' + ro + '>Check…</button>' +
       (mv ? '<button class="btn xs ghost" data-act="fhOutsideUndo" data-fid="fh-outside-undo"' + ro + ' title="What Bring them in moved goes back where it was">Restore (' + plural(mv.items.length, 'item') + ')</button>' : '') +
@@ -303,7 +303,7 @@ Object.assign(Act, {
   /** 2.81.2 (R-116, 2101): My other accounts: addresses only, lowercase, one each; cleared = no row. */
   fhMine(el) {
     const v = C.driveMine({ [C.DRIVE_MINE_KEY]: el.value }).join(', '), k = C.DRIVE_MINE_KEY, had = Store.get('Settings', k);
-    if (el.value.trim() && !v) { UI.toast('Type an email address, like sample@example.invalid.', 'err'); return; }
+    if (el.value.trim() && !v) { UI.toast('Type an email address, like name@example.com.', 'err'); return; }
     if (!v) { if (had) Store.commit('My other accounts: none', tx => tx.del('Settings', k)); return; }
     Act._setting(k, v, 'My other accounts');
     UI.toast('Saved with the next Save. Then Check… under Event files says what landed outside PiRaiders.', '', 7000);

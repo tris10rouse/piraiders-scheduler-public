@@ -121,7 +121,8 @@ const CT = {
     const t = App.tmp.ctf; if (!t) return;
     let body = '', foot = IMPW.foot({});
     if (t.step === 'pick') {
-      const rank = '<div class="row ct-rankone" style="gap:8px;align-items:center;flex-wrap:wrap"><button class="btn sm primary" data-act="ctRankOne" data-fid="ct-rankone">' + icon('download', 'ico-sm') + 'From Rank One</button><span class="muted" style="font-size:13px">The head coach of each of your sports at each school, read from the district athletics site (about 30 seconds)</span></div>';
+      const rank = '<div class="row ct-rankone" style="gap:8px;align-items:center;flex-wrap:wrap"><button class="btn sm primary" data-act="ctRankOne" data-fid="ct-rankone">' + icon('download', 'ico-sm') + 'From Rank One</button><span class="muted" style="font-size:13px">The head coach of each of your sports at each school, read from the district athletics site (about 30 seconds)</span></div>' +
+        '<label class="field">Rank One site<input class="inp" type="url" data-change="ctRankSite" data-fid="ct-ranksite" value="' + esc(C.rankOneSite(App.M.settings)) + '" placeholder="https://….rankone.com"' + (App.readOnly() ? ' disabled' : '') + '></label>';
       body = IMPW.pick({ kind: 'Contacts', noPrimary: true, files: t.files, folder: t.folder, more: t.more, busy: t.busy, error: t.error, act: 'ctFileRead', linkAct: 'ctFileLink', top: rank, filter: f => f.kind === 'csv' || f.kind === 'sheet' || f.kind === 'excel',
         note: 'Or pick a contacts file: the PiRaiders contacts skill’s CSV, or a Google Sheet or Excel file with the same columns. Nothing changes until you press the button at the bottom.' });
     } else if (t.step === 'busy') {
@@ -214,8 +215,14 @@ Object.assign(Act, {
     } catch (e) { if (App.tmp.ctf !== mine) return; App.tmp.ctf = Object.assign({}, mine, { step: 'pick' }); if (UI.modalIs('ctf')) CT.fileModal(); UI.toast(e.message || String(e), 'err', 9000); return; }
     CT.fileModal();
   },
+  ctRankSite(el) {
+    const v = el.value.trim().replace(/\/+$/, '');
+    if (v && !C.rankOneSite({ [C.RANKONE_SITE_KEY]: v })) { UI.toast('Type the site’s address, like https://yourdistrict.rankone.com.', 'err'); return; }
+    Act._setting(C.RANKONE_SITE_KEY, v, 'Rank One site');
+  },
   /** 2.61.0 (R-60): From Rank One: the same check screen as a file, with ⚑ lines for a sport with no head coach listed. */
   async ctRankOne() {
+    if (Store.pending.size) { UI.toast('Save first, then press From Rank One.', 'err'); return; }
     App.tmp.ctf = Object.assign({}, App.tmp.ctf, { step: 'busy', name: 'Rank One', rankOne: true }); CT.fileModal();
     const mine = App.tmp.ctf;
     try {
@@ -239,7 +246,7 @@ Object.assign(Act, {
     if (nDone) IMPW.saved(plural(n.add, 'contact') + ' added, ' + plural(n.update, 'contact') + ' updated', { file: { kind: 'Contacts', id: t.fileId, link: t.link } });  // R-141: the file to Done  // 2.89.0 (R-118 slice 6, 2298): saved at once
   }
 });
-EDIT_ACTS.add('ctAdd'); EDIT_ACTS.add('ctField'); EDIT_ACTS.add('ctCheck'); EDIT_ACTS.add('ctDel'); EDIT_ACTS.add('ctFile'); EDIT_ACTS.add('ctFileRead'); EDIT_ACTS.add('ctFilePick'); EDIT_ACTS.add('ctFileApply'); EDIT_ACTS.add('ctRankOne'); EDIT_ACTS.add('ctFileLink'); EDIT_ACTS.add('ctFileTab');
+EDIT_ACTS.add('ctRankSite'); EDIT_ACTS.add('ctAdd'); EDIT_ACTS.add('ctField'); EDIT_ACTS.add('ctCheck'); EDIT_ACTS.add('ctDel'); EDIT_ACTS.add('ctFile'); EDIT_ACTS.add('ctFileRead'); EDIT_ACTS.add('ctFilePick'); EDIT_ACTS.add('ctFileApply'); EDIT_ACTS.add('ctRankOne'); EDIT_ACTS.add('ctFileLink'); EDIT_ACTS.add('ctFileTab');
 
 /* Outlook links for contacts: a real <a href="mailto:"> (an app action would block it). A long email is copied for pasting;
  * an Ask for dates email notes the day you opened it (Settings › Contacts Asked: <year>), so the To-do says "Asked Aug 3". */

@@ -1,5 +1,6 @@
-"""Build and test a local rehearsal ZIP. No account or network access is needed."""
+"""Build and test the release ZIP. No account or network access is needed."""
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -14,13 +15,15 @@ PREFIX = 'PiRaiders_v2_package/'
 
 
 def main():
+    version = re.search(r"^var APP_VERSION = '(\d+\.\d+\.\d+)';", (ROOT / 'gas/Code.gs').read_text(encoding='utf-8'), re.M).group(1)
+    name = f'PiRaiders_v2_package_{version}.zip'
     app_files = {f.name for f in (ROOT / 'gas').glob('*.gs')}
     app_files.update(['Index.html', 'SeasonReview.html', 'appsscript.json', 'Core.gs', 'Schema.gs'])
     with TemporaryDirectory(dir=DIST) as folder:
         workbook = Path(folder) / 'PiRaiders_v2.xlsx'
         subprocess.run([sys.executable, '-I', 'tools/build_workbook.py', workbook],
                        cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
-        target = Path(folder) / 'scheduler-practice.zip'
+        target = Path(folder) / name
         with ZipFile(target, 'w', ZIP_DEFLATED) as archive:
             for name in sorted(app_files):
                 archive.write(DIST / 'gas' / name, PREFIX + 'apps-script/' + name)
@@ -28,6 +31,7 @@ def main():
                 archive.write(DIST / 'starter' / name, PREFIX + 'starter/' + name)
             archive.write(workbook, PREFIX + workbook.name)
             archive.write(ROOT / 'DEPLOYMENT.md', PREFIX + 'START_HERE.md')
+            archive.write(ROOT / 'docs/CHANGELOG.md', PREFIX + 'CHANGELOG.md')
         with ZipFile(target) as archive:
             if archive.testzip():
                 raise ValueError('Corrupt package')
@@ -46,7 +50,7 @@ def main():
             subprocess.run(['node', 'tools/package-check.cjs'], cwd=ROOT,
                            input=json.dumps(scripts).encode(), check=True)
         target.replace(DIST / target.name)
-    print('Verified dist/scheduler-practice.zip')
+    print('Verified dist/' + name)
 
 
 if __name__ == '__main__':

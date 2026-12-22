@@ -169,11 +169,11 @@ const HYPEP = {
         : '<button class="btn sm primary" data-act="hypeFormGo" data-v="make" data-fid="hp-form-make"' + (busy ? ' disabled' : '') + '>Make the coach form</button>') + '</div>';
     return Views.setup.panel('Hype videos', 'Who the hype video emails go to, the coach form, Tang Drop Off, the invoices and the shared sheet',
       field(K.kody, 'Videographer', 'His name in the emails and on the form (first name in greetings).', who.kody.name) + field(K.kodyEmail, 'Videographer’s email', 'Copied on each program’s emails.', 'name@example.com', 'email') +
-      field(C.HYPE_GOOGLE, 'Videographer’s Google account', 'Tang Drop Off (to add files), last season’s footage (view only) and the shared sheet are shared with it when you press Share with ' + who.kody.first + '… below. Google may email him that it’s shared. Blank: his email above.', who.kody.email || 'sample@example.invalid', 'email') +
+      field(C.HYPE_GOOGLE, 'Videographer’s Google account', 'Tang Drop Off (to add files), last season’s footage (view only) and the shared sheet are shared with it when you press Share with ' + who.kody.first + '… below. Google may email him that it’s shared. Blank: his email above.', who.kody.email || 'name@example.com', 'email') +
       field(K.company, 'Videographer’s company', 'Named in the kickoff email.', who.company) + field(K.april, 'District approver', 'Who approves each video for the district.', who.april.name) +
-      field(K.aprilEmail, 'District approver’s email', 'In Bcc on each preview, so she sees it as the coach does.', 'sample@example.invalid', 'email') +
+      field(K.aprilEmail, 'District approver’s email', 'In Bcc on each preview, so she sees it as the coach does.', 'name@example.com', 'email') +
       field(K.krystal, 'Invoice processor', 'Who processes the invoices (first name in the invoice email).', who.krystal.name) +
-      field(K.krystalEmail, 'Invoice processor’s email', 'The app emails her each new invoice by itself, you in Cc. The shared sheet is shared with her.', 'sample@example.invalid', 'email') +
+      field(K.krystalEmail, 'Invoice processor’s email', 'The app emails her each new invoice by itself, you in Cc. The shared sheet is shared with her.', 'name@example.com', 'email') +
       field(C.HYPE_INV_FOLDER, 'Tang Invoices folder', 'Your folder’s link. The app files a copy of each invoice here, then in its Processed and Paid folders as they’re ticked.', 'https://drive.google.com/drive/folders/…', 'url') +
       form + HYPEP.dropSetHtml() + HYPEP.sheetSetHtml());
   },

@@ -660,7 +660,7 @@ function feedMe_() { try { return String(Session.getEffectiveUser().getEmail() |
  * (Q-020: the PC signs in with it; his own test row on Students must not refuse it). */
 function feedPcEmail_(raw) {
   var email = String(raw || '').trim().toLowerCase();
-  if (!Core.EMAIL_OK.test(email)) throw new Error('Type the stadium PC’s Google account, like sample@example.invalid.');
+  if (!Core.EMAIL_OK.test(email)) throw new Error('Type the stadium PC’s Google account, like name@ and your district’s domain.');
   if (email === feedMe_()) return email;
   var db = dbRead_(['Students', 'Applicants']);
   var minors = (db.Students || []).concat(weeklyApplicantsAsStudents_(db)).some(function (r) { return [r['Student Email'], r['Personal Email'], r['School Email']].some(function (e) { return String(e || '').toLowerCase().trim() === email; }); });

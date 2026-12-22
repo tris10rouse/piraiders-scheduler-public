@@ -48,7 +48,7 @@
     ['Hiring Gap (minutes)', '0', 'Minutes kept free between two interviews. An open time closer than this to a booked one leaves the sign-up form.'],
     ['Hiring Rooms', 'High: WHS Library | WHS Conference Room | WHS AV Room; East: WEHS Library | WEHS Conference Room | WEHS AV Room', 'Rooms students can pick on the interview sign-up form, per school (School: room | room; …). Match the room names in People › Contacts › Hiring staff.'],
     ['Hiring Interview Times', 'Before school 08:00-08:55; A lunch 12:40-13:10; B lunch 13:10-13:40; After school 16:20-17:30', 'Named times of day for interviews (Name HH:MM-HH:MM; …). Add slots offers them, and each slot is labelled by the one it starts in.'],
-    ['Hiring Shared Rooms', 'Stadium Control Room @ Sample district Stadium, 1st floor | High: Before school, A lunch, B lunch, After school | East: After school', 'Rooms open to both schools, and when each school\'s students can use them (Room @ where it is | School: times | School: times; …).'],
+    ['Hiring Shared Rooms', 'Stadium Control Room @ the stadium, 1st floor | High: Before school, A lunch, B lunch, After school | East: After school', 'Rooms open to both schools, and when each school\'s students can use them (Room @ where it is | School: times | School: times; …).'],
     ['Hiring Flyer Link', '', 'Link to this year\'s flyer (Drive). Used in the flyer email to staff. Make this year\'s flyer fills it.'],
     ['Hiring Flyer Link Text', '', 'R-140: the link printed on the flyer (your own short link). Blank = the application form\'s own short link.'],
     ['Hiring Email Personal Too', 'TRUE', 'FALSE = emails to applicants go to their school email only (the send screen can still leave personal out each time).'],
@@ -109,7 +109,7 @@
     'Slot taken': ['That interview time is no longer available',
       'Hi {first},\n\nThe interview time you picked is no longer available. Please pick another time with the same link:\n{signupLink}\n\nIf none of the times work, reply to this email and we\'ll find one.\n\n{signature}'],
     'Reference request': ['Reference Check for {student} – PiRaiders Program Application',
-      'Dear {refName},\n\nI hope this message finds you well.\n\nI\'m reaching out to conduct a reference check for {student}, who has applied for a position with the PiRaiders Program, Sample district\'s student film crew supporting live productions at Wylie Stadium. This is a paid opportunity designed to provide students with real-world experience, and for many, it may be their first job.\n\nI\'d appreciate any insight you can share about {student}\'s reliability, work ethic, and overall readiness for a job that requires punctuality, focus, and consistent effort. While prior video experience is not required, I rely on team members who can be counted on to show up and put in the work.\n\nThis short form takes about two minutes, and your name and the student\'s are already filled in:\n{formLink}\n\nYou\'re also welcome to simply reply to this email.\n\nThank you in advance for your time and input.\n\nWarm regards,\n{staffSignature}'],
+      'Dear {refName},\n\nI hope this message finds you well.\n\nI\'m reaching out to conduct a reference check for {student}, who has applied for a position with the PiRaiders Program, our district\'s student film crew supporting live productions at Wylie Stadium. This is a paid opportunity designed to provide students with real-world experience, and for many, it may be their first job.\n\nI\'d appreciate any insight you can share about {student}\'s reliability, work ethic, and overall readiness for a job that requires punctuality, focus, and consistent effort. While prior video experience is not required, I rely on team members who can be counted on to show up and put in the work.\n\nThis short form takes about two minutes, and your name and the student\'s are already filled in:\n{formLink}\n\nYou\'re also welcome to simply reply to this email.\n\nThank you in advance for your time and input.\n\nWarm regards,\n{staffSignature}'],
     'Reference reminder': ['Following up: reference for {student} (PiRaiders)',
       'Dear {refName},\n\nI\'m following up on my note from {requested} about {student}, who applied to PiRaiders. If you have two minutes, this form has everything filled in except your ratings:\n{formLink}\n\nA quick reply to this email works too. Thank you!\n\n{staffSignature}'],
     'Ask the student': ['Your PiRaiders references',
@@ -150,9 +150,9 @@
       { key: 'Activities', title: 'Are you involved in any extracurricular activities? List them, with the time they take and any conflicts with PiRaiders.', type: 'para', required: true },
       { key: 'Availability', title: 'Your availability (weekdays, evenings, weekends) and any known scheduling conflicts', type: 'para', required: true, help: 'Football call times usually start at 4:30 PM and end between 10 and 11 PM.' },
       { key: 'Transportation', title: 'Do you have reliable transportation to and from events?', type: 'choice', choices: ['Yes', 'Most of the time', 'No'], required: true },
-      { page: 'References', help: 'Two references. Reference 1 must be a Sample district teacher or staff member, using their work email (…@' + staff + '). Reference 2 can be another teacher, a coach, or a boss: any adult 18 or older who is not your parent, guardian or relative.' },
-      { key: 'Ref 1 Name', title: 'Reference 1 (Sample district teacher or staff): first and last name', type: 'text', required: true },
-      { key: 'Ref 1 Relationship', title: 'Reference 1: how do you know them?', type: 'choice', choices: ['Teacher', 'Coach or director', 'Counselor or administrator', 'Other Sample district staff'], required: true },
+      { page: 'References', help: 'Two references. Reference 1 must be a district teacher or staff member, using their work email (…@' + staff + '). Reference 2 can be another teacher, a coach, or a boss: any adult 18 or older who is not your parent, guardian or relative.' },
+      { key: 'Ref 1 Name', title: 'Reference 1 (district teacher or staff): first and last name', type: 'text', required: true },
+      { key: 'Ref 1 Relationship', title: 'Reference 1: how do you know them?', type: 'choice', choices: ['Teacher', 'Coach or director', 'Counselor or administrator', 'Other district staff'], required: true },
       { key: 'Ref 1 Email', title: 'Reference 1: work email (ends in @' + staff + ')', type: 'staffEmail', required: true, domain: staff },
       { key: 'Ref 2 Name', title: 'Reference 2: first and last name', type: 'text', required: true },
       { key: 'Ref 2 Relationship', title: 'Reference 2: how do you know them?', type: 'choice', choices: ['Teacher', 'Coach or director', 'Counselor or administrator', 'Employer or manager', 'Other adult (18 or older)'], required: true },
@@ -217,10 +217,10 @@
     return { boxes: out, cuts: [{ x1: Math.floor(w / 2), y1: 0, x2: Math.floor(w / 2), y2: h }, { x1: 0, y1: Math.floor(h / 2), x2: w, y2: Math.floor(h / 2) }] };
   }
   /** Add the hiring settings and criteria a workbook doesn't have yet (2.5 upgrade). Returns tables touched. */
-  function hiringSeed(db, values) {
+  function hiringSeed(db) {
     var touched = {}, have = settingsMap(db);
     db.Settings = db.Settings || [];
-    HIRING_SETTINGS.forEach(function (s) { if (!(s[0] in have)) { db.Settings.push({ Setting: s[0], Value: values && values[s[0]] !== undefined ? values[s[0]] : s[1], Notes: s[2] }); touched.Settings = 1; } });
+    HIRING_SETTINGS.forEach(function (s) { if (!(s[0] in have)) { db.Settings.push({ Setting: s[0], Value: s[1], Notes: s[2] }); touched.Settings = 1; } });
     if (!(db['Hiring Criteria'] || []).length) {
       db['Hiring Criteria'] = HIRING_CRITERIA.map(function (c, i) { return { Criterion: c[0], Order: i + 1, Weight: c[1], Source: c[2], Rated: c[5], 'Score 1 Means': c[3], 'Score 5 Means': c[4], Active: true, Questions: c[6] }; });
       touched['Hiring Criteria'] = 1;

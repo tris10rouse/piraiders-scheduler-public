@@ -79,7 +79,7 @@ const FT = {
     const md = d => d.slice(5, 7) + '/' + d.slice(8, 10) + '/' + d.slice(0, 4);
     const rows = [['Sponsor employee ID', S('Field Trip Sponsor ID')], ['Sponsor last name', S('Field Trip Sponsor Last Name')], ['Sponsor cell', S('Field Trip Sponsor Cell')],
       ['Substitute needed', 'No'], ['Department', 'PiRaider'], ['Requesting campus', r.campus['Campus Name'] || ''], ['Field trip type', day ? 'Day' : 'On Campus (During Regular School Day)']];
-    if (day) rows.push(['Depart from other than a Sample district campus', 'No'], ['Departing from this campus', r.campus['Campus Name'] || ''], ['Sack lunch required', 'No']);
+    if (day) rows.push(['Depart from other than a district campus', 'No'], ['Departing from this campus', r.campus['Campus Name'] || ''], ['Sack lunch required', 'No']);
     rows.push(['Field trip event name', r.name], ['Destination / venue', r.venue['Form Name'] || r.venue.Venue || '']);
     if (day) rows.push(['Address', r.venue['Street Address'] || ''], ['City', r.venue.City || ''], ['State', r.venue.State || ''], ['ZIP', r.venue.ZIP || '']);
     rows.push(['Departure date', md(r.departDate)], ['Class release time', t(r.release)], ['Departure time', t(r.depart)], ['Return date', md(r.returnDate)], ['Return time', t(r.ret)],
@@ -482,16 +482,16 @@ EDIT_ACTS.add('ofSend'); EDIT_ACTS.add('ofAgain'); EDIT_ACTS.add('ofAddr'); EDIT
 
 /** Settings › Crews › Field trip forms › Attendance offices (R-138). */
 Views.setup.officePanel = function () {
-  const M = App.M, S = M.settings, read = S[C.OFFICE_READ_KEY + 'East'];
+  const M = App.M, S = M.settings, read = S[C.OFFICE_READ_KEY + 'East'], dom = C.districtDomain(S);
   const box = (school, label, hint) => {
     const bad = C.officeAddressBad(M, school), k = C.OFFICE_KEY + school, v = S[k] !== undefined && S[k] !== '' ? S[k] : '';
     return '<label class="field" data-find="Attendance office ' + esc(label) + '" data-set-key="' + esc(k) + '">' + esc(label) + ' <span class="hint">' + hint + '</span>' +
-      '<input class="inp" value="' + esc(v) + '" placeholder="' + esc(school === 'High' ? 'sample@example.invalid' : 'sample@example.invalid, sample@example.invalid') + '" data-change="ofAddr" data-k="' + esc(k) + '" data-fid="of-' + esc(school) + '"></label>' +
-      (bad.length ? '<div class="note bad">Not sent to (only @example.invalid addresses): ' + esc(bad.join(', ')) + '</div>' : '');
+      '<input class="inp" value="' + esc(v) + '" placeholder="' + esc((school === 'High' ? 'attendance@' : 'first.last@' + dom + ', first.last@') + dom) + '" data-change="ofAddr" data-k="' + esc(k) + '" data-fid="of-' + esc(school) + '"></label>' +
+      (bad.length ? '<div class="note bad">Not sent to (only @' + esc(dom) + ' addresses): ' + esc(bad.join(', ')) + '</div>' : '');
   };
   return this.panel('Attendance offices', 'Where Email attendance to the offices… sends each school’s field trip attendance',
-    '<div class="stack">' + box('High', 'Wylie High', 'Blank means sample@example.invalid') +
+    '<div class="stack">' + box('High', 'Wylie High', 'The attendance office’s address') +
     box('East', 'Wylie East', 'The two Attendance Clerks on East’s attendance office page' + (read ? ' · read ' + esc(C.fmtDate(read)) : ' · not read yet')) +
-    '<div class="row" style="gap:8px"><button class="btn sm" data-act="ofRead" data-fid="of-read">Read East’s page again</button><span class="muted ds-sm">The app reads the clerks’ names and makes sample@example.invalid. If it can’t, type them.</span></div>' +
-    '<div class="note">Only @example.invalid addresses typed here ever get this email. It goes only when you press Send on an event’s Prep tab.</div></div>');
+    '<div class="row" style="gap:8px"><button class="btn sm" data-act="ofRead" data-fid="of-read">Read East’s page again</button><span class="muted ds-sm">The app reads the clerks’ names and makes first.last@' + esc(dom) + '. If it can’t, type them.</span></div>' +
+    '<div class="note">Only @' + esc(dom) + ' addresses typed here ever get this email. It goes only when you press Send on an event’s Prep tab.</div></div>');
 };

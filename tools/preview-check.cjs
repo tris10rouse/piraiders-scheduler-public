@@ -171,6 +171,8 @@ async function opening(browser) {
     await page.click('#mast [data-act="noteNew"]'); await page.keyboard.press('n');
     assert.equal(await page.evaluate(() => !!document.querySelector('#overlay')), false);
     assert.match(await page.innerText('#copyPill'), /you can make changes in a moment/);
+    await page.keyboard.press('Control+k'); await page.keyboard.type('first na'); await page.keyboard.press('Enter');  // searching is moving around too
+    assert.deepEqual(await page.evaluate(() => [App.ui.eventKey, !!document.querySelector('#overlay')]), [event['Event Key'], false]);
     await page.click('#mast .menu-btn'); await page.click('#sideMenu [data-v="evt"]');
     assert.equal(await page.evaluate(() => UI.face()), 'evt');
     await page.evaluate(() => { Api.feedStatus(); });
@@ -226,7 +228,7 @@ async function gameDay(browser) {
   const later = when => page.clock.setFixedTime(new Date('2026-10-09T' + when + ':00-05:00')).then(() => page.evaluate(() => GD.tick()));
   const text = sel => page.innerText(sel), part = id => '[data-gd-part="' + id + '"]', tab = () => page.evaluate(() => App.ui.tab);
   const att = () => page.evaluate(() => Store.rows('Attendance').filter(r => r['Shift Key'] === 'GS1').map(r => r.Status).sort().join());
-  const fits = async () => assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth <= innerWidth, [...document.querySelectorAll('.gd button, #overlay button')].filter(b => b.offsetWidth < 44 || b.offsetHeight < 44).map(b => b.outerHTML.slice(0, 80))]), [true, []], 'nothing off the side, every button big enough');
+  const fits = async () => assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth <= innerWidth && !document.querySelector('#tabs').offsetHeight, [...document.querySelectorAll('.gd button, #overlay button')].filter(b => b.offsetWidth < 44 || b.offsetHeight < 44).map(b => b.outerHTML.slice(0, 80))]), [true, []], 'nothing off the side, every button big enough');
   try {
     // Four hours before call the app opens on Today, with one line to Game day; two hours before, on Game day itself
     await open('12:00'); assert.equal(await tab(), 'home'); assert.match(await text('.gd-line-in'), /Game day: North Example vs Hilltop Sample/);
@@ -266,6 +268,64 @@ async function gameDay(browser) {
     console.log('Game day passed');
   } finally { await context.close(); }
 }
+// Search everything: Ctrl+K or the magnifier, then each kind of result opens its own place
+async function searching(browser, file) {
+  const page = await browser.newPage({ viewport:{ width:1400, height:900 } });
+  try {
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.route(/^https?:/, route => route.abort());
+    await page.goto(pathToFileURL(path.resolve('dist', file)).href);
+    await page.waitForFunction(() => window.DEMO_DB && typeof App !== 'undefined' && App.M);
+    assert.deepEqual(await page.evaluate(() => [SEARCH.list, SEARCH.settings]), [null, null], 'nothing is made until the search opens');
+    await page.evaluate(() => Store.commit('check', tx => {
+      const now = App.now(), year = App.M.year;
+      tx.put('Schools', { 'School Key':'SCFIND', School:'Quillfeather', Mascot:'Herons', Active:true });
+      tx.put('Sponsors', Object.assign(C.sponsorRow(App.M, { key:'SPFIND', name:'Quince Bakery', now }), { Active:false }));
+      tx.put('Contacts', { 'Contact Key':'CTFIND', Name:'Quade Sample', Title:'Head coach', Active:false });
+      tx.put('Inventory', { 'Item Key':'ITFIND', Name:'Quiet headset', Type:'Audio', Status:'In service' });
+      tx.put('Event Files', C.eventFileRow({ key:'EFFIND', year, event:App.M.events[0].key, kind:'Script', name:'quarter_script.pdf', driveId:'fake-find', now }));
+      tx.put('Applicants', { 'Applicant Key':'APFIND', 'School Year':year, 'First Name':'Quora', 'Last Name':'Example', Stage:'Applied' });
+    }));
+    const open = async (q, kind) => {
+      await page.keyboard.press('Control+k'); await page.keyboard.type(q);
+      assert.equal(await page.evaluate(() => (SEARCH.hits[SEARCH.at] || {}).kind), kind, q);
+      await page.keyboard.press('Enter');
+      assert.equal(await page.evaluate(() => !!document.querySelector('#overlay')), false, q + ' closes the search');
+    };
+    const inView = sel => page.waitForFunction(s => { const e = document.querySelector(s), r = e && e.getBoundingClientRect(); return !!r && r.height > 0 && r.top >= 0 && r.top < innerHeight; }, sel, { timeout:5000 });
+    const tab = () => page.evaluate(() => App.ui.tab), student = await page.evaluate(() => App.M.students[20]), event = await page.evaluate(() => App.M.events[3].key);
+    // a Find or a filter left on a screen never hides what the search opens there
+    await page.evaluate(() => { ['people', 'schools', 'library', 'contacts-all'].forEach(k => FIND.set(k, 'zzz')); App.ui.schNoBoard = false; App.ui.ctFilter = 'check'; App.ui.libKind = 'video'; });
+    await open(student.name, 'student'); assert.equal(await page.evaluate(() => App.ui.personKey), student.key); await inView('.person');
+    await open('quillf', 'school'); await inView('[data-sc-row="SCFIND"]');
+    await open('quince', 'sponsor'); await inView('[data-sp-page="SPFIND"]');
+    await open('quade', 'contact'); await inView('[data-ct="CTFIND"]');
+    await open('quiet head', 'item'); assert.deepEqual([await tab(), await page.evaluate(() => App.ui.invItem)], ['v-items', 'ITFIND']);
+    await open('quora', 'applicant'); assert.deepEqual([await tab(), await page.evaluate(() => App.ui.hPaper)], ['h-applicants', 'APFIND']);
+    await open('script quarter', 'file'); assert.equal(await tab(), 'e-library'); await page.waitForFunction(() => /quarter_script/.test(document.querySelector('#main').innerText));
+    await page.evaluate(() => Store.commit('check', tx => tx.put('Event Files', Object.assign(C.eventFileRow({ key:'EFMADE', year:App.M.year, event:App.M.events[1].key, kind:'Run of show', name:'Quorum v1.pdf', driveId:'fake-made', now:App.now() }), { Notes:'Made by the app' }))));
+    await open('quorum', 'file'); assert.equal(await tab(), 'events'); await page.waitForFunction(() => /Quorum v1/.test(document.querySelector('#main').innerText));  // Library › Media leaves the app's own PDFs out
+    await open('repairs', 'screen'); assert.equal(await tab(), 'v-repairs');
+    await page.evaluate(k => Store.commit('check', tx => tx.patch('Events', k, { 'Event Name':'Quarry Invitational' })), event); await open('quarry', 'event'); assert.equal(await page.evaluate(() => App.ui.eventKey), event);
+    // the settings come in after a pause and land on their box
+    await page.keyboard.press('Control+k'); await page.keyboard.type('time zone'); await page.waitForFunction(() => SEARCH.hits.some(x => x.kind === 'setting'));
+    await page.evaluate(() => SEARCH.pick(SEARCH.hits.findIndex(x => x.kind === 'setting'))); await page.waitForFunction(() => UI.face() === 'set');
+    // never over another window, and Ctrl+K again or Esc closes it
+    await page.evaluate(() => Act.noteNew()); await page.keyboard.press('Control+k'); assert.equal(await page.evaluate(() => !!SEARCH.el()), false); await page.evaluate(() => UI.closeModal());
+    await page.keyboard.press('Control+k'); assert.match(await page.innerText('.sx-list'), /Opened last/i); await page.keyboard.press('Control+k'); assert.equal(await page.evaluate(() => !!SEARCH.el()), false);
+    await page.keyboard.press('Control+k'); await page.keyboard.type('zzqq'); assert.match(await page.innerText('.sx-list'), /Nothing matches/); await page.keyboard.press('Escape'); assert.equal(await page.evaluate(() => !!SEARCH.el()), false);
+    // a phone: the magnifier is on the bar's one row, the window fills the screen, a tap opens
+    await page.setViewportSize({ width:360, height:740 }); await page.evaluate(() => UI.goTo({ tab:'e-byevent' }));
+    const row = await page.evaluate(() => ['.menu-btn', '.mast-search-btn', '.mast-gear'].map(s => Math.round(document.querySelector('#mast ' + s).getBoundingClientRect().top)));
+    assert.equal(new Set(row).size, 1, 'one row: ' + row);
+    await page.click('#mast [data-act="search"]'); await page.fill('.sx-in', student.name);
+    await page.waitForFunction(() => document.querySelector('.sx-win').getAnimations().length === 0);  // it has grown to full size
+    assert.deepEqual(await page.evaluate(() => { const r = document.querySelector('.sx-win').getBoundingClientRect(); return [r.left, r.top, r.width, document.documentElement.scrollWidth <= innerWidth]; }), [0, 0, 360, true]);
+    await page.click('.sx-hit'); await inView('.person');
+    assert.deepEqual(errors, []);
+    console.log('Search everything passed');
+  } finally { await page.close(); }
+}
 (async () => {
   const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH || undefined});
   try {
@@ -273,6 +333,7 @@ async function gameDay(browser) {
     await verify(browser, 'dev.html');
     if (!process.argv.includes('--dev')) await opening(browser);
     if (!process.argv.includes('--dev')) await gameDay(browser);
+    await searching(browser, process.argv.includes('--dev') ? 'dev.html' : 'test.html');
     await screens(browser, process.argv.includes('--dev') ? 'dev.html' : 'test.html');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e.message); process.exitCode = 1; });

@@ -653,7 +653,7 @@ const DEFAULT_UI = { tab: 'home', month: '', shiftKey: '', schedView: 'shift', s
  * Sheet's data replaces it whole. Until then only moving between screens works: nothing can be changed, sent or dragged, so an edit never
  * starts from old data, and calls to the server wait. */
 const COPY = {
-  MOVES: new Set(['menu', 'mode', 'tab', 'go', 'backTo', 'setBack', 'copyAgain']),
+  MOVES: new Set(['search', 'menu', 'mode', 'tab', 'go', 'backTo', 'setBack', 'copyAgain']),
   timer: 0, err: '', asked: false,  // asked: a change was tried, so the line says when it can be made
   store() { const O = window.OPENING; return O && O.on && O.keepCopy ? O : null; },
   on() { const O = this.store(); return O ? O.copyOn() : store_.get('piraiders.copy', '') !== 'off'; },
@@ -693,7 +693,7 @@ const COPY = {
   wait() { this.asked = true; this.pill(); },
   /** Everything but moving around stops here, before any screen's own handler. */
   guard(e) {
-    if (!App.early) return;
+    if (!App.early || (typeof SEARCH !== 'undefined' && SEARCH.owns(e))) return;  // searching is moving around too
     const t = e.target && e.target.closest ? e.target : null, act = t && t.closest('[data-act]'), key = e.type === 'keydown';
     const move = act ? this.MOVES.has(act.dataset.act) : !!(t && t.closest('a[href], summary'));
     if (key) {
@@ -1578,6 +1578,7 @@ const UI = {
         (auto ? '' : '<button class="btn-mast" data-act="discard"' + (n && !App.busy ? '' : ' disabled') + '>Discard</button>') +  // R-132 (3348): Undo does its job while autosave is on
         '<button class="btn-mast primary" data-act="save" title="' + (auto ? 'Save now, without waiting (Ctrl+S)' : 'Save (Ctrl+S)') + '"' + (n && !App.busy ? '' : ' disabled') + '>' + (auto ? 'Save now' : 'Save to Sheet') + '</button>' +
       '</div>' +
+      '<button class="mast-note-btn mast-search-btn" data-act="search" data-fid="mast-search" aria-label="Search everything (Ctrl+K)" title="Search everything: a student, game, school, sponsor, file or setting (Ctrl+K)">' + icon('search', 'ico-sm') + '</button>' +
       // R-114 part 1 (3237, 3249): ⇪ Send beside ✎ Note on every screen: files from this computer or a page's address into Send to PiRaiders
       '<button class="mast-note-btn mast-send-btn" data-act="sendBar" data-fid="mast-send" aria-label="Send to PiRaiders: files or a link" title="Send to PiRaiders: files from this computer, or a link (you can also drop files anywhere)"' + (App.readOnly() ? ' disabled' : '') + '>' + icon('up', 'ico-sm') + '</button>' +  // icon only: the bar keeps one row (2448, 2575)
       // R-165 part 1 (2913): ✎ Note beside the gear on every screen (and the key N): a note on what is on screen
@@ -3059,7 +3060,7 @@ Object.assign(Act, {
   },
   shortcuts() {
     UI.modal('<div class="modal-h"><div class="modal-t">Keyboard shortcuts</div><button class="icon-btn" data-act="closeModal" aria-label="Close">' + icon('x') + '</button></div><div class="modal-b"><dl class="kv" style="gap:8px 16px">' +
-      [['Ctrl S', 'Save to Sheet'], ['Ctrl Z', 'Undo'], ['Ctrl Shift Z', 'Redo'], (UI.shownTabs().length > 1 ? ['Alt 1–' + UI.shownTabs().length, 'Switch tabs on this screen (Settings: its groups)'] : ['Alt 1–' + UI.shownTabs().length, 'Switch tabs (in Crews, Hiring or Independent)']), ['Alt 0', 'Today'], ['Enter Tab ↑ ↓', 'Events › Grid: save a cell and move down, right, up or down (Esc puts the cell back)'], ['Ctrl (drop)', 'Events › Calendar: hold Ctrl while you drop an event to copy it instead of moving it. In Week, drag an event to a new time, or its bottom edge to a new end. On a phone, press and hold an event'], ['[ and ]', 'Previous / next shift (Schedule: the shift beside the month), event (Events › List) or applicant (Hiring › Open application)'], ['/', 'Find on this screen (Setup: Find a setting)'], ['N', 'Write a note (on the event or student on screen)'], ['B', 'Report a bug (saved in PiRaiders › Bug reports for the fixes lane)'], ['Shift Enter', 'On a name or row: what double-click does (open the details). On a phone, press and hold'], ['Esc', 'Clear selection, close dialogs, end Arrange'], ['F1', 'Help for this screen (? Help on its title row)'], ['?', 'This list']]
+      [['Ctrl S', 'Save to Sheet'], ['Ctrl Z', 'Undo'], ['Ctrl Shift Z', 'Redo'], (UI.shownTabs().length > 1 ? ['Alt 1–' + UI.shownTabs().length, 'Switch tabs on this screen (Settings: its groups)'] : ['Alt 1–' + UI.shownTabs().length, 'Switch tabs (in Crews, Hiring or Independent)']), ['Alt 0', 'Today'], ['Enter Tab ↑ ↓', 'Events › Grid: save a cell and move down, right, up or down (Esc puts the cell back)'], ['Ctrl (drop)', 'Events › Calendar: hold Ctrl while you drop an event to copy it instead of moving it. In Week, drag an event to a new time, or its bottom edge to a new end. On a phone, press and hold an event'], ['[ and ]', 'Previous / next shift (Schedule: the shift beside the month), event (Events › List) or applicant (Hiring › Open application)'], ['Ctrl K', 'Search everything: a student, game, school, sponsor, file or setting'], ['/', 'Find on this screen (Setup: Find a setting)'], ['N', 'Write a note (on the event or student on screen)'], ['B', 'Report a bug (saved in PiRaiders › Bug reports for the fixes lane)'], ['Shift Enter', 'On a name or row: what double-click does (open the details). On a phone, press and hold'], ['Esc', 'Clear selection, close dialogs, end Arrange'], ['F1', 'Help for this screen (? Help on its title row)'], ['?', 'This list']]
         .map(([k, d]) => '<dt>' + k.split(' ').map(x => '<kbd>' + x + '</kbd>').join(' ') + '</dt><dd>' + d + '</dd>').join('') + '</dl>' +
       '<p class="muted" style="margin:16px 0 0;font-size:13px">PiRaiders Scheduler ' + esc((App.boot && App.boot.version) || C.VERSION) + (Api.demo ? ' (preview)' : '') + '</p></div>');
   }

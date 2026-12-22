@@ -97,3 +97,28 @@ T('the server answers only its owner, and only its own api functions', () => {
   assert.throws(() => w.gas.api('apiBootstrap', []), /Only the owner/); assert.throws(() => w.save(w.edit('Events', 'EV0003', { Venue:'X' }, {})), /Only the owner/);
   w.asking = w.me; assert.deepEqual(w.cells(), before); assert.equal(w.held, 0);
 });
+
+T('server save: only the rows that changed are sent, and a row the Sheet holds another way is put right', () => {
+  const w = world(), sent = []; w.failWrite = ranges => sent.push(...ranges);
+  w.save(w.edit('Events', 'EV0004', { Venue:'New Hall' })); sent.length = 0;
+  w.save(w.edit('Events', 'EV0004', { Venue:'Newer Hall' }));
+  const at = w.tab('Events').rows.findIndex(r => r.includes('EV0004')) + 1, events = sent.filter(r => r.startsWith("'Events'"));
+  assert.ok(events.length && events.every(r => r.endsWith(String(at)) && r.includes('!A' + at + ':')), events.join(' '));
+  assert.equal(sent.filter(r => r.startsWith("'Settings'")).length, 1);
+  const sh = w.tab('Events'), notes = sh.rows[0].indexOf('Notes'); sh.rows[1][notes] = 42;  // typed by hand, held as a number
+  w.save(w.edit('Events', 'EV0004', { Venue:'Last Hall' }));
+  assert.equal(sh.rows[1][notes], '42');
+});
+
+T('server save: a tab deleted by hand is made again, with the save’s row on it', () => {
+  const w = world(), file = w.read('Boards'); w.book.sheets = w.book.sheets.filter(s => s.name !== 'Boards');
+  w.gas.dbWrite_({ Boards:file, Settings:w.read('Settings') }, ['Boards', 'Settings']);
+  assert.deepEqual(w.read('Boards'), file);
+});
+
+T('server open: this year’s changes show even behind hundreds of newer ones from another year', () => {
+  const w = world(), one = (year, i) => ({ 'Change ID':year + i, 'Batch ID':'B', Timestamp:'2026-10-01T10:00:00', User:'x', 'School Year':year, Action:'Edit', Table:'Events', 'Record Key':'EV1', Summary:year + ' ' + i, Before:'', After:'' });
+  w.gas.dbAppendLog_(Array.from({ length:450 }, (_, i) => one('2026-2027', i)).concat(Array.from({ length:600 }, (_, i) => one('2025-2026', i))));
+  const log = w.gas.apiOpen('2026-2027').db['Change Log'];
+  assert.equal(log.length, 400); assert.equal(log[399].Summary, '2026-2027 449'); assert.ok(log.every(r => r['School Year'] === '2026-2027'));
+});

@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { strip, tokens } = require('../tools/strip_js.js');
+const { strip, stripKeepLines, tokens } = require('../tools/strip_js.js');
 
 test('code and token modes preserve token boundaries and significant line breaks', () => {
   const js = '// greeting\n function run (x) {  /* hidden */\n    return\n      x + +x;\n }';
@@ -29,4 +29,11 @@ test('each block comment keeps the correct separator and reports malformed input
     assert.throws(() => read('x\n/* never closes'), /unclosed comment at line 2/);
     assert.throws(() => read('x\n`never closes'), /unclosed template literal at line 2/);
   }
+});
+
+test('server files keep every line where it was', () => {
+  const js = '/* a\n b */\n\nvar a = 1; // one\r\n\n// two\nfunction f() {\n  /* x\n   y */ return /\\/\\*/.test("//");\n}\n';
+  const out = stripKeepLines(js);
+  assert.equal(out, '\n\n\nvar a = 1;\n\n\nfunction f() {\n\nreturn /\\/\\*/.test("//");\n}');
+  assert.deepEqual(tokens(out), tokens(js));
 });

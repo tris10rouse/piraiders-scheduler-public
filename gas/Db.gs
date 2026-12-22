@@ -191,17 +191,30 @@ function dbReadLogTail_(n) {
   var t = dbSchema_('Change Log'), ss = dbSs_(), sh = ss.getSheetByName(t.name);
   if (!sh) return [];
   SpreadsheetApp.flush();
-  var last = sh.getLastRow(), width = Math.max(1, sh.getLastColumn());
+  var last = sh.getLastRow();
   if (last < 2) return [];
-  var head = sh.getRange(1, 1, 1, width).getValues()[0], from = Math.max(2, last - (n || 1500) + 1), body = null;
+  var from = Math.max(2, last - (n || 1500) + 1), head = null, body = null;
   try {
-    if (typeof Sheets !== 'undefined') {
-      var res = Sheets.Spreadsheets.Values.get(ss.getId(), dbQuote_(t.name) + '!A' + from + ':' + dbCol_(width) + last, { valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'SERIAL_NUMBER' });
-      body = res.values || [];
+    if (typeof Sheets !== 'undefined') {  // the header and the rows in one call
+      var res = Sheets.Spreadsheets.Values.batchGet(ss.getId(), { ranges: [dbQuote_(t.name) + '!1:1', dbQuote_(t.name) + '!' + from + ':' + last],
+        valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'SERIAL_NUMBER' }).valueRanges;
+      head = (res[0].values || [])[0] || []; body = res[1].values || [];
     }
   } catch (e) { body = null; }
-  if (!body) body = sh.getRange(from, 1, last - from + 1, width).getValues();
-  return dbRows_(t, [head].concat(body), ss.getSpreadsheetTimeZone());
+  if (!body) {
+    var width = Math.max(1, sh.getLastColumn());
+    head = sh.getRange(1, 1, 1, width).getValues()[0]; body = sh.getRange(from, 1, last - from + 1, width).getValues();
+  }
+  var rows = dbRows_(t, [head].concat(body), ss.getSpreadsheetTimeZone());
+  rows.whole = from === 2;  // nothing older is on the Sheet
+  return rows;
+}
+/** The rows of the Change Log a page shows: the newest `keep` of this year (and of no year), looked for in the newest 1,500.
+ * They are nearly always in the newest 500, so the longer read happens only when they aren't. */
+function dbReadLogYear_(year, keep) {
+  var mine = function (rows) { return rows.filter(function (r) { return !r['School Year'] || r['School Year'] === year; }); };
+  var rows = dbReadLogTail_(500);
+  return !rows.whole && mine(rows).length < keep ? dbReadLogTail_(1500) : rows;
 }
 function dbCol_(n) { var s = ''; while (n > 0) { n--; s = String.fromCharCode(65 + n % 26) + s; n = Math.floor(n / 26); } return s; }
 
@@ -212,11 +225,13 @@ function dbCol_(n) { var s = ''; while (n > 0) { n--; s = String.fromCharCode(65
  *    go after the last record;
  *  - only the app's own columns are written, and with the Sheets API they go in RAW, so text such
  *    as "=x", "+1" or "10/9" is stored exactly as typed instead of turning into a formula or date;
+ *  - a row the Sheet already holds exactly as it would be written is left alone, so a save sends only what changed;
  *  - every value is converted before anything is written, so a bad value (for example a cell over
  *    the 50,000-character limit) stops the save before any tab changes. */
 function dbWrite_(db, names) {
   var ss = dbSs_(), api = typeof Sheets !== 'undefined';
-  var plans = names.map(function (name) { return dbPlan_(ss, name, db[name] || []); });
+  var now = api ? dbCells_(ss, names) : {};
+  var plans = names.map(function (name) { return dbPlan_(ss, name, db[name] || [], now[name]); });
   var data = [];
   plans.forEach(function (p) { dbApplyLayout_(p); });
   plans.forEach(function (p) { data = data.concat(dbRanges_(p)); });
@@ -235,13 +250,27 @@ function dbWrite_(db, names) {
     }));
   });
 }
-function dbPlan_(ss, name, rows) {
+/** What these tabs hold now, header first, in one call. {} when the Sheets service can't say (a tab missing, say): dbPlan_ then reads each. */
+function dbCells_(ss, names) {
+  var out = {};
+  try {
+    SpreadsheetApp.flush();
+    var res = Sheets.Spreadsheets.Values.batchGet(ss.getId(), { ranges: names.map(dbQuote_), valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'SERIAL_NUMBER' }).valueRanges;
+    names.forEach(function (n, i) {
+      var v = res[i].values || [], w = v.reduce(function (m, r) { return Math.max(m, r.length); }, 1);
+      if (!v.length) v = [[]];
+      out[n] = v.map(function (r) { r = r.slice(); while (r.length < w) r.push(''); return r; });  // the service leaves out blank cells at the end of a row
+    });
+  } catch (e) { return {}; }
+  return out;
+}
+function dbPlan_(ss, name, rows, cells) {
   var t = dbSchema_(name), sh = ss.getSheetByName(name) || dbCreateTab_(t);
-  var width = Math.max(1, sh.getLastColumn()), last = sh.getLastRow();
-  var head = sh.getRange(1, 1, 1, width).getValues()[0].map(function (h) { return String(h).trim(); });
+  if (!cells) cells = sh.getRange(1, 1, Math.max(1, sh.getLastRow()), Math.max(1, sh.getLastColumn())).getValues();
+  var head = cells[0].map(function (h) { return String(h).trim(); });
   while (head.length > 1 && !head[head.length - 1]) head.pop();
   if (head.length === 1 && !head[0]) head = [];  // an empty tab (say, created but never given its header): start at column A
-  if (last > 1) dbCheckHead_(t, head);
+  if (cells.length > 1) dbCheckHead_(t, head);
   var added = [];
   t.columns.forEach(function (c) {
     if (head.indexOf(c.name) >= 0) return;
@@ -250,7 +279,7 @@ function dbPlan_(ss, name, rows) {
     else { head.push(c.name); added.push(head.length); }
   });
   var colOf = {}; t.columns.forEach(function (c) { colOf[c.name] = head.indexOf(c.name) + 1; });
-  var old = last > 1 ? sh.getRange(2, 1, last - 1, width).getValues() : [];
+  var old = cells.slice(1);
   var keyCols = t.key.map(function (k) { return colOf[k] - 1; });
   // 2.11.0: a date in a key (To-do Log › Due Date, Room Holds › Date) is a serial number or a Date in the cells; read it the way the page
   // writes it, or every save would delete and re-append those rows.
@@ -265,7 +294,7 @@ function dbPlan_(ss, name, rows) {
     var hasData = schemaCols.some(function (j) { var v = r[j]; return v !== '' && v !== null && v !== false && v !== undefined; });
     if (!k.replace(/\|/g, '')) { if (hasData) lastData = i + 2; return; }  // keyless scrap rows are left alone
     var q = queue[k];
-    if (q && q.length) { place.push({ row: i + 2, rec: q.shift() }); lastData = i + 2; }
+    if (q && q.length) { place.push({ row: i + 2, rec: q.shift(), cells: r }); lastData = i + 2; }
     else del.push(i + 2);
   });
   var append = rows.filter(function (r) { var q = queue[Core.rowKey(name, r)]; if (q && q.length && q[0] === r) { q.shift(); return true; } return false; });
@@ -278,7 +307,10 @@ function dbPlan_(ss, name, rows) {
       catch (e) { throw new Error(e.message.replace(/ Nothing was saved\.$/, '') + ' It is ' + name + ' › ' + c.name + (t.key.length ? ' of ' + Core.rowKey(name, rec) : '') + '. Shorten it, then save again. Nothing was saved.'); }  // 2.61.1: say where
     });
   };
-  place.forEach(function (p) { p.values = conv(p.rec); });
+  place.forEach(function (p) {
+    p.values = conv(p.rec);
+    p.same = p.values.every(function (v, k) { return v === p.cells[schemaCols[k]]; });  // strict: a cell held any other way (a number typed as text, a Date) is still rewritten
+  });
   var appendVals = append.map(conv);
   return { t: t, sh: sh, head: head, added: added, colOf: colOf, place: place, del: del, lastData: lastData, appendVals: appendVals };
 }
@@ -330,7 +362,7 @@ function dbRuns_(p) {
 /** Value ranges to write: contiguous blocks of rows × contiguous runs of the app's columns. */
 function dbRanges_(p) {
   var byRow = {};
-  p.place.forEach(function (x) { byRow[x.row] = x.values; });
+  p.place.forEach(function (x) { if (!x.same) byRow[x.row] = x.values; });
   p.appendVals.forEach(function (v, i) { byRow[p.appendAt + i] = v; });
   var rowsSorted = Object.keys(byRow).map(Number).sort(function (a, b) { return a - b; });
   var blocks = [];

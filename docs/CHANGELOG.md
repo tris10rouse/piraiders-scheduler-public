@@ -1,3 +1,7 @@
+## [2.277.3] – 2026-12-22
+
+**For you:** Opening the app and saving take less time at Google’s end. A save now sends only the rows that changed.
+
 ## [2.277.2] – 2026-12-22
 
 **For you:** The app responds much faster once a season has a lot of media. Clicking around, editing and undoing no longer slow down as more files are added to games.

@@ -663,7 +663,7 @@ const COPY = {
     if (rec) {
       try {
         App.fresh = fresh; App.early = { at: rec.at };
-        App.accept(rec.boot); UI.render(); O.finish(); OPENS.copyAt = performance.now();
+        App.accept(rec.boot); GD.land(true); UI.render(); O.finish(); OPENS.copyAt = performance.now();
         this.pill();
       } catch (e) { console.warn(e); O.dropCopy(); }  // a copy that can't be drawn: wait for the Sheet
       O.onFail(e => { this.err = e; this.pill(); });  // either way the Opening screen may be gone, so a failed read shows here
@@ -851,7 +851,7 @@ const App = {
       this.accept(boot);
       const draft = store_.get(this.draftKey(), null);
       if (draft && draft.pending && draft.pending.length && draft.year === this.viewYear) UI.offerDraft(draft);
-      if (!location.hash.slice(1) && !boot.go && GD.landHere()) { LAND.quiet = true; UI.setMode('sched'); this.ui.tab = 'game'; LAND.quiet = false; }  // on a phone, on the night of an event
+      if (!boot.go) GD.land();  // on a phone, on the night of an event
       UI.render();
       if (O) O.finish();
       COPY.keep();
@@ -2890,6 +2890,7 @@ const Nav = {
     const s = state && state.nav; if (!s || !App.M) return;
     if (Nav.loading) { Nav.latest = state; return; }
     // A window is open (an email, the schedule review, the work log): Back waits, so nothing you typed is lost.
+    if (UI.modalIs('gd')) { UI.closeModal(); Nav.stay(''); return; }  // Game day's sheets hold nothing typed: Back closes them
     if ($('#overlay')) { Nav.stay('Close this window first, then use Back.'); return; }
     // A box you're typing in saves first (its change runs on blur), as Save does.
     const ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.closest && ae.closest('#main')) ae.blur();

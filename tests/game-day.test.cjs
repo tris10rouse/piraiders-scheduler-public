@@ -6,7 +6,7 @@ const at = (now, edit) => { const db = gameNight(demo); if (edit) edit(db); cons
 const day = '2026-10-09T';
 
 test('the night has four parts, from the crew’s call to the end of the last shift', () => {
-  const { M, ev } = at(day + '12:00'), t = C.gameTimes(ev);
+  const { M, ev } = at(day + '12:00'), t = C.gameTimes(ev, day + '12:00');
   assert.equal(t.start, day + '19:00'); assert.ok(t.call < t.start && t.done > t.start, JSON.stringify(t));
   const p = now => C.gamePhase(ev, now);
   assert.deepEqual([p(day + '08:00'), p(t.call), p(t.start), p(t.done)], ['before', 'pre', 'live', 'after']);
@@ -58,4 +58,22 @@ test('last time’s note comes from the last event of the same type only', () =>
   const { M, ev } = at(day + '12:00'), L = C.gameLastTime(M, ev);
   assert.equal(L.ev.key, 'GAME0'); assert.equal(L.notes.length, 1);
   assert.equal(C.gameLastTime(M, M.eventByKey.GAME0), null);
+});
+
+test('a setup the day before is a night of its own, then the page waits for the event; one under way beats one setting up', () => {
+  const edit = db => { db.Shifts.push({ 'Shift Key': 'GS2', 'Event Key': 'GAME1', 'Shift Name': 'Setup', Timing: 'Custom', 'Custom Start': '2026-10-08T15:00', 'Custom End': '2026-10-08T17:00' }); };
+  const x = at('2026-10-08T14:00', edit), s = x.M.shiftByKey.GS2; assert.deepEqual([s.start, s.end], ['2026-10-08T15:00', '2026-10-08T17:00']);
+  const p = now => C.gamePhase(x.ev, now);
+  assert.deepEqual([p('2026-10-08T14:00'), p('2026-10-08T16:00'), p('2026-10-08T20:00'), p('2026-10-09T02:00'), p(day + '17:00'), p(day + '20:00')], ['before', 'live', 'before', 'before', 'pre', 'live']);
+  assert.equal(C.gameDays(x.M, '2026-10-08T16:00').hot, 'GAME1'); assert.equal(C.gameDays(x.M, '2026-10-08T20:00').hot, '');
+});
+
+test('a cue after midnight waits for its night', () => {
+  const x = at(day + '19:30', db => { const f = db['Event Files'].find(r => r['File Key'] === 'GF-RD'), d = JSON.parse(f.Data); d.rows.push({ section: 'After', time: '12:15 AM', clock: '', seg: 'Teardown', display: '' }); f.Data = JSON.stringify(d); });
+  assert.equal(C.gameCues(x.M, x.ev, day + '19:30').cur, 1); assert.equal(C.gameCues(x.M, x.ev, '2026-10-10T00:20').cur, 5);
+});
+
+test('someone who helped without a seat is in the crew, the hours and the total', () => {
+  const now = '2026-10-10T09:00', x = at(now, db => { const r = C.attendanceRow(null, at(now).sh, 'DEMO12', '2026-2027', 'Present', now); r['Hours Credited'] = 3; db.Attendance = [r]; });
+  assert.deepEqual(C.gameWorkers(x.M, x.sh).DEMO12, []); const L = C.gameLeft(x.M, x.ev, now); assert.deepEqual([L.people, L.hours, L.att], [1, 3, 5]);
 });

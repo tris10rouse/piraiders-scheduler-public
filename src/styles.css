@@ -3974,7 +3974,7 @@ html.face-game .tabs { display: none; }
 .gd-times span { font-size: 13px; color: var(--header-muted); }
 .gd-times b { font-family: var(--font-display); font-size: 20px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
 .gd-times em { font-style: normal; font-size: 13px; font-weight: 600; }
-.gd-times .past { opacity: .6; }
+.gd-times .past b { color: var(--header-muted); font-weight: 500; }
 .gd-times .next b { font-size: 24px; line-height: 1; font-weight: 700; }
 .gd-part { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--line); }
 .gd-part h2 { margin: 0; font-size: 16px; font-weight: 400; }
@@ -3992,7 +3992,7 @@ button.gd-h { cursor: pointer; border-radius: var(--radius); }
 .gd-tap { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp3); padding: var(--sp1) 0 var(--sp1) var(--sp4); border: 0; background: none; color: inherit; font: inherit; text-align: left; }
 button.gd-tap { cursor: pointer; touch-action: manipulation; }
 .gd-tap:last-child { padding-right: var(--sp4); }
-.gd-tick { width: 28px; height: 28px; flex: none; border-radius: 50%; border: 2px solid var(--unavail); display: grid; place-items: center; color: #FFFFFF; transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out); }
+.gd-tick { width: 28px; height: 28px; flex: none; border-radius: 50%; border: 2px solid var(--muted); display: grid; place-items: center; color: #FFFFFF; transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out); }
 .gd-tick svg { width: 16px; height: 16px; stroke-width: 3; }
 .here > .gd-tap .gd-tick { background: #1E6B3A; border-color: #1E6B3A; }
 .seat .gd-tick { border-style: dashed; border-color: var(--warn); }
@@ -4014,6 +4014,9 @@ button.gd-tap { cursor: pointer; touch-action: manipulation; }
 .gd-warn svg { flex: none; margin-top: 2px; }
 .gd-last { background: var(--warn-soft); color: var(--ink); border-radius: var(--radius); padding: var(--sp3) var(--sp4); font-size: 16px; }
 .gd-last b { font-size: 14px; color: var(--warn); }
+.gd-last.cut p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.gd-last.cut p ~ p { display: none; }
+.gd-last .gd-link { padding: 0; }
 .gd-last p { margin: var(--sp1) 0 0; white-space: pre-line; overflow-wrap: anywhere; }
 .gd-cue { display: flex; gap: var(--sp3); width: 100%; padding: var(--sp2) var(--sp4); min-height: 44px; border: 0; background: none; color: var(--muted); font: inherit; text-align: left; }
 button.gd-cue { cursor: pointer; }
@@ -4022,8 +4025,9 @@ button.gd-cue { cursor: pointer; }
 .gd-cue-t b { font-size: 16px; line-height: 20px; font-weight: 600; color: var(--ink-2); }
 .gd-cue.now { background: var(--accent-soft); color: var(--ink-2); padding-block: var(--sp3); }
 .gd-cue.now b { font-family: var(--font-display); font-size: 24px; line-height: 1.1; font-weight: 700; color: var(--ink); }
-.gd-cue.past { opacity: .6; }
-.gd-cue-b { display: flex; gap: var(--sp2); padding: var(--sp2) var(--sp4); }
+.gd-cue.past b { color: var(--muted); font-weight: 500; }
+.gd-next[aria-disabled="true"] { opacity: .5; }
+.gd-cue-b { position: sticky; bottom: 0; background: var(--surface); border-radius: var(--radius); display: flex; gap: var(--sp2); padding: var(--sp2) var(--sp4); }
 .gd-cue-b .btn { min-height: 52px; font-size: 16px; }
 .gd-back { width: 64px; padding: 0; }
 .gd-next { flex: 1; }
@@ -4050,6 +4054,7 @@ button.gd-cue { cursor: pointer; }
   html.face-game .mast-in { flex-wrap: nowrap; }
   html.face-game .mast-in > .save-zone { flex: 0 0 auto; order: 0; margin-left: auto; flex-wrap: nowrap; }
   html.face-game :is(.menu-btn, .mast-search-btn) { min-width: 44px; min-height: 44px; }
+  html.face-game .menu-btn { max-width: none; }
   html.face-game .mast-in > .mast-search-btn { margin-left: 0; }
   html.face-game .mast .icon-btn { width: 44px; height: 44px; }
   .gd-top { margin: calc(-1 * var(--gd-pad, 16px)) calc(-1 * var(--gutter)) 0; border-radius: 0; padding: var(--sp2) var(--gutter) var(--sp4); }

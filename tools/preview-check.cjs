@@ -253,15 +253,23 @@ async function gameDay(browser) {
     // The show: the clock moves the cue, Next moves it on, and a word being typed is never lost to the clock
     await later('18:53'); const now = () => text('.gd-cue.now b'); assert.equal(await now(), 'National anthem');
     await page.click('[data-fid="gd-next"]'); assert.equal(await now(), 'Kickoff'); await page.click('[data-fid="gd-prev"]'); assert.equal(await now(), 'National anthem');
-    await page.fill('#gdProblem', 'Replay lost audio'); await later('19:05'); assert.equal(await page.inputValue('#gdProblem'), 'Replay lost audio');
-    await page.keyboard.press('Enter'); assert.match(await text(part('problems')), /Replay lost audio/); assert.equal(await page.inputValue('#gdProblem'), '');
+    await page.fill('#gdProblem-GAME1', 'Replay lost audio'); await later('19:05'); assert.equal(await page.inputValue('#gdProblem-GAME1'), 'Replay lost audio');
+    await page.keyboard.press('Enter'); assert.match(await text(part('problems')), /Replay lost audio/); assert.equal(await page.inputValue('#gdProblem-GAME1'), '');
     await page.evaluate(() => document.activeElement.blur()); await later('19:06'); assert.equal(await page.getAttribute('.gd', 'data-gd-phase'), 'live'); await fits();
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('[data-gd-part]')].map(x => x.dataset.gdPart)), ['show', 'problems', 'crew', 'media']);
     // Afterward: the hours, the gear, and a note for next time
     await later('22:30'); assert.equal(await page.getAttribute('.gd', 'data-gd-phase'), 'after');
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.gd-part.open')].map(x => x.dataset.gdPart)), ['gear', 'next']); await fits();
+    // A problem still being typed as the event ends isn't lost, and never moves to another event; back at the Today line the page follows it
+    await later('21:59'); await page.evaluate(() => { document.activeElement.blur(); App.rebuild(); UI.render(); }); await page.fill('#gdProblem-GAME1', 'Half typed');
+    await page.clock.setFixedTime(new Date('2026-10-09T22:31:00-05:00')); await page.evaluate(() => { App.rebuild(); UI.render(); });
+    assert.deepEqual([await page.getAttribute('.gd', 'data-gd-phase'), await page.inputValue('#gdProblem-GAME1')], ['after', 'Half typed']);
+    await page.fill('#gdProblem-GAME1', ''); await page.evaluate(() => { document.activeElement.blur(); UI.render(); }); assert.equal(await page.locator('#gdProblem-GAME1').count(), 0);
+    // The phone's Back closes a sheet and stays on the page
+    await page.click(part('att') + ' .gd-h'); await page.click('[data-act="gdPerson"]'); await page.evaluate(() => Nav.restore({ nav: Nav.snap() }));
+    assert.deepEqual(await page.evaluate(() => [!!document.querySelector('#overlay'), App.ui.tab]), [false, 'game']); await page.click(part('att') + ' .gd-h');
     await page.click(part('hours') + ' .gd-h'); assert.match(await text(part('hours')), /5 people worked the whole[^]*Late/); await fits();
-    await page.click('[data-act="invGearAll"]'); await page.fill('#gdNext', 'Test replay audio at call'); await page.click('[data-for="gdNext"]');
+    await page.click('[data-act="invGearAll"]'); await page.fill('#gdNext-GAME1', 'Test replay audio at call'); await page.click('[data-for="gdNext-GAME1"]');
     assert.match(await text('.gd-word'), /All wrapped up/);
     assert.deepEqual(await page.evaluate(() => Store.rows('Scratch Pad').filter(r => r['Event Key'] === 'GAME1').map(r => [r.Text, r.Tags])), [['Replay lost audio', 'problem'], ['Test replay audio at call', 'next-time']]);
     assert.deepEqual(errors, []);

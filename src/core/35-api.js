@@ -238,7 +238,7 @@ tintColor: tintColor, hexColor: hexColor, postCards: postCards, postCardsHtml: p
   api.engineServesNothingRows = engineServesNothingRows;  // Q-069: Today › Needs you's Engine row that serves nothing
   api.dakServesNothingRows = dakServesNothingRows; api.dakScoreboardFix = dakScoreboardFix;  // Q-107: a paired Daktronics that serves no scoreboard gets no files
   api.engineHeldRows = engineHeldRows;
-  api.GAME_PROBLEM_TAG = GAME_PROBLEM_TAG; api.GAME_NEXT_TAG = GAME_NEXT_TAG; api.gameTimes = gameTimes; api.gamePhase = gamePhase; api.gameLeft = gameLeft; api.gameDays = gameDays; api.gameCues = gameCues; api.gameMedia = gameMedia; api.gameLastTime = gameLastTime;
+  api.GAME_PROBLEM_TAG = GAME_PROBLEM_TAG; api.GAME_NEXT_TAG = GAME_NEXT_TAG; api.gameWorkers = gameWorkers; api.gameTimes = gameTimes; api.gamePhase = gamePhase; api.gameLeft = gameLeft; api.gameDays = gameDays; api.gameCues = gameCues; api.gameMedia = gameMedia; api.gameLastTime = gameLastTime;
   api.courierHeldRows = courierHeldRows; api.courierProblemRows = courierProblemRows;  // Q-058: Today › Needs you's courier failures  // Q-056 (decision G): Today › Needs you's files waiting until after a game
   /*LAZY-SEASON*/
   // R-22 part 1: Season in review's rules (03-model.js). The page gets them with the screen's own file, not here (tools/build.js).

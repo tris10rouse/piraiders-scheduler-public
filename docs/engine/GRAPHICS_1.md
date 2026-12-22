@@ -41,7 +41,8 @@ loads one only after its bytes match the lineup and every check below passes.
 
 1. A plain zip: entries stored or deflated, not encrypted, no links, everything under one top folder.
 2. Every path is safe on Windows: no `..`, no empty part, no leading slash, no backslash, colon, control character or any of `< > " | ? *`, no part that
-   ends in a dot or space or is a device name such as `CON`, and no two paths that differ only in letter case.
+   ends in a dot or space or is a Windows device name with or without an extension (`CON`, `CON.js`), and no two
+   entries with the same path in any letter case.
 3. Exactly one `*.ograf.json` directly in the top folder. It is JSON with these members:
 
    | Member | Rule |
@@ -55,15 +56,20 @@ loads one only after its bytes match the lineup and every check below passes.
    | `v_piraiders.package` | `1` |
    | `v_piraiders.preview`, `v_piraiders.checksums` | the paths of a PNG and of `checksums.json` in the package |
    | `v_piraiders.needs` | a list, each word once, of `schools`, `game`, `standings`, `person` (section 4.4) |
-   | `schema.properties` | the graphic's fields by name |
+   | `customActions` | absent or `[]` |
+   | `schema.properties` | the graphic's fields by name. Each is a `string`, `number`, `integer` or `boolean`, never an object or a list. If it has `v_spx`, that has an `ftype`, which is not `button` or `plugin`: those put the package's own script on the controller page |
+   | a people field (section 4.3) in `schema.properties` | a `string` whose `default` is absent or `""` |
 
    Other OGraf and SPX members may be there. The Engine picks the layer and the output itself and does not take them from the manifest.
 4. `checksums.json` lists every other file in the package and nothing else, each with its path, length in bytes and SHA-256, and all of them match.
 
 The id and version rules exist because the Engine's renderer registers each graphic in the browser as `<id>-v<version>`, and a browser accepts only lower-case
-names. It also registers a name once per page. So **the same `id` and `version` with different bytes is refused**: a new export needs a new `version`.
+names. It also registers a name once per page. So **two packages with
+different bytes whose `<id>-v<version>` is the same are refused** (`version_conflict`): a new export needs a new `version`.
 
 ### 3.2 Who checks
+
+The Scheduler also refuses a package whose file name, manifest name, defaults or dropdown choices match a student on file (section 4.5).
 
 The Scheduler checks all of 3.1 on import and keeps the result per Drive revision (R-176 3.2). The Engine checks all of it again after the length and SHA-256
 match, and only then shows the graphic as Ready. A package still arriving is a wait (R-176 5.3), not a failure.
@@ -105,10 +111,11 @@ A name is sent only when the package's manifest has it as a `string` property. A
 ### 4.2 `typed`: the owner's words
 
 At most 16 names per item. Each name matches `^[A-Za-z][A-Za-z0-9_]{0,63}$` and is a `string` property of the manifest that SPX shows as `textfield`, `textarea` or `dropdown`
-(a property with no `v_spx.ftype` is a `textfield`). It is not a name in 4.1 or a reserved name in 4.3. A dropdown takes only one of its own values.
+(a property with no `v_spx` is a `textfield`). It is not a name in 4.1 or a reserved name in 4.3. A dropdown takes only one of its own values.
 
-Each value is 1 to 500 characters. Line breaks are allowed only in a `textarea`. Other control characters, `<`, `>`, `://` and a leading `data:` are not allowed, so typed text can
-never carry a picture, a file or a link. A name he left blank is not sent and keeps its designed value.
+Each value is 1 to 500 characters. Line breaks are allowed only in a `textarea`. Other control characters, `<`, `>`, `\`, `//` and `data:` are not allowed anywhere, nor is a value that starts
+with `/` or `.` or ends in a file extension for a picture, after spaces are trimmed: `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg`, `.avif` or `.bmp`, in any letter case. So typed text can't point
+at a picture, a file or a link. A name he left blank is not sent and keeps its designed value.
 
 ### 4.3 Names that are never sent
 
@@ -117,23 +124,25 @@ never carry a picture, a file or a link. A name he left blank is not sent and ke
 - **Standings**, kept for a later version: `standings`, `standingsTitle`, `standingsDate`.
 - **`logoFolder`.** The Engine fills it with the address of the logo folder on its own PC, ending in `/`.
 
-One of these in `fields` or `typed` refuses the whole lineup. The Engine sets every people field in a package to `""` until someone types in it at the PC, whatever the design
-holds. What is typed there stays on that PC: never in a report, a log or a diagnostic file.
+One of these in `fields` or `typed` refuses the whole lineup. The Engine sets every people and standings field to `""` until someone types in it at the PC, so a sample never airs as
+a fact. What is typed in a people field stays on that PC: never in a report, a log or a diagnostic file.
 
 ### 4.4 `needs`
 
 | Word | Version 1 |
 |---|---|
 | `schools`, `game` | filled from 4.1 |
-| `standings` | can be lined up; the fields keep their design or are typed at the PC |
+| `standings` | can be lined up; the fields are empty until typed at the PC |
 | `person` | can be lined up; the fields are empty until typed at the PC |
 | any other word | the package is refused, `GRAPHIC_INVALID/unknown_needs` |
 
 ### 4.5 Students
 
 - A lineup is built from Events, Schools, Venues, event types, Sponsors and typed text only. Students, shifts, assignments and crews are never read into one.
-- Before sending, the Scheduler compares each typed value and `eventName` with the students on file: first and last name in either order, and first initial with last name, in any
-  letter case. A match in typed text is refused with a plain reason. A match in `eventName` sends `""`.
+- Before sending, the Scheduler looks for each student on file **anywhere inside** each typed value, all of an item's typed values joined in manifest order, and the Event Name. It looks for
+  first and last name in either order, and first initial with last name, as whole words, ignoring letter case, punctuation and extra spaces or line breaks. A match in typed text is refused with
+  a plain reason. A match in the Event Name sends `""` for `eventName` and for this contract's `displayName` of the event, in the lineup and the graphics catalog. The frozen event catalog
+  is not changed by this.
 - That check knows only the students on file, so it can't recognize every name in free text. The prompt therefore says that a student's name, number or photo does not belong
   there. Opening a field for a person needs the owner's own decision and a new version.
 
@@ -159,14 +168,18 @@ At most 1,048,576 bytes, with the members of `graphics-1-example.json`:
   - `itemKey` is 1 to 200 characters, unique in the lineup, and stays the same while the graphic stays on the game.
   - `output` is `1`, `2` or `3`.
   - `packageKey` names one entry of `packages`, or is `null` when `problem` is set. Exactly one of the two is `null`.
-  - `graphicId`, `graphicVersion`, `displayName` and `needs` copy the package's `id`, `version`, `name` and `needs`. When `problem` is set they are the last known values, or `null`,
-    `null`, the file's name and `[]`.
+  - `graphicId`, `graphicVersion`, `displayName` and `needs` copy the package's `id`, `version`, `name` and `needs`. When `problem` is set they are `null`,
+    `null`, the Library's name for the graphic (`""` if it matches a student) and `[]`.
   - `fields` and `typed` follow section 4, and both are `{}` when `problem` is set.
 - `packages[]`: `packageKey` is `^p[1-9][0-9]?$`, unique and used by at least one item. `originalDriveId` is 10 to 128 characters.
 - A `graphicId` is on a lineup once. A new version takes the old one's place, with the same `itemKey`, position and output.
 
-The Engine trusts only the package it checked. An item whose `graphicId`, `graphicVersion` or `needs` differs from that package, or that fills a name the package does not have, is
-not Ready. The other items are not affected.
+The Engine trusts only the package it checked. What is wrong decides how much is refused:
+
+- **The whole lineup:** anything wrong without opening a package. That is a wrong shape, an unlisted or reserved name, a value that breaks its form, length or characters, or a
+  fingerprint that does not match.
+- **That item only, which is not Ready:** anything that needs its package to see. That is a package that fails 3.1, a `graphicId`, `graphicVersion` or `needs` that differs from it, a name it
+  does not have or that is not of an allowed kind, a dropdown value it does not offer, or a line break outside a `textarea`.
 
 ### 5.3 States and problems
 
@@ -183,7 +196,8 @@ None of these, and no missing file, is ever a Stop.
 An item's `problem` is `null` or `{ "code", "detail" }`:
 
 - `MISSING_FILE`: `no_drive_id`, `trashed`, `no_access`, `not_found`.
-- `GRAPHIC_INVALID`: `not_a_package`, `unknown_package_version`, `checksums_mismatch`, `unsafe_path`, `unknown_needs`, `unsupported_steps`, `version_conflict`, `too_large`.
+- `GRAPHIC_INVALID`: `not_a_package`, `unknown_package_version`, `checksums_mismatch`, `unsafe_path`, `unknown_needs`, `unsupported_steps`, `unsupported_field`, `version_conflict`, `too_large`.
+  `unsupported_field` is a `schema.properties` or `customActions` rule of 3.1.
 
 A lineup's one problem is `{ "code": "LIMIT_EXCEEDED", "detail", "observed", "limit" }`. The details are `items` (50), `total_bytes` (536,870,912, each package counted once) and
 `document_bytes` (1,048,576). An unknown code or detail refuses the lineup.
@@ -205,7 +219,7 @@ Written in the same fenced commit as the event catalog, just after it. At most 5
 
 - Root: `contractVersion` (`piraiders-graphics-catalog/1`), `feedId`, `epoch`, `graphicsCatalogSequence`, `generatedAt`, `schoolYear`, `systems`, `events`.
 - `graphicsCatalogSequence` is its own counter in the same journal and never resets.
-- `systems` is exactly the event catalog's `systems` (`EVENT_CATALOG_2.md` section 2).
+- `systems` has the shape and rules of `systems` in `EVENT_CATALOG_2.md` section 2. It is always here, also while the event catalog is version 1.
 - `events[]`: `eventKey`, `displayName`, `eventDate`, `eligibility`, `timing` as in the event catalog, and `lineups`. An event with no lineup is left out.
 - `lineups[]`: `lineupId`, `systemKey`, `generation`, `generationSequence`, `lineupState`, `lineupPath`, `lineupSha256`, `playbackFingerprint`, `metadataFingerprint`, `itemCount`.
 
@@ -232,7 +246,7 @@ The Engine adds one member to the capabilities file it already writes (`EVENT_CA
 
 - Each list has 1 to 8 entries, each once. `piraiders-graphics/1` stands for the lineup, pointer and catalog of this file.
 - **The Engine writes it only from the version that really plays a graphic from a lineup**, with Play, Update and Stop proven on the renderer page. Update does not reach an OGraf there today.
-- The Scheduler lines graphics up on a system only when every machine paired with it has a valid file with `piraiders-graphics/1`, package `1` and every word the package needs. Otherwise the
+- The Scheduler lines graphics up on a system only when at least one machine is paired with it and every one of them has a valid file with `piraiders-graphics/1`, package `1` and every word the package needs. Otherwise the
   Library says in plain words that the playback PC can't play graphics yet.
 - If a machine stops saying so, the Scheduler publishes no new generation for its systems and leaves what is there.
 
@@ -259,11 +273,11 @@ Checked against the Engine at `b7ef762`: its OGraf import (`addOgrafTemplateToPr
 | Question 5, the bounds | **Accepted**, with three changes. `lineup.json` may be 1 MiB, because 50 items of typed text do not fit in 256 KiB. Typed names are capped at 16 per item. A lineup's packages total at most 512 MiB, as a selection's assets. |
 | Question 6, reports about graphics | **Later**, in their own version. The Engine shows problems on its own screens. |
 | Question 7, `output` on each item and in the fingerprint | **Accepted.** |
-| Section 2, package checks | **Accepted, and tightened:** Windows-safe paths, a plain zip, the `id` and `version` forms, and no reuse of a version for different bytes. |
+| Section 2, package checks | **Accepted, and tightened:** Windows-safe paths, a plain zip, the `id` and `version` forms, no reuse of a version for different bytes, flat fields, and no buttons or plug-ins. |
 | Section 3.2, any other manifest name takes typed text | **Changed.** Typed text moves to its own `typed` object, so `fields` is a closed list and an unlisted name is refused. Typed names and values have their own limits. |
-| Section 3.3 and 7, `person` | **Accepted, and tightened:** the refusal covers any name that looks like a person's field, and the Engine empties those fields until they are typed at the PC. |
+| Section 3.3 and 7, `person` | **Accepted, and tightened:** the refusal covers any name that looks like a person's field, and the Engine empties those fields until they are typed at the PC. Standings fields are emptied too, so sample standings never air. |
 | Section 4.2, `stepCount` | **Dropped from the lineup.** Only one-step packages are taken, because Next moves to the next item in the lineup. |
-| Section 4.3, states and problems | **Accepted**, with `unsupported_steps`, `version_conflict`, `total_bytes` and `document_bytes` added. |
+| Section 4.3, states and problems | **Accepted**, with `unsupported_steps`, `unsupported_field`, `version_conflict`, `total_bytes` and `document_bytes` added. |
 | Section 4.4, a change waits while the game is on the output | **Changed** to the whole game window, the rule for all other media. |
 | Section 5, the graphics catalog | **Accepted**, with `eligibility` added to each event, so a cancelled game is known. |
 | Section 9, reserved names | **Accepted.** |

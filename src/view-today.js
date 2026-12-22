@@ -166,9 +166,11 @@ const NEEDS = {
     return { out: r ? [Object.assign(r, { btn: NEEDS.btn('Open the list', 'retCheckOpen', {}) })] : [], clear: [] };
   },
   /** Everything, through core's one rule (C.needsList). Kept until the data, the month or the year changes. */
+  key() { return [Store.rev, Store.pending.size, UI.nowMonth(), App.viewYear, App.readOnly(), App.SK ? 1 : 0, App.HM ? App.HM.forYear : ''].join('|'); },
+  current() { return !!NEEDS._d && NEEDS._m === App.M && NEEDS._hm === App.HM && NEEDS._k === NEEDS.key(); },
   data() {
-    const M = App.M, key = [Store.rev, Store.pending.size, UI.nowMonth(), App.viewYear, App.readOnly(), App.SK ? 1 : 0, App.HM ? App.HM.forYear : ''].join('|');
-    if (NEEDS._m === M && NEEDS._hm === App.HM && NEEDS._k === key && NEEDS._d) return NEEDS._d;
+    if (NEEDS.current()) return NEEDS._d;
+    const M = App.M, key = NEEDS.key();
     NEEDS._tripN = 0;
     const month = UI.nowMonth(), today = M.now.slice(0, 10), parts = [NEEDS.crew(), NEEDS.hire(), NEEDS.ind(), NEEDS.hours(), NEEDS.inv(), NEEDS.sendWait(today), NEEDS.machines(), NEEDS.retired()];
     const L = C.todoList(M, { month, SK: App.SK, trips: FT.all(), HM: App.HM, hiringFacts: C.hiringFacts(Store.work, App.HM) });
@@ -178,12 +180,38 @@ const NEEDS = {
     NEEDS._d = { list, clear: parts.reduce((a, p) => a.concat(p.clear), []), month, today, trips: NEEDS._tripN || 0, hidden: parts[0].hidden || [] };
     return NEEDS._d;
   },
+  /** An edit shows first and what needs you follows a moment later: while run() draws, the top bar's counts, the side menu's and the
+   * strip stay as they were, unless the edit came from the strip itself or the screen lists what needs you (Today: worked out already). */
+  later(run) {
+    const a = document.activeElement;
+    NEEDS._keep = a && a.closest && a.closest('[data-need-strip]') ? null : NEEDS._d; NEEDS._stale = false;
+    try { return run(); } finally {
+      NEEDS._keep = null;
+      if (NEEDS._stale) { clearTimeout(NEEDS._soon); NEEDS._soon = setTimeout(NEEDS.catchUp, 30); }
+    }
+  },
+  /** The counts and the strip now; each is drawn again only when it changed. */
+  catchUp() {
+    if (!App.M) return;
+    if (UI.pointerDown) { NEEDS._soon = setTimeout(NEEDS.catchUp, 120); return; }  // never swap a button while it is being pressed
+    const was = NEEDS._shown, D = NEEDS.data(), sum = d => JSON.stringify([d.trips, d.list.count, d.list.byWs]);
+    if (!was || sum(was) !== sum(D)) UI.renderMast();
+    const ws = NEEDS.wsOfTab(App.ui.tab), old = NEEDS._strip; if (!ws || App.ui.mode === 'home' || !old || old.ws !== ws) return;
+    const html = NEEDS.strip(ws); if (html === old.html) return;
+    const el = $('#main [data-need-strip]');
+    if (el && html && !el.contains(document.activeElement)) el.outerHTML = html; else UI.render();
+  },
+  /** What the counts are read from: the last ones while an edit is being drawn (later). */
+  forCount() {
+    if (NEEDS._keep && !NEEDS.current()) { NEEDS._stale = true; return (NEEDS._shown = NEEDS._keep); }
+    return NEEDS.data();
+  },
   /** The count on Today, a strip and a workspace button (the same rule everywhere). */
-  count(ws) { try { const L = NEEDS.data().list; return ws ? L.byWs[ws] || 0 : L.count; } catch (e) { return 0; } },
+  count(ws) { try { const L = NEEDS.forCount().list; return ws ? L.byWs[ws] || 0 : L.count; } catch (e) { return 0; } },
   row(id) { return NEEDS.data().list.rows.find(r => r.id === id) || null; },
   /** 2.103.0 (R-121 part 2, 2581): Field trips' count (the side menu, its tab): requests in the next days that still need a form, the
    * same number as Today's Field trip forms row. */
-  tripCount() { try { return NEEDS.data().trips || 0; } catch (e) { return 0; } },
+  tripCount() { try { return NEEDS.forCount().trips || 0; } catch (e) { return 0; } },
   /** A red count, grey on the place you're in (2.95.3, 2449). */
   badge(n, on) { return n ? '<span class="badge' + (on ? ' quiet' : '') + '" aria-label="' + esc(plural(n, 'thing') + ' need you') + '">' + n + '</span>' : ''; },
   /* ---- A To-do item's buttons */
@@ -325,6 +353,11 @@ const NEEDS = {
   },
   /** A workspace's strip, under its first tab's title (decision 2234). Nothing when nothing needs you there. */
   strip(ws) {
+    if (NEEDS._keep && !NEEDS.current() && NEEDS._strip && NEEDS._strip.ws === ws) { NEEDS._stale = true; return NEEDS._strip.html; }
+    const html = NEEDS.stripHtml(ws); NEEDS._strip = { ws, html };
+    return html;
+  },
+  stripHtml(ws) {
     const L = NEEDS.data().list, rows = L.open.filter(r => r.ws === ws); if (!rows.length) return '';
     const n = C.prefOptions(App.M.settings).needsLines, top = rows.slice(0, n), more = rows.length - top.length, one = top.length === 1;
     const go = '<button class="btn sm ghost" data-act="go" data-tab="home" data-to="[data-needs-list]">' + (more > 0 ? '+' + more + ' more on Today' : 'All on Today') + '</button>';

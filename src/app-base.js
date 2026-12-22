@@ -725,7 +725,7 @@ const App = {
   changed(opts) {
     this.rebuild(); this.persistUI(); this.saveDraft();
     AUTO.edited();  // R-132: the wait starts again
-    if (!(opts && opts.noRender)) UI.render();
+    if (!(opts && opts.noRender)) NEEDS.later(() => UI.render());
   },
   saveDraft() {
     let p = Store.pendingList().map(c => { const g = Store.groupOf(c); return g ? Object.assign({}, c, { group: g }) : c; });  // 2.101.2 (B-02): an import's label rides the draft

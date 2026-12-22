@@ -22,8 +22,11 @@ const MFOLD = {
   /** The Drive IDs the server looks up (Core.mediaFolderIds: the Active School Year's, whatever year the masthead shows), leaving out rows
    * not saved yet: the server can't know them, so they are asked about once the save lands (its redraw calls map()). */
   ids() {
-    const P = (typeof Store !== 'undefined' && Store.pending) || new Map();
-    return App.M ? C.mediaFolderIds(App.M, { skip: r => P.has('Event Files\u0001' + String(r['File Key'] || '')) }) : [];
+    const P = (typeof Store !== 'undefined' && Store.pending) || new Map(), I = MFOLD._ids;
+    if (I && I.M === App.M && I.P === P && I.n === P.size && I.rev === Store.rev) return I.list;  // once per change: a redraw asks for every row
+    const list = App.M ? C.mediaFolderIds(App.M, { skip: r => P.has('Event Files\u0001' + String(r['File Key'] || '')) }) : [];
+    MFOLD._ids = { M: App.M, P, n: P.size, rev: Store.rev, list };
+    return list;
   },
   /** The ones never asked about and not in the map: files an import or Add… added since the last ask. */
   fresh() { const F = (App.tmp.mediaFolders || {}).folders || {}; return MFOLD.ids().filter(id => !MFOLD.asked[id] && !Object.prototype.hasOwnProperty.call(F, id)); },
@@ -345,8 +348,10 @@ const LIB = {
     if (!x.games.length) return '<span class="muted">' + esc(x.loose ? 'Not on a game yet' : '') + '</span>';
     if (x.games.length === 1) { const g = x.games[0]; return '<span class="lib-g1">' + esc((g.date ? C.fmtDate(g.date, { weekday: false }) + ' · ' : '') + g.name) + '</span>'; }
     const st = x.strip || [], on = st.filter(s => s.on).length;
-    const dots = st.length ? '<span class="lib-strip" data-lib-strip role="img" aria-label="' + esc('Plays on ' + on + ' of ' + plural(st.length, 'game') + ' of its kind this year') + '">' + st.map(s => '<span class="lib-dot' + (s.on ? ' on' : '') + (s.key === here ? ' ring' : '') + (s.past ? ' past' : '') + '" data-dot="' + esc(s.key) + '" style="--dc:' + esc(s.color) + '" title="' + esc((s.date ? C.fmtDate(s.date, { weekday: false }) + ' · ' : '') + s.name + (s.on ? '' : ' (not on it)')) + '"></span>').join('') + '</span>' : '';
-    return '<button class="linkish lib-gn' + (dots ? ' lib-gs' : '') + '" data-act="libGames" data-id="' + esc(x.id) + '" data-fid="lib-' + esc(x.key) + '-games" aria-haspopup="true">' + dots + '<span class="lib-gw">on ' + esc(x.games.length) + ' games ▾</span></button>';
+    // Strips off screen aren't laid out until you scroll to them; the height given is the one they get (18 dots a line).
+    const calm = here ? '' : ' style="contain-intrinsic-size:auto ' + (Math.min(st.length, 18) * 12 - 4) + 'px auto ' + (Math.ceil(st.length / 18) * 12 - 4) + 'px"';
+    const dots = st.length ? '<span class="lib-strip"' + calm + ' data-lib-strip role="img" aria-label="' + esc('Plays on ' + on + ' of ' + plural(st.length, 'game') + ' of its kind this year') + '">' + st.map(s => '<span class="lib-dot' + (s.on ? ' on' : '') + (s.key === here ? ' ring' : '') + (s.past ? ' past' : '') + '" data-dot="' + esc(s.key) + '" style="--dc:' + esc(s.color) + '" title="' + esc((s.date ? C.fmtDate(s.date, { weekday: false }) + ' · ' : '') + s.name + (s.on ? '' : ' (not on it)')) + '"></span>').join('') + '</span>' : '';
+    return '<button class="linkish lib-gn' + (dots ? ' lib-gs' + (here ? '' : ' lib-calm') : '') + '" data-act="libGames" data-id="' + esc(x.id) + '" data-fid="lib-' + esc(x.key) + '-games" aria-haspopup="true">' + dots + '<span class="lib-gw">on ' + esc(x.games.length) + ' games ▾</span></button>';
   },
   /** Under a game's (or a place's) group, a row's buttons act on that game's copy of the file (bug-check: not the file's next game elsewhere). */
   inGroup(x, g) {
@@ -395,6 +400,7 @@ const LIB = {
   /** The ticked rows: [{ k (the File Key ticked), x (its Library row) }]. */
   tickedRows() {
     const t = App.tmp.libTicks || {}, out = [];
+    if (!Object.keys(t).some(k => t[k])) return out;
     C.libraryFiles(App.M, { made: !!App.ui.libMade }).rows.forEach(x => { if (!LIB.tickable(x)) return; const k = [LIB.tickKey(x)].concat(x.games.map(g => g.row)).find(k => k && t[k]); if (k) out.push({ k, x }); });
     return out;
   },

@@ -1,5 +1,7 @@
 # His own graphics on the playback PC: `piraiders-graphics/1`, draft 0.2 (the Scheduler's proposal)
 
+> **Answered December 22, 2026.** Agreed with changes as version 1.0 in [GRAPHICS_1.md](GRAPHICS_1.md). Build from that file. This draft is kept unedited below.
+
 Written Dec 4, 2026 for Scheduler row Q-080 and Engine row Q-093, against Scheduler 2.234.0 and the Engine at `a969400`. **Draft 0.2**
 (Dec 11, Scheduler row Q-108, Engine row Q-142): each lineup item carries its NDI output, 1, 2 or 3 (sections 4.2 and 4.4;
 `Q-108-outputs.md`). The Engine had no proposal of its own in its `docs/` yet, so this is the Scheduler's, for the Engine to answer.

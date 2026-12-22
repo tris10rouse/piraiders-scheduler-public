@@ -842,20 +842,20 @@ Object.assign(Act, {
   bdLogoZipGo(el) { return Act.bdLogoZip(el, true); },
   bdLogoZipFill() { UI.closeModal(); UI.goTo({ tab: 'e-schools', ui: { schShow: 'needs', schPick: '', schChip: 'all' } }); },
   async bdZip(el) {
-    const logos = el.dataset.logos || '';  // Q-043: a board's logos
-    if (logos) { const bd = (App.M.boards || []).find(b => b.key === logos); if (!bd) return; }
+    const all = !!el.dataset.alllogos, logos = el.dataset.logos || (all ? 'all' : '');  // Q-043: a board's logos; all: every school's (Library › Schools)
+    if (logos && !all) { const bd = (App.M.boards || []).find(b => b.key === logos); if (!bd) return; }
     const sport = logos ? '' : el.dataset.sport || '', ev = sport || logos ? null : App.M.eventByKey[el.dataset.event]; if (!ev && !sport && !logos) return;  // Q-014: a sport's set
     const unsaved = logos ? /^(Schools|Events|Boards)\u0001/ : /^(Event Files|Events|Boards|Board Buttons)\u0001/;  // Q-043: the logos zip reads Library › Schools
     if ([...Store.pending.keys()].some(k => unsaved.test(k))) { UI.toast('Save first: the zip is made from what’s saved.', 'err', 7000); return; }
     if (App.tmp.bdZipBusy) return; App.tmp.bdZipBusy = true;
     const busy = UI.toast('Making the zip in Google Drive…', '', 120000);
-    let r; try { r = await Api.boardZip(logos ? { logos } : sport ? { sport } : { event: ev.key, button: el.dataset.button || '', system: el.dataset.system || '' }); } catch (e) { App.tmp.bdZipBusy = false; if (busy) busy.remove(); UI.toast(String((e && e.message) || e), 'err', 10000); return; }
+    let r; try { r = await Api.boardZip(all ? { allLogos: true } : logos ? { logos } : sport ? { sport } : { event: ev.key, button: el.dataset.button || '', system: el.dataset.system || '' }); } catch (e) { App.tmp.bdZipBusy = false; if (busy) busy.remove(); UI.toast(String((e && e.message) || e), 'err', 10000); return; }
     App.tmp.bdZipBusy = false; if (busy) busy.remove();
     const parts = (r && r.parts) || [], sk = (r && r.skipped) || [], notes = (r && r.notes) || [];
-    const where = logos ? C.boardLogoWhere(C.boardLogos(App.M, logos)) : '', eng = App.M.boardByKey[el.dataset.system];  // Q-172 step 2: an Engine has no Daktronics buttons
+    const where = logos && !all ? C.boardLogoWhere(C.boardLogos(App.M, logos)) : '', eng = App.M.boardByKey[el.dataset.system];  // Q-172 step 2: an Engine has no Daktronics buttons
     const ndi = eng && eng.kind === 'NDI Playback Engine' ? eng.name : '';
-    UI.modal('<div class="modal-h"><div class="modal-t">Download for the board' + (logos ? ' › Logos' : '') + '</div><button class="icon-btn" data-act="closeModal" aria-label="Close">' + icon('x') + '</button></div><div class="modal-b stack" data-bd-zipwin>' +
-      (logos ? '<p style="margin:0" data-bd-zip-logos>' + esc(plural(r.files || 0, 'logo')) + ', named by their Shorthand codes in one Logos folder (ROW.png), as saved. Copy the zip to the board’s computer, unzip, put the logos in ' + esc(where) + ', then tick In the folder for each school on the Logos part.</p>' : '') +
+    UI.modal('<div class="modal-h"><div class="modal-t">' + (all ? 'Download all logos' : 'Download for the board' + (logos ? ' › Logos' : '')) + '</div><button class="icon-btn" data-act="closeModal" aria-label="Close">' + icon('x') + '</button></div><div class="modal-b stack" data-bd-zipwin>' +
+      (all ? '<p style="margin:0" data-bd-zip-logos>' + esc(plural(r.files || 0, 'logo')) + ', named by their Shorthand codes in one Logos folder (ROW.png; a girls’ logo is ROW-girls.png)' + (parts.length > 1 ? ', in ' + parts.length + ' zips' : '') + '.</p>' : logos ? '<p style="margin:0" data-bd-zip-logos>' + esc(plural(r.files || 0, 'logo')) + ', named by their Shorthand codes in one Logos folder (ROW.png), as saved. Copy the zip to the board’s computer, unzip, put the logos in ' + esc(where) + ', then tick In the folder for each school on the Logos part.</p>' : '') +
       (logos ? '' : '<p style="margin:0">' + esc(plural(r.files || 0, 'file')) + ', named in play order' + (parts.length > 1 ? ', in ' + parts.length + ' zips (Google holds up to 45 MB in one)' : '') + '. Copy the zip' + (parts.length > 1 ? 's' : '') + (ndi ? ' to ' + esc(ndi) + '’s computer, unzip, load each file, then ' : ' to the Daktronics computer, unzip, load each file on its Daktronics button, then ') + (sport ? 'mark the set loaded' : 'tick Loaded') + ' here.</p>') +
       parts.map(p => p.url ? '<p style="margin:0"><a class="btn primary" href="' + esc(p.url) + '" target="_blank" rel="noopener" data-bd-zip-link>' + icon('down', 'ico-sm') + 'Download ' + esc(p.name) + '</a></p>'
         : '<div data-bd-zip-names><b>' + esc(p.name) + '</b><ol class="muted" style="margin:4px 0 0;padding-left:16px">' + (p.names || []).map(n => '<li>' + esc(n) + '</li>').join('') + '</ol></div>').join('') +

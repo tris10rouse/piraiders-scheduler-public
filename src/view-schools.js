@@ -62,13 +62,15 @@ const SCH = {
     return '<section class="panel" data-sc-section><div class="panel-b stack" style="gap:8px"><div class="row" style="gap:8px;flex-wrap:wrap"><b>' + esc(plural(all.length, 'school')) + '</b><span class="grow"></span>' + btns('') + (noFind ? '' : FIND.box('schools', 'a school')) + '</div>' + body + btns('-2') +
       '<div class="note" style="font-size:13px"><b>Shorthand</b> is the school’s logo code on the Daktronics scoreboard. <b>Also called</b> is how a schedule may spell it (Flower Mound, Pearce, High): a game’s opponent matches a school only by its whole name or one of these, so Garland never matches North Garland. The print lists every school with a mascot and a Shorthand, A to Z, on half a Letter page (print 2 per sheet, landscape).</div></div></section>';
   },
-  /** Add a school…, Paste rows…, Import logos from Drive…, Find logos online…, Reload logos (n: '' on top, '-2' under the list). */
+  /** Add a school…, Paste rows…, Import logos from Drive…, Find logos online…, Reload logos, Organize logos…, Download all logos (n: '' on top, '-2' under the list). */
   btns(n) {
     const M = App.M, ro = App.readOnly();
     return ro ? '' : '<span class="sc-btns' + (n ? ' sc-foot' : ' sc-top') + '"><button class="btn sm" data-act="scAdd" data-fid="sc-add' + esc(n) + '">' + icon('plus', 'ico-sm') + 'Add a school…</button><button class="btn sm" data-act="scPaste" data-fid="sc-paste' + esc(n) + '">Paste rows…</button>' +
       '<button class="btn sm" data-act="scLogoImport" data-fid="sc-logo-import' + esc(n) + '" title="Link each school to its logo in your Drive folder: pictures named by the Shorthand (HEB.png) or the school (Royse City Logo.png), checked before anything links">' + icon('drive', 'ico-sm') + 'Import logos from Drive…</button>' +
       '<button class="btn sm" data-act="lfOpen" data-fid="lf-open' + esc(n) + '" title="Look for each school’s logo online: the Texas HS Logo Project first, then the school’s own sites. The most it can cost shows before it starts.">' + icon('search', 'ico-sm') + 'Find logos online…</button>' +
-      (M.schools.some(s => (C.schoolLogo(s) || {}).id) ? '<button class="btn sm" data-act="scLogoReload" data-fid="sc-logo-reload' + esc(n) + '" title="Read every school’s logo from Drive again now. The app keeps the pictures in this browser and checks Drive for changed ones every 6 hours.">' + icon('refresh', 'ico-sm') + 'Reload logos</button>' : '') + '</span>';  // on a phone they sit under the list (5-second test)
+      (M.schools.some(s => (C.schoolLogo(s) || {}).id) ? '<button class="btn sm" data-act="scLogoReload" data-fid="sc-logo-reload' + esc(n) + '" title="Read every school’s logo from Drive again now. The app keeps the pictures in this browser and checks Drive for changed ones every 6 hours.">' + icon('refresh', 'ico-sm') + 'Reload logos</button>' : '') +
+      (M.schools.some(s => C.schoolLogo(s) || C.girlsLogo(s)) ? '<button class="btn sm" data-act="loOpen" data-fid="lo-open' + esc(n) + '" title="Put every school’s logo in one Drive folder, named by its school, mascot and Shorthand. You see the list before anything moves.">' + icon('drive', 'ico-sm') + 'Organize logos…</button>' +
+        '<button class="btn sm" data-act="loZip" data-fid="lo-zip' + esc(n) + '" title="One zip of every school’s logo, named by its Shorthand (HEB.png)">' + icon('down', 'ico-sm') + 'Download all logos</button>' : '') + LORG.link() + '</span>';  // on a phone they sit under the list (5-second test)
   },
   /** R-158 part 3a: what the print is for: the picked board or sport, else every school. */
   printFor() {
@@ -956,6 +958,83 @@ Object.assign(Act, {
   }
 });
 ['lfOpen', 'lfGo', 'lfOver', 'lfFirst', 'lfNewer', 'lfNewerUse', 'lfNewerKeep', 'lfYes', 'lfNo', 'lfUndo', 'lfSeen', 'lfUndoNight'].forEach(a => EDIT_ACTS.add(a));
+
+/* Organize logos… (asked for Dec 16): every school's logo in the app's Logos folder in Drive, named by its school, mascot and Shorthand; the
+ * other files of the logo folders he ticks go to its To organize folder. The window lists it all first; Undo puts the last run back. The rules
+ * are in core (logoFilePlan); the server moves (Api.logoOrganize). Download all logos is a zip named by Shorthand (Api.boardZip). */
+const LORG = {
+  /** The Logos folder's link, once the app has organized it. */
+  link() {
+    const f = C.logoFilingRead(App.M.settings); if (!f || !f.folder) return '';
+    return '<a class="btn sm" href="https://drive.google.com/drive/folders/' + esc(f.folder) + '" target="_blank" rel="noopener noreferrer" data-lo-link>Logos folder ↗</a>';
+  },
+  async saved() { if (Store.pending.size) await App.save(); return !Store.pending.size; },
+  async open() {
+    if (App.readOnly() || !(await this.saved())) return;
+    const t = App.tmp.lo = { res: null, on: {} };
+    this.draw();
+    let r; try { r = await Api.logoOrganize({}); } catch (e) { r = { error: String(e.message || e) }; }
+    if (App.tmp.lo !== t) return;
+    this.got(r); this.draw();
+  },
+  got(r) { const t = App.tmp.lo; t.res = r; t.on = {}; ((r.plan || {}).folders || []).forEach(d => { t.on[d.id] = d.on; }); },
+  count() { const t = App.tmp.lo, P = t.res && t.res.plan; return P ? P.logos.length + P.folders.filter(d => t.on[d.id]).reduce((n, d) => n + d.files.length, 0) : 0; },
+  draw() {
+    const t = App.tmp.lo; if (!t) return;
+    const r = t.res, P = r && r.plan, n = this.count(), names = (l, f) => '<ul class="muted" style="margin:4px 0 0;padding-left:16px;max-height:240px;overflow:auto">' + l.map(x => '<li>' + f(x) + '</li>').join('') + '</ul>';
+    let body;
+    if (!r) body = BUSY.line('Looking at your logo folders in Drive…', 'data-lo-wait');
+    else if (r.error) body = '<div class="note bad" data-lo-err>' + esc(r.error) + '</div>';
+    else body = (r.message ? '<div class="note" data-lo-done>' + esc(r.message) + '</div>' : '') +
+      '<div>Every school’s logo goes in <b>' + esc(r.folder.where) + '</b>' + (r.folder.url ? ' (<a href="' + esc(r.folder.url) + '" target="_blank" rel="noopener noreferrer">open in Drive ↗</a>)' : '') + ', named by its school, mascot and Shorthand. Nothing is deleted, and links to the files keep working.</div>' +
+      '<div data-lo-logos><b>' + esc(P.logos.length ? plural(P.logos.length, 'logo') + ' to move or rename' : 'Every logo is in place') + '</b>' + (P.right && P.logos.length ? '<span class="muted"> · ' + P.right + ' already in place</span>' : '') +
+        (P.logos.length ? '<details><summary>Show the new names</summary>' + names(P.logos, x => esc(x.old) + ' → ' + esc(x.to)) + '</details>' : '') + '</div>' +
+      (P.folders.length ? '<fieldset class="lf-group" data-lo-others><legend><b>Files that aren’t a school’s logo</b></legend><div class="muted">Tick a folder to move its files into ' + esc(r.folder.name + ' › ' + C.LOGO_ORG_NAME) + '. Leave a folder unticked if a graphics project uses its files.</div>' +
+        P.folders.map(d => '<div><label class="check"><input type="checkbox" data-change="loTick" data-id="' + esc(d.id) + '" data-fid="lo-' + esc(d.id) + '"' + (t.on[d.id] ? ' checked' : '') + '><span>' + esc(d.name) + ' <span class="muted">· ' + esc(plural(d.files.length, 'file')) + '</span></span></label><details><summary>Show the files</summary>' + names(d.files, x => esc(x.name)) + '</details></div>').join('') + '</fieldset>' : '') +
+      (r.shared ? '<div class="note warn" data-lo-shared>Your Logos folder is shared with someone, so only logos move into it. Files that aren’t a school’s logo stay where they are.</div>' : '') +
+      (P.links.length ? '<div class="muted" data-lo-links>On a web link, so there’s no file to move: ' + esc(P.links.join(', ')) + '.</div>' : '') +
+      (P.stays.length ? '<details data-lo-stays><summary>' + esc(plural(P.stays.length, 'file')) + ' will stay where ' + (P.stays.length === 1 ? 'it is' : 'they are') + '</summary>' + names(P.stays, x => esc(x.name + ': ' + x.why)) + '</details>' : '') +
+      (r.more ? '<div class="muted">' + esc(plural(r.more, 'more file')) + ' not read yet. Organize again after this.</div>' : '');
+    UI.modal('<div class="modal-h"><div class="modal-t">Organize logos</div><button class="icon-btn" data-act="closeModal" aria-label="Close">' + icon('x') + '</button></div><div class="modal-b stack" data-lo-win>' + body + '</div>' +
+      '<div class="modal-f">' + (r && r.undo ? '<button class="btn" data-act="loUndo" data-fid="lo-undo">Undo the last run (' + esc(plural(r.undo.count, 'file')) + ')</button>' : '') + '<span class="grow"></span><button class="btn" data-act="closeModal">' + (r && !n ? 'Close' : 'Cancel') + '</button>' +
+      (r && !r.error && !n ? '' : '<button class="btn primary" data-act="loGo" data-fid="lo-go"' + (n ? '' : ' disabled') + '>' + (n ? 'Organize ' + esc(plural(n, 'file')) : 'Organize') + '</button>') + '</div>', { wide: true, tag: 'lo' });
+  },
+  /** Move or Undo: the server works in turns of a few minutes, so the page calls until none are left. */
+  async run(p, words) {
+    const t = App.tmp.lo; if (!t || t.busy || App.readOnly()) return;
+    if (!(await this.saved())) return;
+    t.busy = true;
+    UI.modal('<div class="modal-h"><div class="modal-t">Organize logos</div></div><div class="modal-b stack" data-lo-win>' + BUSY.line(words, 'data-lo-busy') + '<div class="muted">This can take a few minutes. Keep this page open.</div></div>', { sticky: true, tag: 'lo-run' });
+    let r, done = 0;
+    try { do { r = await Api.logoOrganize(Object.assign({ year: App.viewYear }, p)); done += r.moved; } while (r.left && r.moved); if (r.left) r.error = 'Drive stopped answering after ' + plural(done, 'file') + '. Open Organize logos… again to carry on.'; }
+    catch (e) { r = { error: String(e.message || e) + (done ? ' ' + plural(done, 'file') + ' had moved already.' : '') }; }
+    t.busy = false;
+    if (r.db) { const dropped = Store.rebase(r.db, r.revision); App.rebuild(); if (dropped.length) UI.conflictDialog([], dropped); }
+    this.got(r); if (UI.modalIs('lo-run')) { UI.closeModal(); UI.render(); this.draw(); } else UI.render();
+  },
+  /** Download all logos: a window names the schools left out first, as Download for the board › Logos does. */
+  zip(anyway) {
+    const Z = C.schoolLogoZipList(App.M);
+    if (!Z.files.length) { UI.toast('Nothing to download yet. ' + C.boardLogoMissingText(Z.missing).join(' '), 'err', 10000); return; }
+    if (Z.missing.length && anyway !== true) {
+      UI.modal('<div class="modal-h"><div class="modal-t">Download all logos</div><button class="icon-btn" data-act="closeModal" aria-label="Close">' + icon('x') + '</button></div>' +
+        '<div class="modal-b stack" data-lo-zip-check><div class="note warn">' + C.boardLogoMissingText(Z.missing).map(x => '<div>' + esc(x) + '</div>').join('') + '</div><div>The zip will have the other ' + esc(plural(Z.files.length, 'logo')) + '.</div></div>' +
+        '<div class="modal-f"><button class="btn" data-act="bdLogoZipFill" data-fid="lo-zip-fix">Fill them in</button><span class="grow"></span><button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="loZipGo" data-fid="lo-zip-go">Download ' + esc(plural(Z.files.length, 'logo')) + '</button></div>');
+      return;
+    }
+    UI.closeModal();
+    return Act.bdZip({ dataset: { alllogos: '1' } });
+  }
+};
+Object.assign(Act, {
+  loOpen() { return LORG.open(); },
+  loTick(el) { const t = App.tmp.lo; if (!t) return; t.on[el.dataset.id] = !!el.checked; const n = LORG.count(), b = $('#overlay [data-fid="lo-go"]'); if (!b) { LORG.draw(); const f = $('#overlay [data-fid="lo-' + cssv(el.dataset.id) + '"]'); if (f) f.focus(); return; } b.disabled = !n; b.textContent = n ? 'Organize ' + plural(n, 'file') : 'Organize'; },
+  loGo() { const t = App.tmp.lo; if (t) return LORG.run({ move: true, folders: Object.keys(t.on).filter(id => t.on[id]) }, 'Organizing your logos in Drive…'); },
+  loUndo() { return LORG.run({ undo: true }, 'Putting the files back…'); },
+  loZip() { return LORG.zip(); },
+  loZipGo() { return LORG.zip(true); }
+});
+['loOpen', 'loGo', 'loUndo'].forEach(a => EDIT_ACTS.add(a));
 
 /* R-158 part 2 (row 9o; decisions 3074, 3076, 3077): Clean up names with Claude… on Library › Schools. One window: what goes and about what it
  * costs (nothing sent until Ask Claude), then the check list in groups (Fix the name · Merge into the school you already have · Fill a blank

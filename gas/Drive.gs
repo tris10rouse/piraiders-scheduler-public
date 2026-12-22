@@ -596,11 +596,13 @@ function boardZipFolder_(ev, S, year) {
   return mplace || gameFolder_({ date: String(ev['Event Date'] || ''), name: String(ev['Event Name'] || '') }, year, S);
 }
 /** p: { event, button? (a button's key), system? (only what that playback system loads) } or { sport (a sport's id: its set, Q-014) } or { logos (a board's key: its logos, Q-043) }.
+ * or { allLogos: true } (every school's logo by its Shorthand).
  * → { parts: [{ name, id, url (downloads it), open (Drive) }], files, skipped: [{ name, why, url? }], where } (logos: also notes: [{ name, why }]). */
 function apiBoardZip(p) {
   ownerOnly_(); p = p || {};
   var db = dbReadAll_(), S = Core.settingsMap(db), year = String(S['Active School Year'] || '');
   var M = Core.buildModel(db, { year: year, now: dbNow_().slice(0, 16) });
+  if (p.allLogos) return boardLogoZip_(M, S, year, '', Core.schoolLogoZipList(M));  // Library › Schools › Download all logos
   if (p.logos) return boardLogoZip_(M, S, year, String(p.logos));  // Q-043: Download for the board › Logos
   var sp = p.sport ? Core.boardSportById(M, p.sport) : null, ev = null, w = null, b = null, list;  // Q-014: a sport's set (the Media Router)
   if (p.sport) {
@@ -696,9 +698,9 @@ function boardLogoBlob_(x) {
   return { blob: png.setName(x.file), note: 'was a ' + BOARD_LOGO_TO_PNG_[mime] + ', turned into a PNG with no see-through background: check it on the board' };
 }
 /** apiBoardZip's { logos }: the board's logos zip. → as apiBoardZip, with notes: [{ name (ROW.png), why }] for the logos turned into PNGs. */
-function boardLogoZip_(M, S, year, boardKey) {
-  var Z = Core.boardLogoZipList(M, boardKey);
-  if (!Z.board) throw new Error('That board isn’t in Settings › General › Playback Systems any more. Save, then try again.');
+function boardLogoZip_(M, S, year, boardKey, all) {
+  var Z = all || Core.boardLogoZipList(M, boardKey);
+  if (!Z.board && !all) throw new Error('That board isn’t in Settings › General › Playback Systems any more. Save, then try again.');
   var skipped = Z.missing.map(function (m) { return { name: m.name, why: m.why }; }), notes = [], items = [];
   Z.files.forEach(function (x) {
     var got = boardLogoBlob_(x);
@@ -707,7 +709,7 @@ function boardLogoZip_(M, S, year, boardKey) {
     var n = 0; try { n = got.blob.getBytes().length; } catch (e) { n = 0; }
     items.push({ name: x.file, size: n, blob: function () { return got.blob; } });
   });
-  if (!items.length) throw new Error(skipped.length ? 'Nothing to zip: ' + skipped.map(function (s) { return s.name + ': ' + s.why; }).join('; ') + '.' : 'There are no opponents on ' + Z.board.name + '’s Logos part yet.');
+  if (!items.length) throw new Error(skipped.length ? 'Nothing to zip: ' + skipped.map(function (s) { return s.name + ': ' + s.why; }).join('; ') + '.' : all ? 'No school has a logo yet.' : 'There are no opponents on ' + Z.board.name + '’s Logos part yet.');
   var place = mediaFolder_(year, S);
   return { parts: boardZipWrite_(place, Core.boardLogoZipName(M, Z), items), files: items.length, skipped: skipped, notes: notes, where: place.where, logos: true };
 }

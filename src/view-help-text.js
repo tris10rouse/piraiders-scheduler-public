@@ -173,6 +173,8 @@ Object.assign(HELP_TEXT, {
       ['Needs work', 'The schools still missing a logo, a Shorthand code or a mascot, soonest game first, each with its one fix.'],
       ['The warning strip', 'Schools on this season’s games that aren’t on the list (Add them brings them in with a blank Mascot and Shorthand), and schools the print would leave off (Fill them in).'],
       ['Adding schools and logos', 'Under A to Z: Add a school…, Paste rows… (School, Mascot, Shorthand a line), Import logos from Drive… and Find logos online…, which says the most it can cost before it starts.'],
+      ['Organize logos…', 'Puts every school’s logo in one Drive folder, named by its school, mascot and Shorthand, and moves the other files of the logo folders you tick into its To organize folder. You see the list first, nothing is deleted, and Undo puts the last run back. Logos folder ↗ then opens it.'],
+      ['Download all logos', 'One zip of every school’s logo, named by its Shorthand (HEB.png).'],
       ['Clean up names with Claude…', 'Claude suggests fixes to imported names, schools on the list twice, and mascots and Shorthand codes to try. You tick what to change.']
     ],
     main: 'Print for the scoreboard (or for the board or sport you picked) prints half a Letter page for the operators: School, Mascot and Shorthand, A to Z. The dropdown beside it picks one venue’s scoreboard (only the schools of the games there), a sport, or Every school. If schools are missing something, a window names the ones left off first.',

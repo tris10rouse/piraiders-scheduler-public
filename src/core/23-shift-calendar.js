@@ -1,11 +1,11 @@
 /* PiRaiders Core, part 23: shifts on students' own calendars, and the day-before reminder. One piece of the Core module: tools/build.js glues src/core/NN-*.js in name order into dist/core.js and Core.gs (see src/core/README.md). */
   /* ------------------------------------------------------------------ shifts on students' calendars
-   * Settings › Crews › Shifts on calendars. Both parts are off until you turn them on. Each student on a posted shift gets one Google
-   * Calendar invitation for it, on your calendar with the student as the only guest. The events carry the shift and the student as private
+   * Settings › Crews › Shifts on calendars. Both parts are off until you turn them on. Each student on a posted shift, or holding an offered
+   * Independent game, gets one Google Calendar invitation for it, on your calendar with the student as the only guest. The events carry the shift and the student as private
    * properties, so Google's own list says what is out there: nothing about them is kept in the Sheet. Google never lets an organizer set a
-   * guest's alerts, so the day-before reminder is an email. Plans name students by key; the server resolves addresses. */
+   * guest's alerts, so the day-before reminder is an email (crew shifts only: filmers have the Filmer reminders). Plans name students by key; the server resolves addresses. */
   var SHIFT_CAL_KEYS = ['Shift Calendar', 'Shift Calendar ID', 'Shift Reminder', 'Shift Reminder Hour'];
-  var SHIFT_CAL_SWEEP = 20;
+  var SHIFT_CAL_SWEEP = 20, SHIFT_CAL_GAME = 'game:';  // the start of an Independent game's key
   function shiftCalOptions(S) {
     S = S || {};
     var h = str(S['Shift Reminder Hour']) ? num(S['Shift Reminder Hour']) : null;
@@ -35,6 +35,26 @@
     x.hash = hashText([x.title, x.start, x.end, x.location, x.description].join('|'));
     return x;
   }
+  /** The Independent games still to come that a student holds: offered, on, with a start time. A substitute counts once you confirm them;
+   * until then the game stays with the student they'd replace. No month to post: an offered game is already public to the students. */
+  function shiftCalGames(M) {
+    var out = [], now = str(M.now).slice(0, 16);
+    M.events.forEach(function (ev) {
+      if (!ev.independent || !ev.offered || ev.cancelled || ev.old || !ev.signup) return;
+      var h = signupHolder(M, ev.signup), st = h && !h.old && M.studentByKey[h.student], p = indPlanned(M, ev);
+      if (st && st.active && p && p.start > now && p.end > p.start) out.push({ event: ev, student: st.key, start: p.start.slice(0, 16), end: p.end.slice(0, 16) });
+    });
+    return out;
+  }
+  /** What a filmer's event says: be there by, and until about when, as their reminder email does. */
+  function shiftCalGameEvent(M, g) {
+    var ev = g.event, x = { key: shiftCalKey(SHIFT_CAL_GAME + ev.key, g.student), shift: ev.key, student: g.student, start: g.start, end: g.end, location: str(ev.venue),
+      title: (str(M.settings['Program Name']) || 'PiRaiders') + ': Filming · ' + ev.name + (ev.tentative ? ' (date not confirmed)' : ''),
+      description: 'You signed up to film this game.\nThe game starts at ' + fmtTime(ev.start) + '. Be there by ' + fmtTime(g.start) + '; the work runs until about ' + fmtTime(g.end) + '.\n' + (ev.tentative ? 'This date isn’t confirmed yet.\n' : '') +
+        '\nThis follows the sign-up sheet: it moves when the game does, and goes away if someone takes your place. Answering No here doesn’t take you off the game, so if you can’t make it, tell your teacher.' };
+    x.hash = hashText([x.title, x.start, x.end, x.location, x.description].join('|'));
+    return x;
+  }
   /** Bring the calendars in step. have: the events out there now, [{ id, cal, key, year, hash, start, end, to: [addresses] }] (start and end as wall time).
    * to(studentKey) → the address to invite, '' for none. → { add, change, remove, keep, noMail: [student keys], unread, sweep }. A shift already on a
    * calendar stays there while its new month waits to be posted. Another school year's events, and shifts that have started, are left alone. */
@@ -46,22 +66,27 @@
       by[h.key] = h; had[h.key.split('|')[0]] = 1;
     });
     var coming = (have || []).filter(function (h) { return h.year === M.year && h.start > now; }).length;
-    // No shifts, no crew or no students at all while events are out there: a tab was misread or emptied. Never cancel everything because of that.
-    if ((!M.shifts.length || !M.assignments.length || !M.students.some(function (s) { return s.active; })) && Object.keys(by).length) { out.unread = true; out.remove = []; return out; }
+    // No shifts or crew, no sign-ups, or no students at all while their events are out there: a tab was misread or emptied. Never cancel everything because of that.
+    var keys = Object.keys(by), game = function (k) { return k.indexOf(SHIFT_CAL_GAME) === 0; }, some = function (f) { return keys.some(f); };
+    if (some(function (k) { return !game(k); }) && (!M.shifts.length || !M.assignments.length) || some(game) && !(M.signups || []).length || keys.length && !M.students.some(function (s) { return s.active; })) { out.unread = true; out.remove = []; return out; }
+    var place = function (x) {
+      var h = by[x.key], mail = str(to(x.student)).toLowerCase();
+      if (!mail) { if (out.noMail.indexOf(x.student) < 0) out.noMail.push(x.student); return; }
+      x.to = mail; delete by[x.key];
+      if (!h) out.add.push(x);
+      else if (h.to.indexOf(mail) < 0) { out.remove.push(h); out.add.push(x); }  // their address changed: never hand an invitation over
+      else if (h.hash !== x.hash || h.start !== x.start || h.end !== x.end) { x.id = h.id; x.cal = h.cal; out.change.push(x); }
+      else out.keep++;
+    };
     shiftCalShifts(M, function (sh) { return !!had[sh.key]; }).forEach(function (sh) {
       if (!sh.start || !sh.end || sh.end <= sh.start) return;
       var crew = studentsOnShift(M, sh), post = !!latestPost(M, sh.month);
       Object.keys(crew).sort().forEach(function (k) {
-        var st = M.studentByKey[k], key = shiftCalKey(sh.key, k), h = by[key]; if (!st || !st.active || (!post && !h)) return;
-        var mail = str(to(k)).toLowerCase();
-        if (!mail) { if (out.noMail.indexOf(k) < 0) out.noMail.push(k); return; }
-        var x = shiftCalEvent(M, sh, k, crew[k]); x.to = mail; delete by[key];
-        if (!h) out.add.push(x);
-        else if (h.to.indexOf(mail) < 0) { out.remove.push(h); out.add.push(x); }  // their address changed: never hand an invitation over
-        else if (h.hash !== x.hash || h.start !== x.start || h.end !== x.end) { x.id = h.id; x.cal = h.cal; out.change.push(x); }
-        else out.keep++;
+        var st = M.studentByKey[k]; if (!st || !st.active || (!post && !by[shiftCalKey(sh.key, k)])) return;
+        place(shiftCalEvent(M, sh, k, crew[k]));
       });
     });
+    shiftCalGames(M).forEach(function (g) { place(shiftCalGameEvent(M, g)); });
     Object.keys(by).forEach(function (k) { if (by[k].start > now) out.remove.push(by[k]); });
     out.sweep = out.remove.length >= SHIFT_CAL_SWEEP && out.remove.length > coming * 0.75;  // most of them at once: the hourly run leaves that to you
     out.add.sort(function (a, b) { return (a.start + a.key).localeCompare(b.start + b.key); });  // soonest first, so a run cut short did the ones that matter

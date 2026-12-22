@@ -2,7 +2,7 @@
  * Shifts on students' own calendars, and the day-before reminder (Settings › Crews › Shifts on calendars). Both are off until you turn
  * them on. While either is on, an hourly Google trigger (timedRun_, job "shiftcal") runs shiftCalRun_.
  *
- * Calendar: one event per student per posted shift, on your main calendar or the one you name, with that student's school address as the only
+ * Calendar: one event per student per posted shift or Independent game they signed up to film, on your main calendar or the one you name, with that student's school address as the only
  * guest. Google puts it on the student's calendar and tells them when it moves or is cancelled. Each event carries private properties (prApp,
  * prKey, prYear, prHash), so Events.list says what is out there and Core.shiftCalPlan works out the difference: a run that stops part-way,
  * or runs twice, leaves nothing wrong for the next one. It uses the calendar permission interview invitations already have.
@@ -93,7 +93,7 @@ function shiftCalSync_(byHand) {
   try {
     var b = shiftCalLook_(dbReadAll_()), P = b.plan, stop = false;
     if (!b.o.on) return Object.assign(out, { message: 'Shifts on students’ calendars are off.' });
-    if (P.unread) throw new Error('This school year has no shifts, crew or students, but shifts are on students’ calendars, so nothing was changed. Check that the schedule is all there.');
+    if (P.unread) throw new Error('This school year is missing its shifts, crew, sign-ups or students, but some are on students’ calendars, so nothing was changed. Check that the schedule is all there.');
     if (P.sweep && !byHand) throw new Error('This would take ' + P.remove.length + ' shifts, most of those out there, off students’ calendars, so it waits for you. If the schedule is right, press Update calendars now in Settings › Crews › Shifts on calendars.');
     weeklySetProp_('PR_SHIFTCAL_CALS', b.cals);  // before the first invitation, so a calendar is never forgotten
     var each = function (list, field, act) {

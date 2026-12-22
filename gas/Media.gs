@@ -936,7 +936,7 @@ function apiButtonEmail(p) {
   var sp = p.sport ? Core.boardSportById(M, p.sport) : null, ev = p.sport ? null : has(M.eventByKey, ek) ? M.eventByKey[ek] : null;  // Q-014: a sport's set
   if (p.sport && !sp) throw new Error('That sport isn’t on Library › Board any more. Save, then try again.');
   if (!p.sport && !ev) throw new Error('That event isn’t in ' + year + '.');
-  var mail = sp ? Core.boardSetEmail(M, sp, { to: p.to || '' }) : Core.buttonEmail(M, ev, { to: p.to || '' });
+  var mail = sp ? Core.boardSetEmail(M, sp, { to: p.to || '' }) : Core.buttonEmail(M, ev, { to: p.to || '', system: String(p.system || '') });
   var tKey = sp ? sp.id : ev.key, tName = sp ? sp.sport + '’s set' : ev.name;
   var me = Session.getActiveUser().getEmail() || Session.getEffectiveUser().getEmail();
   if (!me) throw new Error('Could not find your email address to send from. Open the scheduler signed in as yourself and try again.');

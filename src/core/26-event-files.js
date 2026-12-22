@@ -2043,6 +2043,80 @@
     });
     return out;
   }
+  /* ---- Q-172 step 2: what a playback system has to load (the Media Router's To load part): each scoreboard's sport sets and its coming games'
+   * own media. The ticks are Library › Board's own (Board Buttons › Loaded For, Event Files › On Board), so both screens always agree. */
+  /** The systems that load a scoreboard: the Daktronics Playbacks that cover it; the NDI Playback Engines only when no Daktronics does; never a
+   * Switcher or Replay. A system covers the scoreboards it Serves; one that serves none covers those at its own Venue (after one that says so). */
+  function playbackLoaders(M, boardKey) {
+    var bd = M && M.boardByKey ? M.boardByKey[str(boardKey)] : null; if (!bd || !bd.active || bd.kind !== 'Board') return [];
+    var pick = function (kind) {
+      var on = M.boards.filter(function (b) { return b.active && boardKindOf(b.kind) === kind; });
+      var said = on.filter(function (b) { return boardServes(M, b.key).indexOf(bd.key) >= 0; });
+      return said.length ? said : on.filter(function (b) { return !boardServes(M, b.key).length && !!norm(b.venue) && norm(b.venue) === norm(bd.venue); });
+    };
+    var dak = pick('Daktronics Playback'); return dak.length ? dak : pick('NDI Playback Engine');
+  }
+  /** The row a game's own media is loaded for: the playback system it is pinned to (a Switcher or Replay: null, loaded by hand), else its scoreboard. */
+  function playbackLoadPlace(M, ev) {
+    var own = ev && ev.boardKey && M.boardByKey ? M.boardByKey[ev.boardKey] : null;
+    if (own && boardIsMachine(own)) return own.active && boardHasCourier(own) ? own : null;
+    return schoolBoardOf(M, ev);
+  }
+  /** boardWork cut to the media this system loads: what he dragged wins; with nothing dragged, every still and video for a Daktronics, what it can
+   * play for an Engine. A slideshow is never loaded by hand. board is the row it is loaded for, picked on the event or not; other: how many
+   * pieces play elsewhere. null when this system doesn't load the game. */
+  function playbackLoadWork(M, ev, key) {
+    var sys = M && M.boardByKey ? M.boardByKey[str(key)] : null, at = ev ? playbackLoadPlace(M, ev) : null;
+    if (!sys || !sys.active || !at || (at !== sys && playbackLoaders(M, at.key).indexOf(sys) < 0)) return null;
+    var w = boardWork(M, ev), all = w.buttons.filter(function (b) { return !b.slideshow; }), here = all.filter(function (b) {
+      var p = mediaPlaysOn(M, ev, b);
+      return p.picked ? p.keys.indexOf(sys.key) >= 0 : boardKindOf(sys.kind) === 'Daktronics Playback' || systemCanPlay(sys, p.kind);
+    });
+    var left = here.filter(function (b) { return !b.onBoard; }).length;
+    return Object.assign({}, w, { board: at, buttons: here, dak: here.length, left: left, loaded: w.ticked || (here.length > 0 && !left), other: all.length - here.length,
+      fix: here.filter(function (b) { return b.check.fix > 0; }).length });
+  }
+  /** A system's To load part, by scoreboard: [{ board, sets (boardSports' entries with home games to come), games: [{ ev, work, status }] (coming,
+   * with media of their own or board work and none yet), setOnly (coming games that only play the set) }]. B: boardSports(M), when the caller has it. */
+  function playbackLoad(M, key, B) {
+    var sys = M && M.boardByKey ? M.boardByKey[str(key)] : null, out = [], by = {}, today = dayOf(M && M.now); if (!sys || !sys.active || !boardHasCourier(sys)) return out;
+    var add = function (bd) { if (!by[bd.key]) { by[bd.key] = { board: bd, sets: [], games: [], setOnly: 0 }; out.push(by[bd.key]); } return by[bd.key]; };
+    M.boards.forEach(function (bd) { if (playbackLoaders(M, bd.key).indexOf(sys) >= 0) add(bd); });
+    var take = function (ev) {
+      if (ev.cancelled || !isDate(ev.date) || ev.date < today) return;
+      var w = playbackLoadWork(M, ev, sys.key); if (!w) return;
+      if (!w.dak && !w.other && (!w.any || w.season.length || boardWork(M, ev).buttons.length)) { if (w.season.length) add(w.board).setOnly++; return; }
+      add(w.board).games.push({ ev: ev, work: w, status: !w.dak && w.other ? { level: 'quiet', text: 'Plays on other systems', n: 0 } : libraryStatus(M, ev, 'board', w) });
+    };
+    B = B || boardSports(M);
+    B.sports.forEach(function (s) { if (by[s.board.key]) by[s.board.key].sets.push(s); s.games.forEach(take); });
+    B.other.forEach(take);
+    out.forEach(function (g) { g.games.sort(function (a, b) { return (a.ev.startDT || a.ev.date).localeCompare(b.ev.startDT || b.ev.date) || a.ev.key.localeCompare(b.ev.key); }); });
+    return out.filter(function (g) { return g.sets.length || g.games.length; });
+  }
+  /** Marking loaded in one go: everything a system loads for one scoreboard, or only one sport's set (o.sport) or one game (o.event). Media with no
+   * file yet is never marked. → { patches: [{ table, key, fields }], n (pieces), noFile }. A piece in two sports' sets counts once. */
+  function playbackLoadMark(M, key, boardKey, o) {
+    o = o || {}; var out = { patches: [], n: 0, noFile: 0 }, seen = {};
+    var g = playbackLoad(M, key).filter(function (x) { return x.board.key === str(boardKey); })[0]; if (!g) return out;
+    if (!o.event) g.sets.forEach(function (s) {
+      if (o.sport && s.id !== o.sport) return;
+      s.set.forEach(function (b) {
+        if (seen[b.key] || b.loadedFor === M.year) return; seen[b.key] = 1;
+        if (!b.url && !b.driveId) { out.noFile++; return; }
+        out.n++; out.patches.push({ table: 'Board Buttons', key: b.key, fields: { 'Loaded For': M.year } });
+      });
+    });
+    if (!o.sport) g.games.forEach(function (x) {
+      if ((o.event && x.ev.key !== o.event) || x.work.ticked) return;  // the old event-wide tick already says loaded
+      x.work.buttons.forEach(function (b) {
+        if (b.onBoard) return;
+        if (!b.files.every(function (f) { return f.url || f.driveId; })) { out.noFile++; return; }
+        out.n++; b.files.forEach(function (f) { if (!bool(f.row['On Board'])) out.patches.push({ table: 'Event Files', key: f.key, fields: { 'On Board': true } }); });
+      });
+    });
+    return out;
+  }
   /** Q-074: one system's health, by the rules today's machine rows use (Settings › General › Playback Systems): a Switcher or Replay is
    * loaded by hand; a system with a courier is not paired, silent for 2 hours (machineSilentRows), has a courier problem or a file waiting
    * until after a game, or is online. machines: the server's list (null while it is read). → { state: 'ok'|'warn'|'bad'|'off'|'wait', line }. */
@@ -4431,7 +4505,8 @@
    * o.to: a Contact Key picked for this one send. The same in the page's window, the server and the preview. Never a crew name. */
   function buttonEmail(M, ev, o) {
     o = o || {};
-    var w = boardWork(M, ev), bd = w.board, all = buttonMailContacts(M), byKey = {};
+    var w = o.system ? playbackLoadWork(M, ev, o.system) : boardWork(M, ev), gone = !w; if (gone) w = boardWork(M, ev);  // Q-172 step 2: o.system: only the media that system loads
+    var bd = w.board, all = buttonMailContacts(M), byKey = {};
     all.forEach(function (c) { byKey[c.key] = c; });
     var pusher = bd && bd.who ? byKey[bd.who] || null : null, to = o.to ? byKey[str(o.to)] || null : pusher;
     var when = fmtDate(ev.date) + (isTime(ev.start) ? ', ' + fmtTime(ev.start) : ''), bname = bd ? bd.name : 'the board';
@@ -4445,7 +4520,7 @@
     if (bd && bd.video) lines.push('', 'How to use the playback system (where the iPad is, charging it, pressing a Daktronics button): ' + bd.video);
     if (gfx.length) lines.push('', 'Graphics from ' + gfx.join(' and ') + '.');
     lines.push('', 'Thank you!', '', sig);
-    var missing = !bd ? 'Pick the board first (the Board part of the event).' : w.buttons.length && !dak.length ? 'Nothing on this game goes to the board: a slideshow never goes to Daktronics.' : !w.loaded ? 'Mark the media loaded first.' :
+    var missing = gone ? 'That playback system doesn’t load this game any more.' : !bd ? 'Pick the board first (the Board part of the event).' : w.buttons.length && !dak.length ? 'Nothing on this game goes to the board: a slideshow never goes to Daktronics.' : !w.loaded ? 'Mark the media loaded first.' :
       !to ? (o.to ? 'That contact has no email in People › Contacts.' : 'Pick who plays the ' + bd.name + '’s media (Settings › General › Playback Systems), or pick someone below.') : '';
     return { to: to, pusher: pusher, board: bd, subject: 'Media for ' + ev.name + ', ' + fmtDate(ev.date), body: lines.join('\n'), missing: missing,
       sent: buttonMailSent(M.db, ev.key) };

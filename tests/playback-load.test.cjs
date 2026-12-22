@@ -1,0 +1,96 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const C = require('../src/core');
+
+const YEAR = '2026-2027';
+const board = (key, kind, more) => ({ 'Board Key':key, Name:key, Kind:kind, Venue:'Test Arena', Active:true, ...more });
+const file = (key, event, more) => ({ 'File Key':key, 'School Year':YEAR, 'Event Key':event, Kind:'Board', Name:key + '.png', Button:key, 'Drive ID':'fake-' + key, ...more });
+const game = (key, date, more) => ({ 'Event Key':key, 'School Year':YEAR, 'Event Date':date, 'Event Name':'Game ' + key, 'Event Type':'Volleyball',
+  Venue:'Test Arena', 'Home School':'North', 'Away School':'Visitors ' + key, 'Event Start':'18:00', ...more });
+const set = (key, more) => ({ 'Button Key':key, 'Board Key':'SB', Label:key, Name:key + '.png', 'Drive ID':'fake-' + key, 'Event Types':'Volleyball', Active:true, ...more });
+const plays = (...keys) => ({ Data: JSON.stringify({ 'piraiders.plays': keys }) });
+function build(o = {}) {
+  return C.buildModel({
+    Settings: [{ Setting:'Active School Year', Value:YEAR }],
+    'School Years': [{ 'School Year':YEAR, 'First Day':'2026-08-01', 'Last Day':'2027-06-01' }],
+    'Event Types': ['Volleyball','Basketball'].map(t => ({ 'Event Type':t, 'Has Opponent':true, 'Staffing Mode':'Crew' })),
+    Venues: [{ Venue:'Test Arena' }],
+    Boards: o.boards || [board('SB','Board'), board('DAK','Daktronics Playback',{Serves:'SB'}), board('NDI','NDI Playback Engine',{Serves:'SB'}), board('TRI','Switcher')],
+    'Board Buttons': o.sets || [], Events: o.events || [game('G1','2026-10-01'), game('G2','2026-10-08')], 'Event Files': o.files || [],
+    Contacts: [{ 'Contact Key':'C1', Name:'Pat Example', Email:'pat@example.invalid', Active:true }]
+  }, { year:YEAR, now:'2026-09-17T09:00' });
+}
+const keys = L => L.map(b => b.key);
+/** Applies patches as a save would, then rebuilds from the same rows. */
+function mark(M, p) {
+  const id = { 'Board Buttons':'Button Key', 'Event Files':'File Key' };
+  p.patches.forEach(x => Object.assign(M.db[x.table].find(r => r[id[x.table]] === x.key), x.fields));
+  return C.buildModel(M.db, { year:YEAR, now:'2026-09-17T09:00' });
+}
+
+test('Daktronics loads a scoreboard; the Engine only one no Daktronics covers; never a Switcher', () => {
+  const sb = board('SB','Board'), ndi = board('NDI','NDI Playback Engine',{Serves:'SB'}), tri = board('TRI','Switcher',{Serves:'SB'});
+  const who = (...boards) => keys(C.playbackLoaders(build({boards}), 'SB'));
+  assert.deepEqual(who(sb, board('DAK','Daktronics Playback',{Serves:'SB'}), ndi, tri), ['DAK']);
+  assert.deepEqual(who(sb, board('DAK','Daktronics Playback'), ndi, tri), ['DAK']);  // at its venue, nothing ticked
+  assert.deepEqual(who(sb, board('SB2','Board'), board('DAK','Daktronics Playback',{Serves:'SB2'}), ndi, tri), ['NDI']);
+  assert.deepEqual(who(sb, board('DAK','Daktronics Playback',{Serves:'SB',Active:false}), ndi, tri), ['NDI']);
+  assert.deepEqual(who(sb, tri), []);
+  const M = build({ sets:[set('Hype')] });
+  assert.equal(C.playbackLoad(M, 'DAK').length, 1);
+  assert.deepEqual(C.playbackLoad(M, 'NDI'), []);
+  assert.deepEqual(C.playbackLoad(M, 'TRI'), []);
+});
+
+test('only coming games are listed, and media put only on the Switcher is not counted or marked', () => {
+  const M = build({ events:[game('OLD','2026-09-01'), game('OFF','2026-09-30',{Cancelled:true}), game('G1','2026-10-01'), game('G2','2026-10-08')],
+    files:[file('Old','OLD'), file('Off','OFF'), file('Mine','G1'), file('Truck','G1',plays('TRI')), file('TruckOnly','G2',plays('TRI'))] });
+  const g = C.playbackLoad(M, 'DAK')[0];
+  assert.deepEqual(g.games.map(x => [x.ev.key, x.work.dak, x.work.other]), [['G1',1,1],['G2',0,1]]);
+  assert.deepEqual(C.playbackLoadMark(M, 'DAK', 'SB').patches.map(p => p.key), ['Mine']);
+  const after = mark(M, C.playbackLoadMark(M, 'DAK', 'SB'));
+  assert.equal(C.playbackLoadWork(after, after.eventByKey.G1, 'DAK').loaded, true);
+  assert.equal(C.boardWork(after, after.eventByKey.G1).loaded, false);  // the Board still waits for the Switcher's
+});
+
+test('marking a scoreboard updates the same ticks the Board reads, once each, and leaves missing files', () => {
+  const M = build({ events:[game('G1','2026-10-01'), game('B1','2026-10-02',{'Event Type':'Basketball'})],
+    sets:[set('Shared',{'Event Types':''}), set('Reload',{'Loaded For':C.boardReloadMark(YEAR)}), set('Empty',{'Drive ID':'',Name:''})], files:[file('Senior','G1')] });
+  const p = C.playbackLoadMark(M, 'DAK', 'SB');
+  assert.equal(p.n, 3); assert.equal(p.noFile, 1);
+  assert.deepEqual(p.patches.map(x => x.key).sort(), ['Reload','Senior','Shared']);
+  const s = C.boardSports(M).sports.find(x => x.sport === 'Basketball');
+  assert.deepEqual(C.playbackLoadMark(M, 'DAK', 'SB', {sport:s.id}).patches.map(x => x.key), ['Shared']);
+  assert.deepEqual(C.playbackLoadMark(M, 'DAK', 'SB', {event:'G1'}).patches.map(x => x.key), ['Senior']);
+  const after = mark(M, p), B = C.boardSports(after);
+  assert.equal(B.sports.find(x => x.sport === 'Basketball').left, 0);
+  assert.equal(B.sports.find(x => x.sport === 'Volleyball').left, 1);
+  assert.equal(C.boardWork(after, after.eventByKey.G1).loaded, true);
+  assert.equal(C.playbackLoadMark(after, 'DAK', 'SB').n, 0);
+});
+
+test('the zip and the email carry only what the system loads, with no board picked on the game', () => {
+  const M = build({ files:[file('Mine','G1',{'On Board':true}), file('Truck','G1',plays('TRI'))] }), ev = M.eventByKey.G1;
+  const w = C.playbackLoadWork(M, ev, 'DAK');
+  assert.equal(w.board.key, 'SB');
+  assert.deepEqual(C.boardZipList(w, '').files.map(f => f.key), ['Mine']);
+  const mail = C.buttonEmail(M, ev, { system:'DAK', to:'C1' });
+  assert.equal(mail.missing, ''); assert.match(mail.body, /1\. Mine/); assert.doesNotMatch(mail.body, /Truck/);
+  assert.match(C.buttonEmail(M, ev, { system:'NDI', to:'C1' }).missing, /doesn’t load/);
+  assert.match(C.buttonEmail(M, ev, { to:'C1' }).missing, /Pick the board/);  // Library › Board as before
+});
+
+test('a game pinned to a Switcher is loaded by hand; one pinned to a Daktronics stays with it', () => {
+  const M = build({ events:[game('G1','2026-10-01',{Board:'TRI'}), game('G2','2026-10-08',{Board:'DAK'})], files:[file('A','G1'), file('B','G2')] });
+  assert.equal(C.playbackLoadWork(M, M.eventByKey.G1, 'DAK'), null);
+  assert.equal(C.playbackLoadWork(M, M.eventByKey.G2, 'DAK').board.key, 'DAK');
+  assert.deepEqual(C.playbackLoad(M, 'DAK').flatMap(g => g.games.map(x => x.ev.key)), ['G2']);
+});
+
+test('an Engine loads stills on an uncovered board, not videos or slideshows', () => {
+  const M = build({ boards:[board('SB','Board'), board('NDI','NDI Playback Engine',{Serves:'SB'})],
+    files:[file('Still','G1'), file('Clip','G1',{Name:'Clip.mp4'}), file('P1','G1',{Button:'Show'}), file('P2','G1',{Button:'Show'})] });
+  const w = C.playbackLoadWork(M, M.eventByKey.G1, 'NDI');
+  assert.deepEqual(w.buttons.map(b => b.label), ['Still']); assert.equal(w.other, 1);
+});

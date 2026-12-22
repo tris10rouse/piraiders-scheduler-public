@@ -595,7 +595,7 @@ function boardZipFolder_(ev, S, year) {
   var mev = mediaEvent_(ev), mplace = mediaPlace_(S, year, [Core.mediaVenue(mev), 'Events', Core.gameFolderName(mev)], mev);  // Q-051: the venue's Graphics when Drive Layout is on
   return mplace || gameFolder_({ date: String(ev['Event Date'] || ''), name: String(ev['Event Name'] || '') }, year, S);
 }
-/** p: { event, button? (a button's key) } or { sport (Library › Board's sport id: its set, Q-014) } or { logos (a board's key: its logos, Q-043) }.
+/** p: { event, button? (a button's key), system? (only what that playback system loads) } or { sport (Library › Board's sport id: its set, Q-014) } or { logos (a board's key: its logos, Q-043) }.
  * → { parts: [{ name, id, url (downloads it), open (Drive) }], files, skipped: [{ name, why, url? }], where } (logos: also notes: [{ name, why }]). */
 function apiBoardZip(p) {
   ownerOnly_(); p = p || {};
@@ -609,7 +609,9 @@ function apiBoardZip(p) {
   } else {
     ev = Object.prototype.hasOwnProperty.call(M.eventByKey, String(p.event || '')) ? M.eventByKey[String(p.event)] : null;
     if (!ev) throw new Error('That event isn’t in the Sheet any more. Save, then try again.');
-    w = Core.boardWork(M, ev); b = p.button ? w.buttons.filter(function (x) { return x.key === String(p.button) || x.keys.indexOf(String(p.button)) >= 0; })[0] : null;
+    w = p.system ? Core.playbackLoadWork(M, ev, String(p.system)) : Core.boardWork(M, ev);  // Q-172 step 2: from the Media Router, only what that system loads
+    if (!w) throw new Error('That playback system doesn’t load this game any more. Save, then try again.');
+    b = p.button ? w.buttons.filter(function (x) { return x.key === String(p.button) || x.keys.indexOf(String(p.button)) >= 0; })[0] : null;
     if (p.button && !b) throw new Error('That media isn’t on the event any more. Save, then try again.');
     list = Core.boardZipList(w, b ? b.key : '');
   }

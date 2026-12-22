@@ -45,10 +45,47 @@ async function verify(browser, file) {
     console.log('Offline preview passed', file);
   } finally { await page.close(); }
 }
+// The main screens as you use them: each opens, an edit typed into it is kept, a failed save loses nothing, and a reload shows what was saved.
+const SCREENS = ['home', 'schedule', 'availability', 'events', 'people', 'tell', 'files', 'trips', 'e-library', 'e-schools', 'e-byevent', 'e-hype', 'e-sponsors', 'hm-students', 'hm-contacts',
+  'i-games', 'i-signups', 'i-equipment', 'i-students', 'h-applicants', 'h-interviews', 'h-references', 'h-offers', 'h-season', 'k-checks', 'k-weeks', 'k-events', 'k-report', 'k-import', 'v-items', 'v-repairs',
+  'x-notes', 'x-charts', 'x-training', 'x-themes', 'hm-settings', 'setup', 'i-setup', 'h-setup', 'k-setup', 'v-setup'];
+async function screens(browser, file) {
+  const page = await browser.newPage({ viewport:{ width:1400, height:900 } });
+  try {
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.route(/^https?:/, route => route.abort());
+    const ready = () => page.waitForFunction(() => window.DEMO_DB && typeof App !== 'undefined' && App.M);
+    const go = spec => page.evaluate(s => { UI.goTo(s); }, spec);
+    await page.goto(pathToFileURL(path.resolve('dist', file)).href); await ready();
+    for (const tab of SCREENS) {
+      await go({ tab });
+      assert.deepEqual(await page.evaluate(() => [App.ui.tab, document.querySelector('#main').innerText.trim().length > 50]), [tab, true], tab + ' opens');
+    }
+    // one edit in each main screen, with the mouse and the keyboard
+    await go({ tab:'events', ui:{ evView:'list' } }); await page.fill('[data-fid="ev-Event Name"]', 'Renamed practice'); await page.keyboard.press('Tab');
+    await go({ tab:'schedule' }); await page.locator('[data-act="unassign"][data-key="DEMO-A13"]').dispatchEvent('click');
+    await go({ tab:'hm-students' }); await page.focus('[data-fid="st-DEMO1-First Name"]'); await page.keyboard.press('Enter'); await page.fill('input[data-k="First Name"][data-key="DEMO1"]', 'Astra'); await page.keyboard.press('Tab');
+    await go({ tab:'hm-contacts' }); await page.click('[data-fid="ct-CT0001-dates"]');
+    await go({ tab:'setup' }); await page.click('[aria-label="Practice: Producer"]');
+    const kept = () => page.evaluate(() => [Store.get('Events', 'SAMPLE1')['Event Name'], Store.get('Assignments', 'DEMO-A13').Status, Store.get('Students', 'DEMO1')['First Name'], C.bool(Store.get('Contacts', 'CT0001').Dates), C.bool(Store.get('Crew Templates', 'Practice|PRO').Included)]);
+    const want = ['Renamed practice', 'Removed', 'Astra', true, false];
+    assert.deepEqual(await kept(), want);
+    // the server says no: every edit is still waiting, and the next save takes them all
+    const waiting = await page.evaluate(async () => { const real = Api.save, ids = [...Store.pending.keys()]; Api.save = async () => { throw new Error('Service unavailable'); }; await App.save(); Api.save = real; return [ids.length, ids.filter(id => !Store.pending.has(id)), App.saveError]; });
+    assert.equal(waiting[0], 5); assert.deepEqual(waiting[1], []); assert.match(waiting[2], /Service unavailable/); assert.deepEqual(await kept(), want);
+    await page.keyboard.press('Control+s'); await page.waitForFunction(() => !App.busy && !Store.pending.size);
+    await page.reload(); await ready();
+    assert.deepEqual(await kept(), want); assert.equal(await page.evaluate(() => Store.pending.size), 0);
+    assert.deepEqual(errors, []);
+    console.log('Screens passed', file);
+  } finally { await page.close(); }
+}
 (async () => {
   const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH || undefined});
   try {
     if (!process.argv.includes('--dev')) await verify(browser, 'test.html');
     await verify(browser, 'dev.html');
+    await screens(browser, process.argv.includes('--dev') ? 'dev.html' : 'test.html');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e.message); process.exitCode = 1; });

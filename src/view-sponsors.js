@@ -286,13 +286,15 @@ const SPON = {
     let m = '';
     const list = () => '<div class="sp-pick-list">' + L.map(g => { const k = g.date.slice(0, 7), h = k === m ? '' : '<div class="sp-pick-m">' + esc(month(g.date)) + '</div>'; m = k; return h + line(g); }).join('') + '</div>';
     const body = !L.length ? '<div class="empty">No ' + (t.type ? esc(t.type) + ' ' : '') + 'games still to come' + (t.school ? ' for ' + esc(C.byEventSchool(App.M, t.school)) : '') + '.</div>' : t.view === 'dates' ? this.pickDates(L, month) : list();
+    const bare = C.adOnPlan(App.M, ad, L.filter(g => g.has).map(g => g.key)).n;  // on the game before the two were kept together
     return '<div class="stack sp-pick" data-sp-pick="' + esc(ad.key) + '" style="gap:12px"><div class="row sp-pick-f">' +
       (all.length > 1 ? '<label class="field">Media<select class="sel" data-change="spPickMedia" data-fid="sp-pick-media">' + all.map(a => opt(a.key, a.name, ad.key)).join('') + '</select></label>' : '') +
       '<div class="field"><span>School</span>' + seg('spPickSchool', t.school, schools.map(s => [s, C.byEventSchool(App.M, s)]).concat([['', 'Both']]), 'School') + '</div>' +
       '<label class="field">Sport<select class="sel" data-change="spPickType" data-fid="sp-pick-type">' + types.map(x => opt(x, x, t.type)).join('') + opt('', 'Every sport', t.type) + '</select></label>' +
       '<div class="field"><span>Show</span>' + seg('spPickView', t.view, [['list', 'Checkboxes'], ['dates', 'Dates']], 'Show games as') + '</div></div>' +
       '<div class="row" style="gap:8px;flex-wrap:wrap"><span class="grow" data-sp-pick-n aria-live="polite"><b>' + esc('On ' + plural(P.on, 'game') + ' to come') + '</b>' + (P.on !== n ? ' <span class="muted">' + n + ' of them listed here</span>' : '') + '</span>' +
-      (L.length ? '<button class="btn sm" data-act="spPickAll" data-fid="sp-pick-all"' + (n === L.length ? ' disabled' : '') + '>Tick all ' + L.length + '</button><button class="btn sm" data-act="spPickNone" data-fid="sp-pick-none"' + (n ? '' : ' disabled') + '>Clear</button>' : '') + '</div>' + body +
+      (L.length ? '<button class="btn sm" data-act="spPickAll" data-fid="sp-pick-all"' + (n === L.length ? ' disabled' : '') + '>Tick all ' + L.length + '</button><button class="btn sm" data-act="spPickNone" data-fid="sp-pick-none"' + (n ? '' : ' disabled') + '>Clear</button>' : '') + '</div>' +
+      (bare ? '<div class="note warn row" style="gap:8px;flex-wrap:wrap" data-sp-pick-bare><span class="grow">' + (bare === 1 ? 'One of these games has' : bare + ' of these games have') + ' it in the run of show but on no playback system.</span><button class="btn sm" data-act="spPickBare" data-fid="sp-pick-bare">Put it on them</button></div>' : '') + body +
       (P.past.length ? '<details data-set-more="sp-pick-past" data-sp-past' + ((App.tmp.setMore || {})['sp-pick-past'] ? ' open' : '') + '><summary>Past games (' + P.past.length + ')</summary><div class="sp-pick-list" style="margin-top:8px">' + P.past.slice().reverse().map(line).join('') + '</div></details>' : '') +
       '<div class="muted" style="font-size:13px">The Media Router and each game’s run of show follow these ticks, and a drop in the Media Router ticks the game here.</div></div>';
   },
@@ -315,17 +317,21 @@ const SPON = {
   /** The ad a row is, on its game or on a playback system there, and what takes it off that game everywhere at once ([] when it isn't an ad's). */
   adOf(row) {
     if (C.fileKind(row.Kind) === 'Media') return row['Sponsor Key'] ? this.ad(row['File Key']) : null;
+    const ev = App.M.eventByKey[row['Event Key']]; if (ev && !C.byEventItems(App.M, ev).some(x => x.n === 1 && x.keys.includes(row['File Key']))) return null;  // one picture of a slideshow isn't the ad
     const idx = this.idx(), url = row['Drive ID'] ? '' : row.Link;
     for (const k in idx) { const a = idx[k].find(x => row['Drive ID'] ? x.driveId === row['Drive ID'] : url && !x.driveId && x.base.Link === url); if (a) return a; }
     return null;
   },
-  offPlans(row) { const a = row && row['Event Key'] ? this.adOf(row) : null; return a ? C.adOffPlan(App.M, a, [row['Event Key']]).plans : []; },
+  offPlans(row) {
+    const ev = row && App.M.eventByKey[row['Event Key']], a = ev ? this.adOf(row) : null;
+    return a ? C.adOffPlan(App.M, a, [row['Event Key']]).plans : [];
+  },
   setGames(adKey, keys, on) {
     const ad = this.ad(adKey); if (!ad || App.readOnly() || !keys.length) return;
-    const P = on ? C.adOnPlan(App.M, ad, keys) : C.adOffPlan(App.M, ad, keys); if (!P.plans.length) { UI.render(); return; }
+    const P = on ? C.adOnPlan(App.M, ad, keys) : C.adOffPlan(App.M, ad, keys); if (!P.plans.length) { UI.render(); if (P.no) UI.toast(P.why, 'err'); return; }
     const what = P.n === 1 ? (App.M.eventByKey[P.plans[0].ev] || {}).name || '1 game' : plural(P.n, 'game');
     BYEV.saveMany((on ? 'Put “' : 'Take “') + ad.name + (on ? '” on ' : '” off ') + what, P.plans); UI.render();
-    UI.toast('“' + ad.name + '” is ' + (on ? 'on ' : 'off ') + what + '. Save to keep it.' + (P.no ? ' ' + plural(P.no, 'game') + ' couldn’t take it on a playback system: ' + P.why : ''), P.no ? 'err' : '', 6000, { label: 'Undo', run: () => Store.undoStep() });
+    UI.toast('“' + ad.name + '” is ' + (on ? 'on ' : 'off ') + what + '. Save to keep it.' + (P.no ? ' ' + plural(P.no, 'game') + (on ? ' couldn’t take it on a playback system: ' : ' kept it: ') + P.why : ''), P.no ? 'err' : '', 6000, { label: 'Undo', run: () => Store.undoStep() });
   },
 
   wizDraw() {
@@ -485,8 +491,8 @@ Object.assign(Act, {
     const t = App.tmp.spFill; if (!t) return;
     const plan = Views['e-sponsors'].plan().filter(r => t.pick[r.id]), byAd = {};
     plan.forEach(r => { (byAd[r.ad.key] = byAd[r.ad.key] || { ad: r.ad, keys: [] }).keys.push(r.event.key); });
-    let rows = [];
-    Object.keys(byAd).forEach(k => { rows = rows.concat(C.adOnPlan(App.M, byAd[k].ad, byAd[k].keys).plans); });
+    let rows = []; const taken = {};
+    Object.keys(byAd).forEach(k => { rows = rows.concat(C.adOnPlan(App.M, byAd[k].ad, byAd[k].keys, taken).plans); });
     App.tmp.spFill = null; UI.closeModal(); if (!rows.length) return;
     const evs = []; rows.forEach(r => { if (evs.indexOf(r.ev) < 0) evs.push(r.ev); });
     evs.sort((a, b) => String((App.M.eventByKey[a] || {}).date).localeCompare(String((App.M.eventByKey[b] || {}).date)));
@@ -635,7 +641,8 @@ Object.assign(Act, {
   spOffGo(el) {
     const t = App.tmp.spOff, sp = t && App.M.sponsorByKey[t.key]; App.tmp.spOff = null; UI.closeModal(); if (!sp) return;
     const take = el.dataset.v === 'take', ups = take ? C.sponsorUpcomingRows(App.M, sp) : [], off = new Set(); if (take) C.sponsorAds(App.M, sp).forEach(a => C.adGoneKeys(App.M, a, App.M.now.slice(0, 10)).forEach(k => off.add(k)));
-    Store.commit('Sponsor inactive: ' + sp.name + (take ? ' (off ' + plural(ups.length, 'game') + ')' : ''), tx => { tx.patch('Sponsors', t.key, { Active: false, 'Updated At': App.now() }); off.forEach(k => tx.del('Event Files', k)); });
+    const used = [], past = !take ? [] : C.sponsorAds(App.M, sp).reduce((x, a) => x.concat(C.adPastRows(App.M, a, () => { const k = H.newKey('Event Files', used); used.push(k); return k; }, App.now())), []);  // a group's games already played keep it
+    Store.commit('Sponsor inactive: ' + sp.name + (take ? ' (off ' + plural(ups.length, 'game') + ')' : ''), tx => { tx.patch('Sponsors', t.key, { Active: false, 'Updated At': App.now() }); off.forEach(k => tx.del('Event Files', k)); past.forEach(r => tx.put('Event Files', r)); });
     UI.toast(sp.name + ' is inactive' + (take ? ' and off ' + plural(ups.length, 'game') : '') + '. Save to keep it.', '', 7000, { label: 'Undo', run: () => Store.undoStep() });
   },
   spDel(el) { const r = Store.get('Sponsors', el.dataset.key); Store.commit('Remove sponsor' + (r ? ': ' + r.Name : ''), tx => tx.del('Sponsors', el.dataset.key)); SPON.open(''); UI.toast('Removed. Undo brings it back.', '', 6000, { label: 'Undo', run: () => Store.undoStep() }); },
@@ -752,7 +759,7 @@ Object.assign(Act, {
       if (alias) { if (tx.get('Settings', vk)) tx.patch('Settings', vk, { Value: vv }); else tx.put('Settings', { Setting: vk, Value: vv, Notes: '' }); }
     });
     const did = r.web ? '' : r.how === 'move' ? ', moved into ' + r.where : r.how === 'copy' ? ', copied into ' + r.where : '';
-    if (t.replace) RETIRE.newAd(App.M.sponsorByKey[sp.key], rows[0]['File Key'], { systems: asked });  // the old ad comes off every system he was asked about, ticked for the new one or not
+    if (t.replace) RETIRE.newAd(App.M.sponsorByKey[sp.key], rows[0]['File Key'], { systems: asked, off: asked.length > 0 && !systems.length });  // the old ad comes off every system he was asked about, ticked for the new one or not
     const made = SPON.ad(rows[0]['File Key']), P = systems.length && made ? C.sponsorAdPlay(App.M, made.adKey, made.upcoming.map(e => e.key), systems) : { plans: [], n: 0, no: 0 };
     if (P.plans.length) BYEV.saveMany('Play “' + rows[0].Name + '” on ' + plural(P.plans.length, 'game'), P.plans);
     const nSteps = Math.min((Store.undoSeq || 0) - s0, Store.undo.length);
@@ -823,6 +830,7 @@ Object.assign(Act, {
   spPickDay(el) { const p = Act._spPick(), L = p ? p.P.games.filter(g => g.date === el.dataset.date) : []; if (L.length) { const on = !L.every(g => g.has); SPON.setGames(p.ad.key, L.filter(g => g.has !== on).map(g => g.key), on); } },
   spPickAll() { const p = Act._spPick(); if (p) SPON.setGames(p.ad.key, p.P.games.filter(g => !g.has).map(g => g.key), true); },
   spPickNone() { const p = Act._spPick(); if (p) SPON.setGames(p.ad.key, p.P.games.filter(g => g.has).map(g => g.key), false); },
+  spPickBare() { const p = Act._spPick(); if (p) SPON.setGames(p.ad.key, p.P.games.filter(g => g.has).map(g => g.key), true); },
   spGameOff(el) { SPON.setGames(el.dataset.key, [el.dataset.event], false); },
   /** R-181 part 2 (row 24u): Make it <sponsor>'s ad on a file of On games, not linked yet (joins its ad of the same name when there is one). */
   spLink(el) {
@@ -924,7 +932,7 @@ Object.assign(Act, {
     Store.commit((sp ? 'Sponsor: ' + sp.name : 'No sponsor') + ' · ' + (cur.Name || 'media'), tx => { if (newRow) tx.put('Sponsors', newRow); r.patches.forEach(p => tx.patch('Event Files', p.key, p.fields)); if (r.put) tx.put('Event Files', r.put); r.del.forEach(k => tx.del('Event Files', k)); });
   }
 });
-['spFill', 'spFillPick', 'spFillSave', 'spNew', 'spField', 'spEvery', 'spType', 'spSeason', 'spActive', 'spOffGo', 'spDel', 'spContactAdd', 'spAdAttach', 'spAdReplace', 'spAdFile', 'spWiz', 'spWizNext', 'spWizBack', 'spWizPick', 'spWizWhere', 'spWizWords', 'spWizReplace', 'spWizSys', 'spWizGo', 'spAdRead', 'spAdName', 'spAdDel', 'spPickGame', 'spPickDay', 'spPickAll', 'spPickNone', 'spGameOff', 'spLink', 'spCopy', 'spReturning', 'spCopyGo', 'spFile', 'spFileRead', 'spFileApply', 'spFileLink', 'spFileTab', 'efSponsor', 'usSlot', 'usReset', 'vnAdd', 'vnWords', 'vnKind', 'vnDel'].forEach(a => EDIT_ACTS.add(a));
+['spFill', 'spFillPick', 'spFillSave', 'spNew', 'spField', 'spEvery', 'spType', 'spSeason', 'spActive', 'spOffGo', 'spDel', 'spContactAdd', 'spAdAttach', 'spAdReplace', 'spAdFile', 'spWiz', 'spWizNext', 'spWizBack', 'spWizPick', 'spWizWhere', 'spWizWords', 'spWizReplace', 'spWizSys', 'spWizGo', 'spAdRead', 'spAdName', 'spAdDel', 'spPickGame', 'spPickDay', 'spPickAll', 'spPickNone', 'spPickBare', 'spGameOff', 'spLink', 'spCopy', 'spReturning', 'spCopyGo', 'spFile', 'spFileRead', 'spFileApply', 'spFileLink', 'spFileTab', 'efSponsor', 'usSlot', 'usReset', 'vnAdd', 'vnWords', 'vnKind', 'vnDel'].forEach(a => EDIT_ACTS.add(a));
 /* Q-046 (Q-027 row 3, his chat Dec 2): Retire. A Persistent Library file moves to Persistent Library › Retired › <year>; the server checks it
  * is in Persistent Library and not retired yet (Api.driveRetire); a move keeps its link, so the games it's on still open it.
  * Q-053 (his Dec 4 answer: "I want the process to be automatic and it to just prompt me to check and fix it if it got it wrong. I don't need a
@@ -1009,8 +1017,8 @@ const RETIRE = {
   /** Replace… on an ad: the new file on its sponsor and its games still to come; the games already played keep the old one, which retires. */
   replaceAd(adKey, r) {
     const ad = SPON.ad(adKey); if (!ad || !r) return 0;
-    const plan = C.adReplacePlan(App.M, ad, r.id, r.url, r.mime), games = new Set(plan.patches.map(p => (Store.get('Event Files', p.key) || {})['Event Key']).filter(Boolean)).size;
-    Store.commit('Replace ad: ' + ad.name, tx => plan.patches.forEach(p => tx.patch('Event Files', p.key, p.fields)));
+    const used = [], plan = C.adReplacePlan(App.M, ad, r.id, r.url, r.mime, () => { const k = H.newKey('Event Files', used); used.push(k); return k; }, App.now()), games = new Set(plan.patches.map(p => (Store.get('Event Files', p.key) || {})['Event Key']).filter(Boolean)).size;
+    Store.commit('Replace ad: ' + ad.name, tx => { plan.patches.forEach(p => tx.patch('Event Files', p.key, p.fields)); plan.puts.forEach(x => tx.put('Event Files', x)); });
     RETIRE.auto(plan.retire);
     return games;
   }

@@ -40,8 +40,8 @@ With `--in`, quote each phrase separately. Search up to eight case-insensitive t
 
 ## Scope
 
-This public development copy contains the scheduling core, web UI, Apps Script source, schema, starter and offline packaging tools. It has no contacts or district addresses. Those are settings in the owner’s own Sheet. Each new version on main is packaged and put on the `packages` branch, see [Packaging and deployment](DEPLOYMENT.md). Historical references in code comments may point to omitted files.
+This public development copy contains the scheduling core, web UI, Apps Script source, schema, starter and offline packaging tools. It has no contacts or district addresses. Those are settings in the owner’s own Sheet. Each change with a release note is given a version on main, packaged and put on the `packages` branch, see [Packaging and deployment](DEPLOYMENT.md). Historical references in code comments may point to omitted files.
 
-Use only synthetic data here. The Apps Script source includes real mail, Drive and trigger operations once installed and authorized. Pull request checks are read-only. On main, the release job can write only after both check jobs pass, and it only updates the `packages` branch.
+Use only synthetic data here. The Apps Script source includes real mail, Drive and trigger operations once installed and authorized. Pull request checks are read-only. On main, the release job can write only after both check jobs pass, and it only saves the version on main and updates the `packages` branch.
 
 Third-party notices remain in the source. No new license is granted for the project.

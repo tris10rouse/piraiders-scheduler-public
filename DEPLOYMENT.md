@@ -1,6 +1,6 @@
 # Scheduler packaging and deployment
 
-This repository releases the live app. When a new version reaches `main` and both check jobs pass, the Check workflow puts `PiRaiders_v2_package_<version>.zip` on the `packages` branch. The owner's Zip Puller, a separate Apps Script project, copies the newest ZIP to the Drive folder PiRaiders Updates. The app's starter tests the ZIP and installs it. Merging a version bump is therefore a deployment.
+This repository releases the live app. When a change with a release note reaches `main` and both check jobs pass, the Check workflow gives it the next version and puts `PiRaiders_v2_package_<version>.zip` on the `packages` branch. The owner's Zip Puller, a separate Apps Script project, copies the newest ZIP to the Drive folder PiRaiders Updates. The app's starter tests the ZIP and installs it. Merging a release note is therefore a deployment.
 
 No credentials, live spreadsheets, contacts, district addresses or folder IDs belong here. The ZIP is public.
 
@@ -8,10 +8,11 @@ No credentials, live spreadsheets, contacts, district addresses or folder IDs be
 
 Passing checks are the only gate. The owner approved releases on that basis, so no test copy or sign-off is needed before merging.
 
-1. Set the same version in `APP_VERSION` (`gas/Code.gs`) and `VERSION` (`src/core/00-base.js`). Raise the minor number for a feature and the patch number for a fix. The Sheet layout version in `schema.json` and `gas/Migrate.gs` changes only when tabs or columns do.
-2. Add the version at the top of `docs/CHANGELOG.md` with a `**For you:**` line in plain words. The app shows it in What's new. Leave out file names, code and ticket numbers.
-3. Run `node tools/dev.cjs --full`, and `node tools/preview-check.cjs` for browser changes.
-4. Merge. A merge without a new version runs the checks and releases nothing. Changes already merged go out with the next version.
+1. Add one note to [docs/changes](docs/changes/README.md): `minor` or `patch`, then a `**For you:**` line in plain words. The app shows it in What's new. Don't edit version numbers or `docs/CHANGELOG.md`, so parallel pull requests never collide. The Sheet layout version in `schema.json` and `gas/Migrate.gs` changes only when tabs or columns do.
+2. Run `node tools/dev.cjs --full`, and `node tools/preview-check.cjs` for browser changes.
+3. Merge. The release job picks the next version from the waiting notes, saves it on `main` as a `Release <version>` commit and publishes the ZIP. When another merge lands meanwhile, its run releases both.
+
+A merge without a note runs the checks and releases nothing. It goes out with the next version. If the job saved a version but could not publish it, run the Check workflow on `main` by hand.
 
 A version is never replaced once published. To correct one, release a higher version. The branch keeps the newest three ZIPs in a single commit.
 

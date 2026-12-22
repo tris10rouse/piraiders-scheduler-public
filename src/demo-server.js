@@ -1559,7 +1559,9 @@ var DemoServer = (function () {
               return { parts: [{ name: Core.boardSetZipName(sp) + '.zip', id: '', url: '', open: '', names: sl.files.map(function (f) { return f.name; }) }], files: sl.files.length, skipped: sl.skipped, where: 'Event files › Media', demo: true };
             }
             if (!ev) throw new Error('That event isn’t in the Sheet any more. Save, then try again.');
-            var w = Core.boardWork(M, ev), b = p.button ? w.buttons.filter(function (x) { return x.key === String(p.button) || x.keys.indexOf(String(p.button)) >= 0; })[0] : null;
+            var w = p.system ? Core.playbackLoadWork(M, ev, String(p.system)) : Core.boardWork(M, ev);  // Q-172 step 2: from the Media Router, only what that system loads
+            if (!w) throw new Error('That playback system doesn’t load this game any more. Save, then try again.');
+            var b = p.button ? w.buttons.filter(function (x) { return x.key === String(p.button) || x.keys.indexOf(String(p.button)) >= 0; })[0] : null;
             if (p.button && !b) throw new Error('That media isn’t on the event any more. Save, then try again.');
             var list = Core.boardZipList(w, b ? b.key : '');
             if (!list.files.length) throw new Error(list.skipped.length ? 'Nothing to zip: ' + list.skipped.map(function (s) { return s.name + ' is ' + s.why; }).join('; ') + '.' : 'There are no files on ' + (b ? 'that media' : 'the board') + ' yet.');
@@ -1703,7 +1705,7 @@ var DemoServer = (function () {
             var sp = p.sport ? Core.boardSportById(M, p.sport) : null, ev = p.sport ? null : Object.prototype.hasOwnProperty.call(M.eventByKey, String(p.event || '')) ? M.eventByKey[String(p.event)] : null;  // Q-014: a sport's set
             if (p.sport && !sp) throw new Error('That sport isn’t on Library › Board any more. Save, then try again.');
             if (!p.sport && !ev) throw new Error('That event isn’t in ' + year + '.');
-            var mail = sp ? Core.boardSetEmail(M, sp, { to: p.to || '' }) : Core.buttonEmail(M, ev, { to: p.to || '' });
+            var mail = sp ? Core.boardSetEmail(M, sp, { to: p.to || '' }) : Core.buttonEmail(M, ev, { to: p.to || '', system: String(p.system || '') });
             if (p.test) return { sent: 0, demo: true, test: true, message: 'The preview doesn’t send email. In the app, Send me a test goes to you only.' };
             if (mail.missing) throw new Error(mail.missing);
             if (mail.sent && !p.again) throw new Error('Already sent ' + Core.fmtStamp(mail.sent.at) + ' to ' + mail.sent.to + '. Use Send again… to send it again.');

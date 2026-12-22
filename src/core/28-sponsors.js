@@ -1934,7 +1934,7 @@
   /** A game's status on a Library tab: { level: cancel|warn|late|info|quiet|ok|past, text, n }. tab: 'media' (each game's TriCaster media:
    * Cancelled · Played · "N missing" (the warn Media checks) · No run of show · Ready), 'board' (Cancelled · Played · "N to reload" ·
    * "N of M loaded" when the load-by is within 7 days or past · "Load by <day>" further off · Ready), or neither: the worse of the two. */
-  function libraryStatus(M, ev, tab) {
+  function libraryStatus(M, ev, tab, work) {  // work: the board work to judge, when not all of it (playbackLoadWork)
     if (!ev) return { level: 'quiet', text: '', n: 0 };
     var today = dayOf(M.now), past = isDate(ev.date) && ev.date < today;
     if (ev.cancelled) return { level: 'cancel', text: 'Cancelled', n: 0 };
@@ -1946,7 +1946,7 @@
       return { level: 'ok', text: 'Ready', n: 0 };
     }
     if (tab === 'board') {
-      var w = boardWork(M, ev), all = w.dak, re = w.buttons.filter(function (b) { return b.updated && !b.slideshow; }).length;  // Q-070: a slideshow is nothing to load
+      var w = work || boardWork(M, ev), all = w.dak, re = w.buttons.filter(function (b) { return b.updated && !b.slideshow; }).length;  // Q-070: a slideshow is nothing to load
       if (re) return { level: 'warn', text: re + ' to reload', n: re };
       if (w.loaded) return { level: 'ok', text: 'Ready', n: 0 };
       var by = boardLoadBy(M, ev), soon = by && addDays(today, 7) >= by;

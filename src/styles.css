@@ -3863,6 +3863,8 @@ body.byev-boxing { user-select: none; }
 @keyframes pbs-rise { from { opacity: 0; transform: translateY(-8px) scale(.95); } to { opacity: 1; transform: none; } }
 .pbs-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp5); }
 .pbs-parts { padding-top: var(--sp5); border-top: 1px solid var(--line-soft); }  /* Q-172 step 1: the Health check and Logos under a system */
+.pbs-ld { display: flex; flex-direction: column; gap: var(--sp1); padding: var(--sp2) 0; border-top: 1px solid var(--line-soft); }  /* Q-172 step 2: To load */
+.pbs-ld-h { gap: var(--sp1) var(--sp2); align-items: center; flex-wrap: wrap; } .pbs-ld-t { gap: var(--sp1) var(--sp4); flex-wrap: wrap; }
 .pbs-when { margin: var(--sp2) 0 0; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--muted); }
 .pbs-past > summary { cursor: pointer; padding: var(--sp2) 0; }  /* Q-094: Past · N folds the past game days (the app's usual fold) */
 .pbs-past[open] > summary { margin-bottom: var(--sp1); }

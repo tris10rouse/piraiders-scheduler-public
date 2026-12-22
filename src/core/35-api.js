@@ -91,6 +91,7 @@ tintColor: tintColor, hexColor: hexColor, postCards: postCards, postCardsHtml: p
     byEventKind: byEventKind, BYEVENT_OTHER: BYEVENT_OTHER, byEventPool: byEventPool, byEventSchool: byEventSchool, byEventMissing: byEventMissing, byEventSource: byEventSource, byEventSystemsFor: byEventSystemsFor, byEventPlayable: byEventPlayable,  // Q-075 part 1
     MEDIA_GROUP_KEY: MEDIA_GROUP_KEY, byEventRuleGroup: byEventRuleGroup, byEventGroupName: byEventGroupName, byEventGroupOf: byEventGroupOf, byEventGroupCovers: byEventGroupCovers, byEventRuleOnGroup: byEventRuleOnGroup, byEventGroupFits: byEventGroupFits,
     playbackVenues: playbackVenues, playbackGameDays: playbackGameDays, playbackHealth: playbackHealth, playbackDropWords: playbackDropWords, playbackOnlyIds: playbackOnlyIds,  // Q-074
+    playbackLoaders: playbackLoaders, playbackLoadWork: playbackLoadWork, playbackLoad: playbackLoad, playbackLoadMark: playbackLoadMark,  // Q-172 step 2
     playbackReady: playbackReady, byEventDropToast: byEventDropToast,  // Q-150 (review 3 of #22, Finish of #22: the group drop's toast)
     byEventGameToast: byEventGameToast,  // Q-156: a drop on a game's card, said as the card says it
     byEventDropWords: byEventDropWords, byEventGameLine: byEventGameLine,  // Q-075 part 2

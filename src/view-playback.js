@@ -109,8 +109,47 @@ const PBS = {
       '<button class="btn sm" data-act="bdHealthCheck" data-fid="pbs-health-check"' + (busy ? ' disabled' : '') + ' title="Reads what the machines sent just now (the app reads them every 10 minutes by itself)">' + icon('refresh', 'ico-sm') + (busy ? 'Checking…' : 'Check now') + '</button></div>' +
       Views.board.healthErr(App.tmp.machines) + Views.board.healthMachine(b, L, { bare: true }) + '</div>';
     const logos = C.boardServes(M, b.key).filter(k => C.boardLogos(M, k).rows.length).map(k => Views.board.logos(M.boardByKey[k], { inner: true })).join('');
-    return '<div class="stack pbs-parts" style="gap:24px">' + health + logos + '</div>';
+    return '<div class="stack pbs-parts" style="gap:24px">' + PBS.load(b) + health + logos + '</div>';
   },
+  /** Q-172 step 2: To load: per scoreboard this system loads (Core.playbackLoad: Daktronics first, an Engine only where no Daktronics covers the
+   * board), the sport sets and the coming games with media of their own. The ticks, the zip and the email window are Library › Board's. */
+  load(b) {
+    const M = App.M, ro = App.readOnly(), dis = ro ? ' disabled' : '', L = C.playbackLoad(M, b.key), s = PBS.st(), more = s.loadAll || {};
+    const btn = (act, attrs, fid, ico, words, title) => '<button class="btn xs" data-act="' + act + '"' + attrs + ' data-fid="' + esc(fid) + '" title="' + esc(title) + '">' + icon(ico, 'ico-sm') + words + '</button>';
+    const row = (o) => {
+      const sent = C.buttonMailSent(M.db, o.id, M.year);
+      return '<li class="pbs-ld" data-pbs-load-row="' + esc(o.id) + '"><div class="row pbs-ld-h"><b>' + esc(o.name) + '</b><span class="muted ds-2">' + esc(o.sub) + '</span>' + o.chip + '<span class="grow"></span>' +
+        (ro || !o.left ? '' : btn('pbsLoadMark', o.mark, o.fid + '-mark', 'check', 'Mark loaded', 'Ticks all of it that has a file (one Undo)')) +
+        (ro || !o.zip ? '' : btn('bdZip', o.target, o.fid + '-zip', 'down', 'Download', 'One zip of the files, named in play order')) +
+        (ro || !o.mail ? '' : btn('bmOpen', o.target, o.fid + '-mail', 'mail', BOARD.mailWord(o.board), 'Opens the email to whoever plays the media. Nothing goes until you press Send.')) + o.open + '</div>' +
+        (o.ticks ? '<div class="row pbs-ld-t">' + o.ticks + '</div>' : '') + (sent ? '<div class="muted ds-2">Emailed ' + esc(C.fmtStamp(sent.at)) + ' to ' + esc(sent.to) + '</div>' : '') + '</li>';
+    };
+    const tick = (act, attrs, fid, on, label, note) => '<label class="check"><input type="checkbox" data-change="' + act + '"' + attrs + ' data-fid="' + esc(fid) + '"' + (on ? ' checked' : '') + dis + '>' + esc(label) + (note ? ' ' + tag(note, 'warn') : '') + '</label>';
+    const setRow = (g, x) => row({ id: x.id, name: x.sport + '’s set', board: x.board, fid: 'pbs-ld-' + x.id, left: x.left,
+      sub: x.set.length ? x.loaded + ' of ' + x.set.length + ' loaded · all season' + (x.left && x.due ? ' · load by ' + C.fmtDate(x.due) : '') : 'No media in it yet',
+      chip: x.left && x.due && x.due < M.now.slice(0, 10) ? tag('Overdue', 'bad') : '', zip: x.set.some(y => y.driveId), mail: x.set.length && !x.left,
+      mark: ' data-sys="' + esc(b.key) + '" data-board="' + esc(g.board.key) + '" data-sport="' + esc(x.id) + '"', target: ' data-sport="' + esc(x.id) + '" data-system="' + esc(b.key) + '"',
+      open: '<button class="linkish" data-act="pbsLoadSet" data-sport="' + esc(x.id) + '" data-fid="pbs-ld-' + esc(x.id) + '-open">Change the set ›</button>',
+      ticks: x.set.map(y => tick('bdSeasonLoaded', ' data-key="' + esc(y.key) + '"', 'pbs-ld-' + x.id + '-' + y.key, y.loadedFor === M.year, y.label, !y.url && !y.driveId ? 'No file yet' : C.boardSetUpdated(M, y) ? 'Reload it' : '')).join('') });
+    const gameRow = (g, x) => row({ id: x.ev.key, name: x.ev.name, board: x.work.board, fid: 'pbs-ld-' + x.ev.key, left: !x.work.ticked && x.work.left,
+      sub: C.fmtDate(x.ev.date) + (x.work.other && x.work.dak ? ' · ' + x.work.other + ' more on other systems' : ''), chip: Views.board.chip(x.status, x.work.fix),
+      zip: x.work.board.kind === 'Board' && x.work.buttons.some(y => y.files.some(f => f.driveId || f.row['Drive ID'])), mail: x.work.dak && x.work.loaded,
+      mark: ' data-sys="' + esc(b.key) + '" data-board="' + esc(g.board.key) + '" data-event="' + esc(x.ev.key) + '"', target: ' data-event="' + esc(x.ev.key) + '" data-system="' + esc(b.key) + '"',
+      open: '<button class="linkish" data-act="openEvent" data-etab="board" data-event="' + esc(x.ev.key) + '" data-fid="pbs-ld-' + esc(x.ev.key) + '-open">Open ›</button>',
+      ticks: x.work.buttons.map(y => tick('bdOnBoard', ' data-keys="' + esc(y.keys.join(',')) + '"', 'pbs-ld-' + x.ev.key + '-' + y.key, y.onBoard, y.label, !y.files.every(f => f.url || f.driveId) ? 'No file yet' : y.updated ? 'Reload it' : '')).join('') });
+    const part = g => {
+      const p = C.playbackLoadMark(M, b.key, g.board.key), all = !!more[g.board.key], games = all ? g.games : g.games.slice(0, PBS.LOAD_GAMES), rest = g.games.length - games.length;
+      return '<div class="stack pbs-part" style="gap:8px" data-pbs-load="' + esc(g.board.key) + '"><div class="row" style="gap:8px;align-items:baseline;flex-wrap:wrap"><h3 class="byev-h3">To load</h3><span class="muted ds-2">' +
+        esc(g.board.name + ' · ' + (p.n ? p.n + ' to load' : p.noFile ? 'nothing to mark' : 'all loaded') + (p.noFile ? ' · ' + p.noFile + ' with no file yet' : '')) + '</span><span class="grow"></span>' +
+        (ro || !p.n ? '' : '<button class="btn sm" data-act="pbsLoadMark" data-sys="' + esc(b.key) + '" data-board="' + esc(g.board.key) + '" data-fid="pbs-ld-all-' + esc(g.board.key) + '" title="Every sport set and every coming game below, all at once (one Undo)">' + icon('check', 'ico-sm') + 'Mark all ' + p.n + ' loaded</button>') + '</div>' +
+        (g.sets.length ? '<h4 class="pbs-when">Sport sets</h4><ul class="pbs-gl">' + g.sets.map(x => setRow(g, x)).join('') + '</ul>' : '') +
+        '<h4 class="pbs-when">Upcoming games</h4>' + (g.games.length ? '<ul class="pbs-gl">' + games.map(x => gameRow(g, x)).join('') + '</ul>' : '<p class="muted">No coming game has media of its own.</p>') +
+        (rest > 0 || all && g.games.length > PBS.LOAD_GAMES ? '<div><button class="linkish" data-act="pbsLoadMore" data-board="' + esc(g.board.key) + '" aria-expanded="' + all + '" data-fid="pbs-ld-more-' + esc(g.board.key) + '">' + (all ? 'Show fewer games' : 'Show ' + plural(rest, 'more game')) + '</button></div>' : '') +
+        (g.setOnly ? '<p class="muted ds-2">' + esc(plural(g.setOnly, 'coming game')) + (g.setOnly === 1 ? ' plays' : ' play') + ' only the season’s media.</p>' : '') + '</div>';
+    };
+    return L.map(part).join('');
+  },
+  LOAD_GAMES: 8,
   /** A game: the venue's systems across the top with their media (drag between them), what rests on it, and the box for every system. */
   gamePanel(key) {
     const G = C.byEventGame(App.M, key); if (!G) return '';
@@ -264,6 +303,16 @@ Object.assign(Act, {
     const c = $('[data-fid="pbs-game-close"]'); if (c) c.focus({ preventScroll: true });
   },
   pbsGameClose() { const ev = App.ui.pbsGame; App.ui.pbsGame = ''; App.persistUI(); UI.render(); const b = ev && $('[data-fid="pbs-open-' + cssv(ev) + '"]'); if (b) b.focus(); },
+  /** Q-172 step 2: Mark loaded on a set, a game or a whole scoreboard: one commit, one Undo. */
+  pbsLoadMark(el) {
+    const d = el.dataset, p = C.playbackLoadMark(App.M, d.sys, d.board, { sport: d.sport, event: d.event }), none = p.noFile ? ' ' + plural(p.noFile, 'piece') + ' with no file yet left as ' + (p.noFile === 1 ? 'it is.' : 'they are.') : '';
+    if (!p.n) { UI.toast('Nothing to mark.' + none); return; }
+    const bd = App.M.boardByKey[d.board], set = d.sport && C.boardSportById(App.M, d.sport), ev = d.event && App.M.eventByKey[d.event];
+    Store.commit('Mark loaded: ' + (set ? set.sport + '’s set' : ev ? ev.name : bd.name), tx => p.patches.forEach(x => tx.patch(x.table, x.key, x.fields)));
+    UI.toast(plural(p.n, 'piece') + ' of media ticked Loaded.' + none, '', 6000, { label: 'Undo', run: () => Store.undoStep() });
+  },
+  pbsLoadMore(el) { const s = PBS.st(), k = el.dataset.board; s.loadAll = Object.assign({}, s.loadAll, { [k]: !(s.loadAll || {})[k] }); UI.render(); },
+  pbsLoadSet(el) { UI.goTo({ tab: 'board', ui: { boardSport: el.dataset.sport, boardKey: '', boardGrid: false }, to: '[data-bd-sport]' }); },
   pbsHide() { App.ui.pbsHide = !App.ui.pbsHide; App.persistUI(); UI.render(); const b = $('[data-fid="pbs-hide"]'); if (b) b.focus(); },
   pbsFor(el) { PBS.st().forGame[el.dataset.key] = el.value; UI.render(); },
   pbsKind(el) { PBS.st().kind = el.dataset.v; UI.render(); const b = $('.byev-aside [data-act="pbsKind"][data-v="' + cssv(el.dataset.v) + '"]'); if (b) b.focus(); },
@@ -288,7 +337,7 @@ Object.assign(Act, {
     const z = $('[data-pbs-col="' + cssv(sys) + '"] .byev-dz'); if (z) z.focus();
   }
 });
-['pbsPlace', 'pbsOff'].forEach(a => EDIT_ACTS.add(a));
+['pbsPlace', 'pbsOff', 'pbsLoadMark'].forEach(a => EDIT_ACTS.add(a));
 /* Dragging media (from the list, or from a game's column) onto a system, a game's column or its box; the card says what a drop would do. */
 document.addEventListener('dragstart', e => {
   const el = e.target && e.target.closest && e.target.closest('[data-pbs-media]'); if (!el || !PBS.on()) return;

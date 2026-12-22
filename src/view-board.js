@@ -145,6 +145,8 @@ const BOARD = {
   },
   /** Q-070: a still on a Daktronics machine is one picture, never a slide of a deck. */
   notStill: 'That’s a slide deck, a slideshow: it never goes to Daktronics. Add the picture itself as a still.',
+  /** The email button's words: the pusher's first name when the board has one. */
+  mailWord(bd) { const c = bd && bd.who && (App.M.contacts || []).find(x => x.key === bd.who && x.name); return c ? 'Email ' + esc(c.name.split(/\s+/)[0]) + ' the media…' : 'Email the media…'; },
   addWord(from) { return from === 'drive' ? 'Pick from Drive…' : from === 'link' ? 'Paste the link…' : 'Pick the files…'; },
   tagCls(level) { return level === 'ok' ? 'ok' : level === 'late' ? 'bad' : level === 'warn' ? 'warn' : 'outline'; },
   /** A board pick: your active boards, New board… at the bottom. */
@@ -201,7 +203,7 @@ const BOARD = {
       (st.level === 'warn' || st.level === 'late' ? tag(st.text, BOARD.tagCls(st.level)) : '') + (w.fix ? '<span data-bd-fix>' + tag(w.fix === 1 ? 'To fix: ' + w.buttons.find(b => b.check.fix).label : plural(w.fix, 'button') + ' to fix', 'warn') + '</span>' : '') + '<span class="grow"></span>' +  // R-94 part 1 (3490)
       (ro || !all || (w.loaded && !w.buttons.some(b => b.updated)) ? '' : '<button class="btn sm" data-act="bdMarkAll" data-event="' + esc(ev.key) + '" data-fid="bd-markall" title="Ticks all its media Loaded (one Undo)">' + icon('check', 'ico-sm') + 'Mark all loaded</button>') +
       (ro || !w.board || w.board.kind !== 'Board' || !w.buttons.some(b => !b.slideshow && b.files.some(f => f.driveId || f.row['Drive ID'])) ? '' : '<button class="btn sm" data-act="bdZip" data-event="' + esc(ev.key) + '" data-fid="bd-zip" title="One zip of all its media’s files, named in play order, for loading on the Daktronics computer">' + icon('down', 'ico-sm') + 'Download for the board</button>') +  // R-94 part 2a (3493)
-      (ro || !w.loaded || !w.board || (w.buttons.length && !all) ? '' : '<button class="btn sm" data-act="bmOpen" data-event="' + esc(ev.key) + '" data-fid="bd-mail" title="A reminder to whoever plays the media: the media in order and the playback system’s how-to video">' + icon('mail', 'ico-sm') + (w.board.who && (App.M.contacts || []).some(c => c.key === w.board.who && c.name) ? 'Email ' + esc(App.M.contacts.find(c => c.key === w.board.who).name.split(/\s+/)[0]) + ' the media…' : 'Email the media…') + '</button>') +  // R-96 (5-second test: the pusher's name, not a second plain Email)
+      (ro || !w.loaded || !w.board || (w.buttons.length && !all) ? '' : '<button class="btn sm" data-act="bmOpen" data-event="' + esc(ev.key) + '" data-fid="bd-mail" title="A reminder to whoever plays the media: the media in order and the playback system’s how-to video">' + icon('mail', 'ico-sm') + BOARD.mailWord(w.board) + '</button>') +  // R-96 (5-second test: the pusher's name, not a second plain Email)
       (ro || o.page ? '' : '<button class="btn sm" data-act="bdAddBtn" data-event="' + esc(ev.key) + '" data-fid="bd-attach">' + icon('plus', 'ico-sm') + 'Add media…</button>') +
       (ro ? '' : '<input type="file" hidden multiple data-change="bdFiles" data-fid="bd-file" accept="image/*,.heic,.heif,.mp4,.mov,.ppt,.pptx,.pdf">') +  // Add pictures… uses it on the event page too
       (ro || o.page || w.buttons.length || ev.boardOnly ? '' : '<button class="btn sm icon-only" data-act="bdSecMore" data-event="' + esc(ev.key) + '" data-fid="bd-sec-more" aria-haspopup="true" aria-label="More for the board work" title="No board work after all">…</button>') + '</div>';
@@ -461,7 +463,7 @@ Views.board = {
         // Q-014: Download for the board and Email the buttons… for the set, as on an event (the zip once a set button has a Drive file; the email once it's all loaded)
         (ro || !s.set.some(b => b.driveId) ? '' : '<button class="btn sm" data-act="bdZip" data-sport="' + esc(s.id) + '" data-fid="bd-set-zip" title="One zip of the set’s files, named in play order, for loading on the Daktronics computer">' + icon('down', 'ico-sm') + 'Download for the board</button>') +
         (ro || !s.set.length || s.left ? '' : '<button class="btn sm" data-act="bmOpen" data-sport="' + esc(s.id) + '" data-fid="bd-set-mail" title="A reminder to whoever plays the media: the set in order, the home games to come and the board’s how-to video">' + icon('mail', 'ico-sm') +
-          (s.board.who && (M.contacts || []).some(c => c.key === s.board.who && c.name) ? 'Email ' + esc(M.contacts.find(c => c.key === s.board.who).name.split(/\s+/)[0]) + ' the media…' : 'Email the media…') + '</button>') +
+          BOARD.mailWord(s.board) + '</button>') +
         (ro || !s.left ? '' : '<button class="btn sm" data-act="bdSetLoaded" data-sport="' + esc(s.id) + '" data-fid="bd-set-markall" title="Ticks all the media in the set Loaded for this school year (one Undo)">' + icon('check', 'ico-sm') + 'Mark the set loaded</button>') +
         (ro ? '' : '<button class="btn sm" data-act="bdSetAdd" data-sport="' + esc(s.id) + '" data-fid="bd-set-add" title="A graphic or video loaded once and played at every ' + esc(s.sport) + ' home game at ' + esc(s.board.name) + '">' + icon('plus', 'ico-sm') + 'Add to the set…</button>' +
           '<input type="file" hidden data-change="bdSetFile" data-fid="bd-set-file" accept="image/*,.mp4,.mov,.ppt,.pptx,.pdf">') + '</div>' +  // R-180 part 2 (3868)
@@ -972,13 +974,14 @@ Object.assign(Act, {
     if ([...Store.pending.keys()].some(k => unsaved.test(k))) { UI.toast('Save first: the zip is made from what’s saved.', 'err', 7000); return; }
     if (App.tmp.bdZipBusy) return; App.tmp.bdZipBusy = true;
     const busy = UI.toast('Making the zip in Google Drive…', '', 120000);
-    let r; try { r = await Api.boardZip(logos ? { logos } : sport ? { sport } : { event: ev.key, button: el.dataset.button || '' }); } catch (e) { App.tmp.bdZipBusy = false; if (busy) busy.remove(); UI.toast(String((e && e.message) || e), 'err', 10000); return; }
+    let r; try { r = await Api.boardZip(logos ? { logos } : sport ? { sport } : { event: ev.key, button: el.dataset.button || '', system: el.dataset.system || '' }); } catch (e) { App.tmp.bdZipBusy = false; if (busy) busy.remove(); UI.toast(String((e && e.message) || e), 'err', 10000); return; }
     App.tmp.bdZipBusy = false; if (busy) busy.remove();
     const parts = (r && r.parts) || [], sk = (r && r.skipped) || [], notes = (r && r.notes) || [];
-    const where = logos ? C.boardLogoWhere(C.boardLogos(App.M, logos)) : '';
+    const where = logos ? C.boardLogoWhere(C.boardLogos(App.M, logos)) : '', eng = App.M.boardByKey[el.dataset.system];  // Q-172 step 2: an Engine has no Daktronics buttons
+    const ndi = eng && eng.kind === 'NDI Playback Engine' ? eng.name : '';
     UI.modal('<div class="modal-h"><div class="modal-t">Download for the board' + (logos ? ' › Logos' : '') + '</div><button class="icon-btn" data-act="closeModal" aria-label="Close">' + icon('x') + '</button></div><div class="modal-b stack" data-bd-zipwin>' +
       (logos ? '<p style="margin:0" data-bd-zip-logos>' + esc(plural(r.files || 0, 'logo')) + ', named by their Shorthand codes in one Logos folder (ROW.png), as saved. Copy the zip to the board’s computer, unzip, put the logos in ' + esc(where) + ', then tick In the folder for each school on the Logos part.</p>' : '') +
-      (logos ? '' : '<p style="margin:0">' + esc(plural(r.files || 0, 'file')) + ', named in play order' + (parts.length > 1 ? ', in ' + parts.length + ' zips (Google holds up to 45 MB in one)' : '') + '. Copy the zip' + (parts.length > 1 ? 's' : '') + ' to the Daktronics computer, unzip, load each file on its Daktronics button, then' + (sport ? 'Mark the set loaded' : 'tick Loaded') + ' here.</p>') +
+      (logos ? '' : '<p style="margin:0">' + esc(plural(r.files || 0, 'file')) + ', named in play order' + (parts.length > 1 ? ', in ' + parts.length + ' zips (Google holds up to 45 MB in one)' : '') + '. Copy the zip' + (parts.length > 1 ? 's' : '') + (ndi ? ' to ' + esc(ndi) + '’s computer, unzip, load each file, then ' : ' to the Daktronics computer, unzip, load each file on its Daktronics button, then ') + (sport ? 'mark the set loaded' : 'tick Loaded') + ' here.</p>') +
       parts.map(p => p.url ? '<p style="margin:0"><a class="btn primary" href="' + esc(p.url) + '" target="_blank" rel="noopener" data-bd-zip-link>' + icon('down', 'ico-sm') + 'Download ' + esc(p.name) + '</a></p>'
         : '<div data-bd-zip-names><b>' + esc(p.name) + '</b><ol class="muted" style="margin:4px 0 0;padding-left:16px">' + (p.names || []).map(n => '<li>' + esc(n) + '</li>').join('') + '</ol></div>').join('') +
       (r.demo ? '<p class="muted" style="margin:0">The preview has no Google Drive: the app saves this zip in ' + esc(r.where || 'the event’s folder') + ' and downloads it.</p>' : r.where ? '<p class="muted" style="margin:0">Saved in ' + esc(r.where) + '.</p>' : '') +
@@ -1221,7 +1224,7 @@ const BMAIL = {
   html(evKey) {
     const M = App.M, t = App.tmp.bm || {}, sp = t.sport ? C.boardSportById(M, t.sport) : null;  // Q-014: a sport's set
     const ev = sp ? null : M.eventByKey[evKey] || (M.boardEvents || []).find(e => e.key === evKey); if (!ev && !sp) return '';
-    const mail = sp ? C.boardSetEmail(M, sp, { to: t.to }) : C.buttonEmail(M, ev, { to: t.to }), body = t.edited ? t.body : mail.body, again = !!t.again && !!mail.sent;
+    const mail = sp ? C.boardSetEmail(M, sp, { to: t.to }) : C.buttonEmail(M, ev, { to: t.to, system: t.system }), body = t.edited ? t.body : mail.body, again = !!t.again && !!mail.sent;
     const title = sp ? sp.sport + '’s set' : ev.name, target = sp ? ' data-sport="' + esc(sp.id) + '"' : ' data-event="' + esc(ev.key) + '"';
     const people = C.buttonMailContacts(M);
     const toSel = '<select class="sel sm" data-change="bmTo" data-fid="bm-to" aria-label="To" style="min-width:200px">' + opt('', mail.pusher ? mail.pusher.name + ' (pushes the ' + (mail.board ? mail.board.name : 'board') + ')' : 'Pick someone', t.to || '') +
@@ -1242,7 +1245,7 @@ const BMAIL = {
 Object.assign(Act, {
   bmOpen(el) {
     if (Store.pending.size) { UI.toast('Save first, so the email matches the Sheet.', 'err'); return; }
-    App.tmp.bm = { event: el.dataset.event || '', sport: el.dataset.sport || '', to: '', body: '', edited: false, again: false };
+    App.tmp.bm = { event: el.dataset.event || '', sport: el.dataset.sport || '', system: el.dataset.system || '', to: '', body: '', edited: false, again: false };
     BMAIL.show();
   },
   bmTo(el) { const t = App.tmp.bm; if (!t) return; t.to = el.value; if (!t.edited) t.body = ''; BMAIL.show(); const s = $('#overlay [data-fid="bm-to"]'); if (s) s.focus(); },  // bug-check: the arrow keys keep stepping through the list
@@ -1254,7 +1257,7 @@ Object.assign(Act, {
     const box = $('[data-fid="bm-body"]'); if (box && box.value !== box.defaultValue) { t.body = box.value; t.edited = true; }  // typed, then Send without leaving the box
     App.tmp.bmBusy = true; el.disabled = true;
     try {
-      const res = await Api.buttonEmail({ year: App.viewYear, event: el.dataset.event || '', sport: el.dataset.sport || '', to: t.to, body: t.edited ? t.body : '', test: !!el.dataset.test, again: !!t.again });
+      const res = await Api.buttonEmail({ year: App.viewYear, event: el.dataset.event || '', sport: el.dataset.sport || '', system: t.system || '', to: t.to, body: t.edited ? t.body : '', test: !!el.dataset.test, again: !!t.again });
       if (res.db) { Store.rebase(res.db, res.revision); App.rebuild(); }
       if (!el.dataset.test) t.again = false;
       if ($('#overlay')) BMAIL.show();

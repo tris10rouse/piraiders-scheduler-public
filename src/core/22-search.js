@@ -35,15 +35,18 @@
     invItems(M).forEach(function (i) { add({ kind: 'item', key: i.key, label: i.name, sub: join([i.type, i.kit, i.tag === i.name ? '' : i.tag, i.status === 'In service' ? '' : i.status]), more: [i.make, i.serial, i.district, i.where], off: i.status === 'Retired' }); });
     return out;
   }
-  /** This school year's files, each once (a slideshow is one), with the games it is on. key: what Library › Media finds it by (mediaLibIds). */
+  /** This school year's files, each once (a slideshow is one), with the games it is on. key: what Library › Media finds it by (mediaLibIds).
+   * on: the event whose Files tab has it instead, for a PDF the app made (Library › Media leaves those out). */
   function searchFiles(M, today) {
     var byId = Object.create(null), order = [], decks = slideshowDecks(M), old = slideshowOld(M);
     (M.db['Event Files'] || []).forEach(function (r) {
       if (!mediaRoleYear(M, r) || fileKind(r.Kind) === 'Rundown') return;
       var show = slideshowOfRow(r, decks, old), id = show || fileIdentity(r), f = byId[id], ev = M.eventByKey[str(r['Event Key'])];
+      if (str(r['Event Key']) && !ev) return;  // its event is gone: nowhere to open it
+      var made = str(r.Notes).indexOf(ROS_MADE_NOTE) === 0;
       if (!f) {
         var name = str(r.Name) || str(r.Button) || (str(r['Drive ID']) ? '' : linkName(r.Link));
-        f = byId[id] = { kind: 'file', key: 'key:' + str(r['File Key']), label: (show && show.indexOf('ss:') === 0 && slideshowRowTitle(r, old)) || name, look: show ? 'Slideshow' : fileKind(r.Kind) === 'Board' ? 'Board' : fileLook({ kind: fileKind(r.Kind), name: name, row: r }).label, evs: [], more: [], every: !!fileRule(r) };
+        f = byId[id] = { kind: 'file', key: 'key:' + str(r['File Key']), label: (show && show.indexOf('ss:') === 0 && slideshowRowTitle(r, old)) || name, look: show ? 'Slideshow' : fileKind(r.Kind) === 'Board' ? 'Board' : fileLook({ kind: fileKind(r.Kind), name: name, row: r }).label, evs: [], more: [], every: !!fileRule(r), on: made && ev ? ev.key : '' };
         order.push(f);
       }
       if (show === 'deck:' + str(r['Drive ID']) && str(r.Name)) f.label = str(r.Name);  // a deck is named by its own file, not its first slide
@@ -57,7 +60,7 @@
     return order.map(function (f) {
       var next = f.evs.filter(function (e) { return str(e.date) >= today && !e.cancelled; }).sort(function (a, b) { return str(a.date).localeCompare(str(b.date)); })[0], one = next || f.evs[f.evs.length - 1];
       var on = f.evs.length > 1 ? f.evs.length + ' games' : one ? one.name + (isDate(one.date) ? ', ' + fmtDate(one.date, { weekday: false }) : '') : f.every ? 'Every game that fits' : '';
-      return { kind: 'file', key: f.key, label: f.label, sub: [f.look, on].filter(Boolean).join(' · '), more: f.more.concat(f.evs.map(function (e) { return e.name; })), off: f.evs.length > 0 && !next };
+      return { kind: 'file', key: f.key, on: f.on || '', label: f.label, sub: [f.look, on].filter(Boolean).join(' · '), more: f.more.concat(f.evs.map(function (e) { return e.name; })), off: f.evs.length > 0 && !next };
     });
   }
   /** How well an entry answers (0 = not at all). q: searchText of what is typed; w: its words. */

@@ -109,7 +109,7 @@ const SEARCH = {
       case 'event': return Act.openEvent({ dataset: { event: k } });
       case 'school': FIND.clear('schools'); return UI.goTo({ tab: 'e-schools', ui: { schShow: 'az', schNoBoard: true }, to: '[data-sc-row="' + cssv(k) + '"]', focus: false });
       case 'sponsor': return SPON.open(k);
-      case 'file': FIND.clear('library'); return MEDIAGO.go(k);
+      case 'file': if (x.on) return Act.openEvent({ dataset: { event: x.on, etab: 'files' } }); FIND.clear('library'); return MEDIAGO.go(k);
       case 'contact': { const c = App.M.contacts.find(r => r.key === k); FIND.clear('contacts-all'); return UI.goTo({ tab: 'hm-contacts', ui: { ctFor: 'all', ctFilter: c && !c.active ? 'inactive' : 'active' }, to: '[data-ct="' + cssv(k) + '"]', focus: false }); }
       case 'applicant': return Act.openApp({ dataset: { key: k } });
       case 'item': return INV.open(k);

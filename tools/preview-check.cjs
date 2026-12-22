@@ -239,6 +239,8 @@ async function searching(browser, file) {
     await open('quiet head', 'item'); assert.deepEqual([await tab(), await page.evaluate(() => App.ui.invItem)], ['v-items', 'ITFIND']);
     await open('quora', 'applicant'); assert.deepEqual([await tab(), await page.evaluate(() => App.ui.hPaper)], ['h-applicants', 'APFIND']);
     await open('script quarter', 'file'); assert.equal(await tab(), 'e-library'); await page.waitForFunction(() => /quarter_script/.test(document.querySelector('#main').innerText));
+    await page.evaluate(() => Store.commit('check', tx => tx.put('Event Files', Object.assign(C.eventFileRow({ key:'EFMADE', year:App.M.year, event:App.M.events[1].key, kind:'Run of show', name:'Quorum v1.pdf', driveId:'fake-made', now:App.now() }), { Notes:'Made by the app' }))));
+    await open('quorum', 'file'); assert.equal(await tab(), 'events'); await page.waitForFunction(() => /Quorum v1/.test(document.querySelector('#main').innerText));  // Library › Media leaves the app's own PDFs out
     await open('repairs', 'screen'); assert.equal(await tab(), 'v-repairs');
     await page.evaluate(k => Store.commit('check', tx => tx.patch('Events', k, { 'Event Name':'Quarry Invitational' })), event); await open('quarry', 'event'); assert.equal(await page.evaluate(() => App.ui.eventKey), event);
     // the settings come in after a pause and land on their box

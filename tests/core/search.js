@@ -52,3 +52,10 @@ T('search: settings, which come in late, go under what is already on screen', ()
   const l = list().concat(C.searchItem({ kind: 'setting', key: 's', label: 'Marigold', sub: 'Settings' }));
   assert.deepEqual(got(l, 'marigold').map(g => g[0]), ['event', 'file', 'setting']);
 });
+T('search: a PDF the app made opens on its game, and a file whose game is gone is left out', () => {
+  const db = base(), y = '2026-2027';
+  db['Event Files'].push({ 'File Key': 'F5', 'School Year': y, 'Event Key': 'E2', Kind: 'Run of show', Name: 'Zephyr v1.pdf', 'Drive ID': 'd5', Notes: 'Made by the app from the run of show' },
+    { 'File Key': 'F6', 'School Year': y, 'Event Key': 'GONE', Kind: 'Media', Name: 'Zephyr lost.mp4', 'Drive ID': 'd6' });
+  const f = C.searchFind(list(db), 'zephyr').groups[0].items;
+  assert.deepEqual(f.map(x => [x.key, x.on]), [['key:F5', 'E2']]);
+});

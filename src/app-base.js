@@ -206,6 +206,7 @@ const Api = HAS_GAS ? {
   feedStatus() { return this.call('apiFeedStatus'); },  // R-176 part 1b: Settings › General › Event feed
   feedSetup(p) { return this.call('apiFeedSetup', p || {}); },
   feedPublish(p) { return this.call('apiFeedPublish', p || {}); },
+  graphicsLook(p) { return this.call('apiGraphicsLook', p || {}); },  // Library › Media › Graphics…: new packages in PiRaiders Imports
   feedShare(p) { return this.call('apiFeedShare', p || {}); },
   feedUnshare(p) { return this.call('apiFeedUnshare', p || {}); },
   feedReset() { return this.call('apiFeedReset'); },

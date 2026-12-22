@@ -347,6 +347,7 @@ Object.assign(Act, {
       case 'boardusual': return Act.buOpen();  // R-109 part 3 (3054): Board work these events usually have
       case 'hype': return Act.hypeOpen();  // Q-022: new videos in the Hype Videos folder
       case 'dakbtn': return Act.dakOpen({ dataset: { item: arg } });  // Q-055 (decision N): the new button's name and file name, to copy
+      case 'graphic': { const g = GFX.one(arg); if (!g) return UI.toast('That graphic isn’t here any more.'); App.tmp.gfx = {}; GFX.open(); return C.graphicOn(M, g).length ? undefined : GFX.place(arg); }  // a graphic on no game yet, or one with a problem
       case 'btnmap': return Act.bmapOpen({ dataset: { board: arg } });  // Q-055 (decision M): a machine's button changes, with Undo
       case 'hypeproj': UI.goTo({ tab: 'e-hype', to: '[data-hp="' + cssv(arg) + '"]' }); return HYPEP.open(arg);  // Q-024: a program's window on Hype videos
       case 'hypekick': UI.goTo({ tab: 'e-hype', to: '[data-hp-wave]' }); return HYPEP.kickoff();  // Q-028: the kickoff wave's window

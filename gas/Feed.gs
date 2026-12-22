@@ -70,8 +70,8 @@ function feedTree_(to) {
       if (file(p)) throw new Error('A file is already at ' + p + ': the publisher never overwrites a manifest.');
       var s = split(p); return dir(s.dir, true).createFile(s.name, text, 'application/json');
     },
-    gens: function (sel) {
-      var d = dir('selections/' + sel + '/generations', false), out = []; if (!d) return out;
+    gens: function (sel, base) {
+      var d = dir((base || 'selections/') + sel + '/generations', false), out = []; if (!d) return out;
       var it = d.getFolders(); while (it.hasNext()) { var f = it.next(); if (!importsTrashed_(f)) out.push(f.getName()); }
       return out;
     }
@@ -80,9 +80,9 @@ function feedTree_(to) {
 /** The files at these paths, as a small tree for Core's pure functions. */
 function feedMini_(T, paths) { var t = {}; paths.forEach(function (p) { var v = T.read(p); if (v !== null) t[p] = v; }); return t; }
 /** Write what a pure function changed, in this order: the journal first (before a number it holds is used, 4.6), then each current.json,
- * then catalog.json last (4.2 step 5.4). Files it didn't change are left alone. */
+ * then catalog.json (4.2 step 5.4), and the graphics catalog just after it. Files it didn't change are left alone. */
 function feedFlush_(T, before, after) {
-  var rank = function (p) { return p === Core.ENGINE_JOURNAL ? 0 : p === 'catalog.json' ? 3 : /\/current\.json$/.test(p) ? 1 : 2; };
+  var rank = function (p) { return p === Core.ENGINE_JOURNAL ? 0 : p === 'graphics/catalog.json' ? 4 : p === 'catalog.json' ? 3 : /\/current\.json$/.test(p) ? 1 : 2; };
   Object.keys(after).filter(function (p) { return after[p] !== before[p]; }).sort(function (a, b) { return rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0); })
     .forEach(function (p) { T.write(p, after[p]); });
 }
@@ -101,7 +101,7 @@ function feedStateWrite_(ex, st) {
  * folders and its current.json still give every sequence back (4.6 recovery takes the max of all of them). */
 function feedSetCounters_(c) {
   var v = Core.engineMaxMerge(c, {});
-  if (JSON.stringify(v).length > FEED_DIRTY_MAX_) v = { epoch: v.epoch, fence: v.fence, catalogSequence: v.catalogSequence, generationSequence: {} };
+  if (JSON.stringify(v).length > FEED_DIRTY_MAX_) v = { epoch: v.epoch, fence: v.fence, catalogSequence: v.catalogSequence, generationSequence: {}, graphicsCatalogSequence: v.graphicsCatalogSequence };
   feedSet_(FEED_P_.counters, v);
 }
 function feedLocked_(fn) { var lk = dbLock_(); try { return fn(); } finally { lk.releaseLock(); } }
@@ -271,11 +271,11 @@ function feedCapsRead_(leaf, pc, key) {
   var it = leaf.getFilesByName(FEED_CAPS_FILE_), f = null; while (it.hasNext()) { var x = it.next(); if (!importsTrashed_(x)) { f = x; break; } }
   var all = feedGet_(FEED_CAPS_) || {}, was = all[pc.id] || null;
   if (!f) { if (was) { delete all[pc.id]; feedSet_(FEED_CAPS_, all); } return; }
-  var mod = String(f.getLastUpdated().getTime()) + '|' + key.keyId;
+  var mod = String(f.getLastUpdated().getTime()) + '|' + key.keyId + '|2';  // 2: read once more for its graphics member
   if (was && (was.mod === mod || was.badMod === mod)) return;
   var r = f.getSize() > 4096 ? { ok: false, why: 'over 4,096 bytes' } : Core.engineCapsRead(f.getBlob().getDataAsString('UTF-8'), { installationId: pc.id, key: { keyId: key.keyId, secret: Core.engineHexBytes(key.hex) } });
   if (!r.ok) { console.warn('Engine capabilities file ignored (' + r.why + ').'); all[pc.id] = Object.assign({}, was || { keyId: '', catalogs: [] }, { badMod: mod }); feedSet_(FEED_CAPS_, all); return; }
-  all[pc.id] = { keyId: key.keyId, catalogs: r.catalogs, mod: mod }; feedSet_(FEED_CAPS_, all);
+  all[pc.id] = { keyId: key.keyId, catalogs: r.catalogs, mod: mod }; if (r.graphics) all[pc.id].graphics = r.graphics; feedSet_(FEED_CAPS_, all);
 }
 function feedModel_(db, nowLocal) {
   var S = Core.settingsMap(db), M = Core.buildModel(db, { year: S['Active School Year'], now: nowLocal.slice(0, 16) });
@@ -340,6 +340,10 @@ function feedRun_(o) {
       tokens[id] = 'removed';
       cands.push({ selectionId: id, eventKey: e.eventKey, token: 'removed', manifest: tm, text: tt, tomb: { eventKey: e.eventKey, event: e.catalogEvent || null, removedAt: nowLocal.slice(0, 16), year: year, epoch: epoch } });
     });
+    // Graphics (gas/Graphics.gs), after the media: a problem there never holds the media back.
+    var G = null;
+    if (!stopped) try { G = graphicsPlan_(X, st, epoch, nowLocal); if (G) graphicsPrepare_(T, run, G, feedId, function () { return Date.now() - stopFrom > FEED_STOP_MS_; }); }
+    catch (e) { if (e && e.lost) throw e; G = null; console.warn('Graphics weren’t prepared (the next run tries again): ' + ((e && e.message) || e)); }
     // Nothing to publish and the event list would be the same: no commit, so a quiet minute never holds the lock for a Sheet read.
     // Dirty marks with nothing held back still clear, by their captured versions, in a short hold.
     // The cache follows what is on Drive: written decks, checked-and-unchanged ones (their tokens), tombstones.
@@ -357,7 +361,8 @@ function feedRun_(o) {
       });
     };
     if (!cands.some(function (c) { return !c.unchanged; }) && !stopped && !run.abandoned) cacheFrom({}, {});
-    if (!cands.some(function (c) { return !c.unchanged; }) && !stopped && !run.abandoned && feedCatalogSame_(T, X, st, feedId, epoch, nowLocal) && feedSendNowQuiet_(T, Date.now())) {
+    if (!cands.some(function (c) { return !c.unchanged; }) && !stopped && !run.abandoned && feedCatalogSame_(T, X, st, feedId, epoch, nowLocal) && feedSendNowQuiet_(T, Date.now()) && (!G || graphicsQuiet_(T, G, feedId, nowLocal))) {
+      if (G) st.graphics = graphicsNext_(G, {}, nowLocal);
       feedLocked_(function () {
         var D = feedGet_(FEED_P_.dirty) || { dirty: {}, dirtyCounter: 0 }, cl = Core.engineClearDirty({ dirty: D.dirty, dirtyCounter: D.dirtyCounter }, captured, Object.keys(captured));
         feedSet_(FEED_P_.dirty, { dirty: cl.st.dirty, dirtyCounter: cl.st.dirtyCounter });
@@ -398,6 +403,7 @@ function feedRun_(o) {
       if (sn !== null) r.st.tree[Core.ENGINE_SEND_NOW_FILE] = sn;
       var snNew = feedSendNowMarks_(r.st.tree[Core.ENGINE_SEND_NOW_FILE] || null);
       feedSet_(FEED_P_SNMARKS_, Math.max(snNew, feedSendNowMarks_(before[Core.ENGINE_SEND_NOW_FILE] || null)));
+      var gr = G && graphicsCommit_(T, G, st, r.st, X2, run, feedId, nowLocal); if (gr) { Object.assign(before, gr.before); r.st = gr.st; }
       feedFlush_(T, before, r.st.tree); feedSetCounters_(r.st.props);
       feedSet_(FEED_P_SNMARKS_, snNew);
       feedSendNowPrune_(r.st.tree['catalog.json'] || null, snMs);
@@ -407,13 +413,14 @@ function feedRun_(o) {
       var quiet = Object.keys(okCap).filter(function (k) { return k === '*' ? !r.dropped.length : !dropped[k]; });
       var cl = Core.engineClearDirty(r.st, okCap, quiet);
       feedSet_(FEED_P_.dirty, { dirty: cl.st.dirty, dirtyCounter: cl.st.dirtyCounter });
-      return { ok: true, written: r.written, dropped: r.dropped, catalogSequence: r.catalogSequence, catErr: catErr, tree: r.st.tree, X2: X2, sendNow: sn !== null };
+      return { ok: true, written: r.written, dropped: r.dropped, catalogSequence: r.catalogSequence, catErr: catErr, tree: r.st.tree, X2: X2, sendNow: sn !== null, graphics: gr };
     });
     run.lockMs = Date.now() - lk0;
     if (!commit.ok) throw Object.assign(new Error(commit.why === 'not the lease holder' ? 'Another run took over publishing.' : 'Couldn’t commit: ' + commit.why), { lost: true });
     var wrote = {}; commit.written.forEach(function (id) { wrote[id] = 1; });
     var dropIds = {}; commit.dropped.forEach(function (d) { dropIds[d.selectionId] = 1; });
     cacheFrom(wrote, dropIds);
+    if (commit.graphics) st.graphics = graphicsNext_(G, commit.graphics.written, nowLocal);
     run.written = commit.written.length;
     feedGensKeep_(st);
     if (commit.written.length || commit.catalogSequence) st.published = { at: nowLocal.slice(0, 16), n: commit.written.length, catalogSequence: commit.catalogSequence || (st.published && st.published.catalogSequence) || null };
@@ -421,7 +428,8 @@ function feedRun_(o) {
       cadence: Core.engineCadence(X.M, X.sels, nowLocal) };
     out.message = commit.catErr ? 'Published ' + Core.plural(out.published, 'deck') + ', but the event list stayed as it was: ' + commit.catErr + '.' :
       out.published ? 'Published ' + Core.plural(out.published, 'deck') + ' for the Engine.' : 'Nothing changed since the last publish.';
-    if (stopped) out.message += ' The rest go out on the next run.';
+    if (commit.graphics && commit.graphics.n) { out.graphics = commit.graphics.n; out.message = (out.published || commit.catErr ? out.message + ' ' : '') + 'Published the graphics for ' + Core.plural(out.graphics, 'game') + '.'; }
+    if (stopped || (G && G.stopped)) out.message += ' The rest go out on the next run.';
   } catch (e) {
     out = { ok: false, message: (e && e.lost ? '' : 'Couldn’t publish: ') + String((e && e.message) || e) };
     console.warn('Event feed: ' + out.message);
@@ -524,6 +532,7 @@ function feedSchedule_(every) {
 function feedTimed_() {
   var r, t0 = Date.now();
   try { deckLiveRun_(t0); } catch (e) { console.warn('Linked decks: ' + e.message); }  // R-176 part 3b (contract 10): before the publish, so a deck drawn again goes out in this run
+  try { graphicsTimed_(t0); } catch (e) { console.warn('Graphics: ' + ((e && e.message) || e)); }  // before the publish, so a new version goes out in this run
   try { r = feedRun_({ why: 'timed', t0: t0 }); } catch (e) { console.warn('Event feed: ' + e.message); return; }
   try {
     if (r.off || r.gone) feedSchedule_(0);
@@ -960,6 +969,7 @@ function machinesStatus_(S, F) {
       engine: !!k && engines.indexOf(x.id) >= 0,  // Q-069: it runs the Engine (Today › Needs you when its row serves nothing)
       catalog2: reads(x, k, Core.ENGINE_CATALOG_2),  // Q-096: it gets its venue's games
       catalog3: reads(x, k, Core.ENGINE_CATALOG_3),  // Q-108: its Outputs 2 and 3 work
+      graphics: k && caps[x.id] && caps[x.id].keyId === k.keyId && caps[x.id].graphics || null,  // GRAPHICS_1.md section 8: it plays graphics
       upd: !k ? null : kinds[String(x.board || '')] === EP.kind ? engUpdFacts_(S, x, ust, urs, EP) : kinds[String(x.board || '')] === CP.kind ? engUpdFacts_(S, x, cst, urs, CP) : null,  // Q-079; Q-095
       newButtons: fresh(x.board), held: held(x.board), health: feedHealth_(served, x, status),
       problems: Core.courierProblems(x.id, served ? served.serves[String(x.board || '')] || [] : [], served ? served.st : null, status, nowMs, feedLocalOf_) };  // Q-058: Needs you

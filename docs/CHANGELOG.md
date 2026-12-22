@@ -1,3 +1,7 @@
+## [2.277.2] – 2026-12-22
+
+**For you:** The app responds much faster once a season has a lot of media. Clicking around, editing and undoing no longer slow down as more files are added to games.
+
 ## [2.277.1] – 2026-12-22
 
 **For you:** Courier updates no longer need a GitHub key. The app finds each new courier build by itself, so the key box is gone from Settings › General › Playback Systems. The version, Fast or Safe and Update now stay on each Daktronics Playback row.

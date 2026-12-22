@@ -125,9 +125,25 @@ T('filmers on calendars: a substitute gets the game only once you confirm them; 
   w.sync(); assert.deepEqual(w.guests(), [at(A)]);
   w.change('Signups', 'SU0003', { Confirmed:true }); w.sync(); assert.deepEqual(w.guests(), [at(B)]); assert.deepEqual(w.cal.calls, ['remove', 'insert']);
 });
-T('filmers on calendars: a name that isn’t a student gets nothing, and an emptied sign-up tab cancels nothing', () => {
+T('calendars: a game or shift moved earlier, so it is under way by the next run, gets its new time instead of a cancellation', () => {
+  const w = start({ more:films }); w.sync(); w.now = '2026-10-20T16:30:00'; w.change('Events', 'EV0901', { 'Event Start':'17:15', 'Event End':'20:00' }); w.sync();
+  assert.deepEqual(w.cal.calls, ['patch']); assert.equal(only(w).start.dateTime, '2026-10-20T16:15:00'); w.sync(); assert.deepEqual(w.cal.calls, []);
+  const c = start(); c.sync(); c.now = '2026-10-16T16:00:00'; c.change('Events', 'EV0015', { 'Event Start':'18:00', 'Event End':'21:00' }); c.sync();
+  assert.deepEqual(c.cal.calls, ['patch', 'patch']); assert.equal(c.guests().length, 2); c.sync(); assert.deepEqual(c.cal.calls, []);
+});
+T('calendars: games that stay don’t hide a wipe of the crew shifts', () => {
+  const more = db => {
+    const crew = [db.Shifts, db.Assignments, db.Publications]; films(db); [db.Shifts, db.Assignments, db.Publications] = crew;
+    for (let i = 10; i < 30; i++) { db.Events.push(Object.assign({}, db.Events.find(e => e['Event Key'] === 'EV0901'), { 'Event Key':'EV09' + i })); db.Signups.push(Object.assign({}, db.Signups[0], { 'Signup Key':'SU00' + i, 'Event Key':'EV09' + i })); }
+  };
+  const w = start({ more }); w.sync(); assert.equal(w.guests().length, 23);  // 2 on a crew shift, 21 games
+  const x = Object.values(w.cal.items).find(e => /^SH2/.test(e.extendedProperties.private.prKey));
+  for (let i = 0; i < 20; i++) w.cal.items['x' + i] = Object.assign(clone(x), { id:'x' + i, extendedProperties:{ private:{ prApp:'shift', prKey:'GONE' + i + '|' + A, prYear:'2026-2027', prHash:'x' } } });
+  assert.throws(() => w.sync(), /waits for you/); assert.deepEqual(w.cal.calls, []);  // 20 of 43 in all, but 20 of the 22 crew ones
+});
+T('filmers on calendars: a name that isn’t a student gets nothing, and an emptied tab cancels nothing', () => {
   const w = start({ more:db => { films(db); db.Signups[0]['Student Key'] = ''; } }); w.sync(); assert.equal(w.cal.n, 0);
-  const x = start({ more:films }); x.sync(); x.tab('Signups').rows.splice(1); assert.throws(() => x.sync(), /nothing was changed/); assert.equal(x.guests().length, 1);
+  for (const tab of ['Signups', 'Events', 'Event Types']) { const x = start({ more:films }); x.sync(); x.tab(tab).rows.splice(1); assert.throws(() => x.sync(), /nothing was changed/, tab); assert.equal(x.guests().length, 1); }
 });
 T('shift calendars: an emptied schedule cancels nothing', () => {
   const w = start(); w.sync(); const M = C.buildModel(Object.assign({}, clone(require('./_shared.js').live), { Events:[], Shifts:[], Assignments:[] }), { year:'2026-2027', now:'2026-10-09T10:00' });

@@ -13,11 +13,12 @@
       hour: h === null || !isFinite(h) ? 16 : Math.max(5, Math.min(21, Math.round(h))) };
   }
   function shiftCalKey(shiftKey, studentKey) { return shiftKey + '|' + studentKey; }
-  /** The shifts students are told about: crew shifts still on, not started, in a month you have posted. extra(shift) lets one more through. */
-  function shiftCalShifts(M, extra) {
+  /** The shifts students are told about: crew shifts still on, not started, in a month you have posted. extra(shift) lets one more month through;
+   * under(shift) one that has started. */
+  function shiftCalShifts(M, extra, under) {
     var posted = {};
     return M.shifts.filter(function (sh) {
-      if (sh.cancelled || !sh.event || sh.event.cancelled || sh.event.independent || sh.event.boardOnly || sh.event.old || shiftStarted(M, sh)) return false;
+      if (sh.cancelled || !sh.event || sh.event.cancelled || sh.event.independent || sh.event.boardOnly || sh.event.old || (shiftStarted(M, sh) && !(under && under(sh)))) return false;
       if (!(sh.month in posted)) posted[sh.month] = !!latestPost(M, sh.month);
       return posted[sh.month] || !!(extra && extra(sh));
     });
@@ -35,14 +36,14 @@
     x.hash = hashText([x.title, x.start, x.end, x.location, x.description].join('|'));
     return x;
   }
-  /** The Independent games still to come that a student holds: offered, on, with a start time. A substitute counts once you confirm them;
+  /** The Independent games not over yet that a student holds: offered, on, with a start time (started: under way). A substitute counts once you confirm them;
    * until then the game stays with the student they'd replace. No month to post: an offered game is already public to the students. */
   function shiftCalGames(M) {
     var out = [], now = str(M.now).slice(0, 16);
     M.events.forEach(function (ev) {
       if (!ev.independent || !ev.offered || ev.cancelled || ev.old || !ev.signup) return;
       var h = signupHolder(M, ev.signup), st = h && !h.old && M.studentByKey[h.student], p = indPlanned(M, ev);
-      if (st && st.active && p && p.start > now && p.end > p.start) out.push({ event: ev, student: st.key, start: p.start.slice(0, 16), end: p.end.slice(0, 16) });
+      if (st && st.active && p && p.end > now && p.end > p.start) out.push({ event: ev, student: st.key, started: p.start.slice(0, 16) <= now, start: p.start.slice(0, 16), end: p.end.slice(0, 16) });
     });
     return out;
   }
@@ -57,7 +58,7 @@
   }
   /** Bring the calendars in step. have: the events out there now, [{ id, cal, key, year, hash, start, end, to: [addresses] }] (start and end as wall time).
    * to(studentKey) → the address to invite, '' for none. → { add, change, remove, keep, noMail: [student keys], unread, sweep }. A shift already on a
-   * calendar stays there while its new month waits to be posted. Another school year's events, and shifts that have started, are left alone. */
+   * calendar stays there while its new month waits to be posted, and one moved earlier so that it's under way now gets its new time; nothing under way or over is ever added. Another school year's events, and shifts that have started, are left alone. */
   function shiftCalPlan(M, have, to) {
     var out = { add: [], change: [], remove: [], keep: 0, noMail: [], unread: false, sweep: false }, by = {}, now = str(M.now).slice(0, 16), had = {};
     (have || []).forEach(function (h) {
@@ -65,12 +66,13 @@
       if (by[h.key]) { if (h.start > now) out.remove.push(h); return; }  // a second event for the same shift and student
       by[h.key] = h; had[h.key.split('|')[0]] = 1;
     });
-    var coming = (have || []).filter(function (h) { return h.year === M.year && h.start > now; }).length;
+    var coming = (have || []).filter(function (h) { return h.year === M.year && h.start > now; });
     // No shifts or crew, no sign-ups, or no students at all while their events are out there: a tab was misread or emptied. Never cancel everything because of that.
     var keys = Object.keys(by), game = function (k) { return k.indexOf(SHIFT_CAL_GAME) === 0; }, some = function (f) { return keys.some(f); };
-    if (some(function (k) { return !game(k); }) && (!M.shifts.length || !M.assignments.length) || some(game) && !(M.signups || []).length || keys.length && !M.students.some(function (s) { return s.active; })) { out.unread = true; out.remove = []; return out; }
-    var place = function (x) {
+    if (some(function (k) { return !game(k); }) && (!M.shifts.length || !M.assignments.length) || some(game) && (!M.signups.length || !M.events.some(function (e) { return e.independent; })) || keys.length && !M.students.some(function (s) { return s.active; })) { out.unread = true; out.remove = []; return out; }
+    var place = function (x, started) {
       var h = by[x.key], mail = str(to(x.student)).toLowerCase();
+      if (started && (!h || h.start <= now || h.to.indexOf(mail) < 0)) return;
       if (!mail) { if (out.noMail.indexOf(x.student) < 0) out.noMail.push(x.student); return; }
       x.to = mail; delete by[x.key];
       if (!h) out.add.push(x);
@@ -78,17 +80,21 @@
       else if (h.hash !== x.hash || h.start !== x.start || h.end !== x.end) { x.id = h.id; x.cal = h.cal; out.change.push(x); }
       else out.keep++;
     };
-    shiftCalShifts(M, function (sh) { return !!had[sh.key]; }).forEach(function (sh) {
+    shiftCalShifts(M, function (sh) { return !!had[sh.key]; }, function (sh) { return !!had[sh.key] && sh.end > now; }).forEach(function (sh) {
       if (!sh.start || !sh.end || sh.end <= sh.start) return;
       var crew = studentsOnShift(M, sh), post = !!latestPost(M, sh.month);
       Object.keys(crew).sort().forEach(function (k) {
         var st = M.studentByKey[k]; if (!st || !st.active || (!post && !by[shiftCalKey(sh.key, k)])) return;
-        place(shiftCalEvent(M, sh, k, crew[k]));
+        place(shiftCalEvent(M, sh, k, crew[k]), shiftStarted(M, sh));
       });
     });
-    shiftCalGames(M).forEach(function (g) { place(shiftCalGameEvent(M, g)); });
+    shiftCalGames(M).forEach(function (g) { place(shiftCalGameEvent(M, g), g.started); });
     Object.keys(by).forEach(function (k) { if (by[k].start > now) out.remove.push(by[k]); });
-    out.sweep = out.remove.length >= SHIFT_CAL_SWEEP && out.remove.length > coming * 0.75;  // most of them at once: the hourly run leaves that to you
+    // Most of the crew shifts, or most of the games, at once: the hourly run leaves that to you.
+    out.sweep = [true, false].some(function (kind) {
+      var of = function (list) { return list.filter(function (h) { return game(h.key) === kind; }).length; }, off = of(out.remove);
+      return off >= SHIFT_CAL_SWEEP && off > of(coming) * 0.75;
+    });
     out.add.sort(function (a, b) { return (a.start + a.key).localeCompare(b.start + b.key); });  // soonest first, so a run cut short did the ones that matter
     return out;
   }

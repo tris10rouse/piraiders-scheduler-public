@@ -9,7 +9,8 @@ Read only the file you need. Agreed versions are frozen: a change is a new versi
 | `SEND_NOW.md`, `Q-085-send-now.md` | Sending media during a game | Agreed |
 | `Q-079-engine-updates.md` | Delivering Engine updates | Agreed |
 | `Q-072-cleanup.md`, `Q-083-logos.md` | Clean-up of old exchange files, logos on the playback PC | Agreed |
-| `Q-080-graphics.md` | OGraf graphics as media | Draft, waiting for the Engine's answer |
+| `GRAPHICS_1.md`, `graphics-1-example.json` | OGraf graphics as media | Frozen, not built yet |
+| `Q-080-graphics.md` | The draft `GRAPHICS_1.md` answers | Superseded |
 | `courier/` | Copies of Courier's `docs/contract/` | Owned by Courier |
 | `r176-schemas/` | Copies of the Engine's schemas, used by the tests | Owned by the Engine |
 

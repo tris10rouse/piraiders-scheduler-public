@@ -260,6 +260,17 @@ test('graphics server: a package that stops the run is left alone after two trie
 });
 test('graphics server: a copy that lost to one now gone counts again', () => {
   const w = server([]), a = w.drop('matchup.ograf.zip', PK('valid'), '2026-10-01T00:00:00.000Z'); w.look(); const b = w.drop('matchup (1).ograf.zip', PK('valid'), '2026-10-02T00:00:00.000Z'); w.look(); assert.equal(w.gfx().file.id, a.id); a.setTrashed(true); w.look(); assert.deepEqual([w.gfx().file.id, w.gfx().problem], [b.id, null]);
+  const c = w.drop('v2.ograf.zip', PK('replaced'), '2026-10-04T00:00:00.000Z'); w.look(); w.drop('v1 again.ograf.zip', PK('valid'), '2026-10-03T00:00:00.000Z'); w.look(); assert.equal(w.gfx().file.id, c.id);
+  c.bytes = Buffer.from('junk'); w.look(); assert.equal(w.gfx().problem.detail, 'not_a_package'); const d = w.drop('v2 again.ograf.zip', PK('replaced'), '2026-10-04T00:00:00.000Z'); w.look(); assert.deepEqual([w.gfx().file.id, w.gfx().problem], [d.id, null], 'a good copy as another file repairs it');
+  const k = C.GRAPHIC_KEY + 'synthetic-matchup'; c.setTrashed(true); d.setTrashed(true); w.drop('v2.ograf.zip', PK('replaced'), '2026-10-05T00:00:00.000Z'); w.look(); w.save({ table:'Settings', key:k, before:w.row('Settings', k), after:null }); w.look(); assert.equal(w.gfx(), null, 'removed stays removed'); w.look(true); assert.equal(w.gfx().version, '1.1.0', 'until he asks');
+});
+test('graphics server: a run that is stopped, or a Sheet that can’t be written, loses nothing', () => {
+  const w = server([]), g = w.drop('good.ograf.zip', PK('valid'), '2026-10-01T00:00:00.000Z'), bad = w.drop('bad.ograf.zip', F.pack({ manifest:F.manifest({ id:'other' }) }), '2026-10-02T00:00:00.000Z'), read = w.gas.graphicsRead_, set = w.gas.feedSet_;
+  w.gas.graphicsRead_ = (f, M) => { if (f.id !== bad.id) return read(f, M); w.gas.feedSet_ = () => {}; throw Object.assign(new Error('stopped')); }; const lock = w.gas.feedLocked_; w.gas.feedLocked_ = () => { throw new Error('stopped'); };
+  for (let i = 0; i < 2; i++) { assert.throws(() => w.look()); w.gas.feedSet_ = set; w.ms += 600000; }
+  w.gas.graphicsRead_ = read; w.gas.feedLocked_ = lock; const r = w.look(); assert.deepEqual(r.added, ['synthetic-matchup']); assert.deepEqual(r.refused.map(x => x.name), ['bad.ograf.zip'], 'only the one that stopped it');
+  g.bytes = PK('replaced'); g.mod = '2026-10-06T00:00:00.000Z'; w.props.PR_GFX_SEEN = JSON.stringify({ [g.id]:{ m:require('node:crypto').createHash('md5').update(g.bytes).digest('hex'), d:'trying', at:0, n:2 } }); w.look(); assert.equal(w.gfx().problem.detail, 'too_large'); w.look(true); assert.deepEqual([w.gfx().problem, w.gfx().version], [null, '1.1.0'], 'his press reads it again');
+  const x = server([]), write = x.gas.dbWrite_; x.drop('matchup.ograf.zip', PK('valid')); x.gas.dbWrite_ = () => { throw new Error('no'); }; assert.throws(() => x.look()); x.gas.dbWrite_ = write; assert.deepEqual(x.look().added, ['synthetic-matchup']);
 });
 test('graphics server: the graphics catalog follows the game, and drops a name that became a student’s', () => {
   const w = server([]); w.drop('matchup.ograf.zip', PK('valid')); w.look(); w.put({ ...w.gfx(), on:[place()] }); w.publish(); w.put({ ...w.gfx(), on:[] }); w.publish();

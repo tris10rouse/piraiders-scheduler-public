@@ -53,7 +53,8 @@ function graphicsLook_(o) {
   var mark = function (marks) {
     var all = feedGet_(GRAPHICS_SEEN_) || {}; Object.keys(all).forEach(function (k) { if (!here[k]) delete all[k]; });
     Object.keys(marks).forEach(function (k) { delete all[k]; if (marks[k]) all[k] = marks[k]; });
-    feedSet_(GRAPHICS_SEEN_, Object.keys(all).slice(-80).reduce(function (a, k) { a[k] = all[k]; return a; }, {}));
+    var keys = Object.keys(all); while (JSON.stringify(all).length > 8000) delete all[keys.shift()];  // a property holds 9 KB; one let go is only read again
+    feedSet_(GRAPHICS_SEEN_, all);
   };
   // A graphic whose file was moved out of the folder still plays; one that is in the trash or can't be opened says so.
   list.forEach(function (g) {
@@ -69,13 +70,13 @@ function graphicsLook_(o) {
   waiting.forEach(function (f) {
     var g = byFile[f.id], s = seen[f.id] && seen[f.id].m === f.md5 ? seen[f.id] : null;
     if (g && g.file.md5 === f.md5) { if (g.problem) fix.push({ g: g, problem: null }); return; }
-    if (g && g.problem && g.problem.md5 === f.md5) return;
+    if (g && g.problem && g.problem.md5 === f.md5 && !o.force) return;
     if (s && s.d === 'trying') {
       if (Date.now() - s.at < 420000) return;  // another look is reading it
       if (s.n >= 2 && !o.force) { if (g) fix.push({ g: g, problem: { code: 'GRAPHIC_INVALID', detail: 'too_large', md5: f.md5 } }); else out.refused.push({ name: f.name, words: graphicsWhy_('too_large') }); return; }  // it stopped the run twice
       todo.push(f); return;
     }
-    if (!g && s && s.d === 'old') { var by = list.filter(function (x) { return x.id === s.g; })[0]; if (by && !lost[by.id] && !(by.problem && by.problem.code === 'MISSING_FILE')) return; todo.push(f); return; }  // the copy that won is gone: this one counts again
+    if (!g && s && s.d === 'old') { var by = list.filter(function (x) { return x.id === s.g; })[0]; if (by && (lost[by.id] || (by.problem && (o.force || by.problem.code === 'MISSING_FILE'))) || !by && o.force) todo.push(f); return; }  // the copy that won is gone: this one counts again. A graphic he removed comes back only on his press
     if (!g && s && !o.force) { if (s.d) out.refused.push({ name: f.name, words: graphicsWhy_(s.d) }); return; }
     todo.push(f);
   });
@@ -86,13 +87,14 @@ function graphicsLook_(o) {
     if (!M) M = Core.buildModel(dbReadAll_(), { now: dbNow_().slice(0, 16) });
     var f = todo[i], s1 = seen[f.id], one = {}; one[f.id] = trying[f.id] = { m: f.md5, d: 'trying', at: Date.now(), n: s1 && s1.d === 'trying' && s1.m === f.md5 ? s1.n + 1 : 1 }; mark(one);  // a package too big for Google to unpack stops the run: after two it isn't tried again by itself
     var r = null; try { r = graphicsRead_(f, M); } catch (e) { console.warn('Graphics: a package wasn’t read (' + ((e && e.message) || e) + ')'); }
+    one[f.id] = null; mark(one);  // it was read, so a later one that stops the run is never held against it
     if (!r) continue;
     got.push({ f: f, r: r });
   }
   if (got.length || fix.length) feedLocked_(function () {
     var db = dbRead_(['Settings']), now = dbNow_(), dirty = false, rows = function () { return Core.graphicList({ settings: Core.settingsMap(db) }); };
     var put = function (g) { var v = Core.graphicValue(g), k = Core.GRAPHIC_KEY + g.id; if (Core.settingsMap(db)[k] !== v) { dbSetting_(db, k, v); dirty = true; } };
-    done = {};
+    var took = {};
     var same = function (id, file) { return rows().filter(function (g) { return g.id === id && g.file.id === file; })[0]; };
     fix.forEach(function (x) {
       var g = same(x.g.id, x.g.file.id), p = g && g.problem; if (!g || g.file.md5 !== x.g.file.md5 || (p ? !!x.problem && p.detail === x.problem.detail : !x.problem)) return;
@@ -100,13 +102,14 @@ function graphicsLook_(o) {
     });
     got.forEach(function (x) {
       var L = rows(), f = x.f, r = x.r, mine = owner(L)[f.id], was = r.ok ? L.filter(function (g) { return g.id === r.graphic.id; })[0] : null;
-      if (r.ok && was && was.file.id !== f.id && !(was.problem && was.problem.code === 'MISSING_FILE') && (was.file.sha === r.sha || f.mod < was.file.mod)) { done[f.id] = { m: f.md5, d: 'old', g: was.id }; return; }
+      if (r.ok && was && was.file.id !== f.id && !was.problem && (was.file.sha === r.sha || f.mod < was.file.mod)) { took[f.id] = { m: f.md5, d: 'old', g: was.id }; return; }
       if (r.ok) { var t = Core.graphicTake(was, r.graphic, Object.assign({}, f, { sha: r.sha }), L, now); if (t.ok) { try { put(t.row); } catch (e) { t = { ok: false, problem: { code: 'GRAPHIC_INVALID', detail: 'too_large' } }; } } r = t; }
-      if (r.ok) { done[f.id] = { m: f.md5, d: '' }; (was ? out.changed : out.added).push(r.row.id); if (mine && mine.id !== r.row.id) put(Object.assign({}, mine, { problem: { code: 'MISSING_FILE', detail: 'not_found' } })); return; }
-      done[f.id] = { m: f.md5, d: r.problem.detail }; out.refused.push({ name: f.name, words: graphicsWhy_(r.problem.detail) });
+      if (r.ok) { took[f.id] = { m: f.md5, d: '' }; (was ? out.changed : out.added).push(r.row.id); if (mine && mine.id !== r.row.id) put(Object.assign({}, mine, { problem: { code: 'MISSING_FILE', detail: 'not_found' } })); return; }
+      took[f.id] = { m: f.md5, d: r.problem.detail }; out.refused.push({ name: f.name, words: graphicsWhy_(r.problem.detail) });
       if (mine) { put(Object.assign({}, mine, { problem: { code: 'GRAPHIC_INVALID', detail: r.problem.detail === 'student' ? 'unsupported_field' : r.problem.detail, md5: f.md5 } })); out.changed.push(mine.id); }
     });
     if (dirty) { dbBumpRevision_(db); dbWrite_(db, ['Settings']); }
+    done = took;  // only once the Sheet has them
   });
   } finally { mark(Object.keys(trying).reduce(function (a, k) { a[k] = done[k] || null; return a; }, {})); }  // one not finished is read again
   feedSet_(GRAPHICS_LOOK_, Date.now());

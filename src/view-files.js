@@ -115,7 +115,7 @@ const FILES = {
   sponsorCell(f, r, ro, dis) {
     const M = App.M, cur = String(r['Sponsor Key'] || ''), s = cur && M.sponsorByKey[cur], list = (M.sponsors || []).filter(x => x.active || x.key === cur), typed = !s && String(r.Sponsor || '').trim(), k = f.key;
     const box = '<select class="sel sm ef-spon" data-change="efSponsor" data-key="' + esc(k) + '" aria-label="Sponsor">' + opt('', typed ? 'Sponsor: ' + typed + ' (pick it from the list)' : 'No sponsor', cur) +
-      list.map(x => opt(x.key, x.name + (x.kind === 'Organization' ? ' (organization)' : ''), cur)).join('') + opt('__new', 'New sponsor…', '') + '</select>';
+      list.map(x => opt(x.key, x.name + (x.kind === 'Organization' ? ' (in district)' : ''), cur)).join('') + opt('__new', 'New sponsor…', '') + '</select>';
     const pick = ro ? '<span>' + esc(s ? s.name : typed || '') + '</span>' : CELL.html(box, { key: k, k: 'Sponsor Key', table: 'Event Files', fid: 'ef-' + k + '-sponsor', text: s ? s.name : typed ? typed + ' (pick it)' : '', label: 'Sponsor, ' + f.name, list: true });
     return '<div class="stack" style="gap:4px">' + pick + (s ? '<span class="row" style="gap:8px;flex-wrap:wrap"><button class="linkish" data-act="spOpen" data-key="' + esc(s.key) + '" title="Its contacts, preferences, other ads and history">' + esc(s.name) + ' ›</button></span>' : '') +
       (!ro && FILES.adCopyInSight(r) ? '<button class="btn xs ghost" data-act="efAdCopy" data-key="' + esc(k) + '" data-fid="ef-' + esc(k) + '-copy" title="The words the PA reads. Prints in Courier New 12 pt, double-spaced.">' + (String(r['Ad Copy'] || '').trim() ? 'Ad copy ✓' : 'Ad copy…') + '</button>' : '') + '</div>';
@@ -223,7 +223,7 @@ const FILES = {
     const list = (M.sponsors || []).filter(s => s.active || s.key === cur);
     const typed = !sp && String(r.Sponsor || '').trim();
     return '<select class="sel sm ef-spon" data-change="efSponsor" data-key="' + esc(f.key) + '" data-fid="ef-' + esc(f.key) + '-sponsor" aria-label="Sponsor"' + dis + '>' + opt('', typed ? 'Sponsor: ' + typed + ' (pick it from the list)' : 'No sponsor', cur) +
-      list.map(s => opt(s.key, s.name + (s.kind === 'Organization' ? ' (organization)' : ''), cur)).join('') + opt('__new', 'New sponsor…', '') + '</select>' +
+      list.map(s => opt(s.key, s.name + (s.kind === 'Organization' ? ' (in district)' : ''), cur)).join('') + opt('__new', 'New sponsor…', '') + '</select>' +
       (sp ? '<button class="linkish" data-act="spOpen" data-key="' + esc(sp.key) + '" title="Its contacts, preferences, other ads and history">' + esc(sp.name) + ' ›</button>' : '');
   },
   /** 2.39.0 (decision 1122): the run of show for this event: from its rundown, with Preview, Print and Make PDF, its checks, and Next game. */

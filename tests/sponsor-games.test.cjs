@@ -116,3 +116,9 @@ test('setting an ad’s games puts it on exactly those to come, and a second tim
   const o = C.adSetGames(M, theAd(M), ['G3', 'G2'], key, NOW);
   assert.deepEqual([o.puts, o.patches, o.dels], [[], [], []]);
 });
+
+test('an ad says whether it is sponsored or in district', () => {
+  const M = build([AD]); assert.equal(media(M).ad.what, 'Sponsored ad');
+  const D = { ...M.db, Sponsors:[{ ...M.db.Sponsors[0], Kind:'Organization' }] };
+  assert.equal(C.byEventMedia(C.buildModel(D, { year:YEAR, now:NOW })).find(m => m.ad).ad.what, 'In-district ad');
+});

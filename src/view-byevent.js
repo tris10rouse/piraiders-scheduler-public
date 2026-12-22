@@ -39,7 +39,7 @@ const BYEV = {
     return x && x.from && x.from.button === bk ? f : () => {};
   },
   allYear(x) { const b = x.from && x.from.button ? (App.M.boardButtons || []).find(y => y.key === x.from.button) : null, bd = b && App.M.boardByKey[b.board]; return bd ? ' · All year on ' + bd.name : ''; },
-  adLine(x) { return x.ad ? ' · Sponsor ad · ' + x.ad.sponsor : ''; },
+  adLine(x) { return x.ad ? ' · ' + (x.ad.what || 'Ad') + ' · ' + x.ad.sponsor : ''; },
   adToast(plan, n) { return C.byEventAdToast(App.M, plan, n); },
   word(x) { const s = BYEV.show(x), k = x.kind; return s === 'deck' ? 'Slideshow from Google Slides' : s === 'pictures' ? 'Slideshow of pictures' : BYEV.KIND_WORD[k]; },
   DBL_MS: 400,  // Q-151: two clicks on a bubble this close are a double click

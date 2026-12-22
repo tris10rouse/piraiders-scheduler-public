@@ -67,7 +67,7 @@ const SPON = {
       const chk = !ads.length ? (sp.active ? '<span data-sp-noad title="Nothing reminds you on its games until it has an ad: open it to attach, link or add a read">' + tag('No ad yet', 'warn') + '</span>' : '') : ready === ads.length ? tag(ads.length === 1 ? 'Ready' : 'All ' + ads.length + ' ready', 'ok') : tag(miss.join(', ') + ' missing', 'warn');
       return '<article class="sp-card' + (sp.active ? '' : ' off') + '" data-sp-row="' + esc(sp.key) + '" data-find-row data-dbl="spOpen" data-key="' + esc(sp.key) + '" data-dbl-tip="opens the sponsor">' +
         '<div class="sp-card-top">' + this.logo(sp, 'logo-md') + '<div class="sp-card-id"><button class="linkish sp-name" data-act="spOpen" data-key="' + esc(sp.key) + '">' + esc(sp.name || '(no name)') + '</button>' +
-        '<span class="muted">' + esc(sp.kind + ' · ' + C.sponsorSchoolText(sp)) + '</span></div>' + (sp.active ? '' : tag('Inactive', '')) + '</div>' +
+        '<span class="muted">' + esc(C.sponsorKindText(sp.kind) + ' · ' + C.sponsorSchoolText(sp)) + '</span></div>' + (sp.active ? '' : tag('Inactive', '')) + '</div>' +
         '<dl class="sp-card-facts"><dt>Games</dt><dd data-sp-games>' + esc(C.sponsorPlays(M, sp, idx).words) + '<span class="muted">' + esc(C.sponsorCovers(sp) + (sp.every ? ' · reminds you' : '')) + '</span></dd>' +
         '<dt>This year’s ads</dt><dd>' + esc(adsTxt) + '</dd></dl>' + this.pics(ads) + (chk || (!ro && sp.active) ? '<div class="sp-card-chk">' + chk + '<span class="grow"></span>' + (ro || !sp.active ? '' : '<button class="btn xs" data-act="spWiz" data-key="' + esc(sp.key) + '" data-fid="sp-' + esc(sp.key) + '-card-add" aria-label="' + esc('Add media for ' + sp.name) + '">' + icon('plus', 'ico-sm') + 'Add media…</button>') + '</div>' : '') + '</article>';
     };
@@ -75,7 +75,7 @@ const SPON = {
       : '<div class="empty">' + (all.length ? 'No ' + (f === 'inactive' ? 'inactive ' : '') + (kind ? kind.toLowerCase() + 's' : 'sponsors') + ' here.' : 'No sponsors yet. Add one, or bring in your list with Import sponsors….') + '</div>';
     return '<section class="panel" data-sp-section>' +  // 2.91.0 (2328): the page's title says Sponsors (Events › Sponsors)
       '<div class="panel-b stack" style="gap:8px"><div class="row" style="gap:8px;flex-wrap:wrap">' + seg('spFilter', f, [['active', 'Active (' + nAct + ')'], ['inactive', 'Inactive (' + (all.length - nAct) + ')'], ['all', 'All']]) +
-      seg('spKind', kind, [['', 'Both kinds'], ['Sponsor', 'Sponsors'], ['Organization', 'Organizations']]) + '<span class="grow"></span>' + btns + FIND.box('sponsors', 'a sponsor') + '</div>' + body +  // 2.59.0 (R-81)
+      seg('spKind', kind, [['', 'Both kinds'], ['Sponsor', 'Sponsored'], ['Organization', 'In district']]) + '<span class="grow"></span>' + btns + FIND.box('sponsors', 'a sponsor') + '</div>' + body +  // 2.59.0 (R-81)
       // R-45 part 4b (3741): the explanation folds under How this works (open or shut is kept for the visit: data-set-more)
       '<details class="set-how" data-set-more="sp-how" data-sp-how' + ((App.tmp.setMore || {})['sp-how'] ? ' open' : '') + ' style="margin-top:0"><summary>How this works</summary><div class="note" style="font-size:13px">An ad is a Media file: open a sponsor to add its media and tick the games it plays at. A sponsor’s page shows where its ads play, dot by dot; <b>In the Media Router</b> on an ad lets you drag it onto games, groups and playback systems, and both places show the same games. When <b>Remind me when a game that fits is missing its ad</b> is ticked, a game that fits without its ad shows a problem with <b>Add</b> (the app never adds one by itself). The To-do checks each game’s ads ' + plural(C.todoOptions(M.settings).adDays, 'day') + ' before. <b>Inactive</b> keeps a sponsor and its history but takes it off the games to come.</div></details></div></section>';
   },
@@ -147,7 +147,7 @@ const SPON = {
     const types = Object.keys(M.types).filter(t => !M.types[t].independent).sort();
     const details = '<div class="sp-grid">' +
       '<label class="field">Name' + inp('Name', 'Name', ' maxlength="80"') + '</label>' +
-      '<label class="field">Kind<select class="sel sm" data-change="spField" data-key="' + esc(k) + '" data-k="Kind"' + fid('kind') + dis + '>' + C.SPONSOR_KINDS.map(x => opt(x, x === 'Organization' ? 'Organization (club, boosters, district program)' : x, sp.kind)).join('') + '</select></label>' +
+      '<label class="field">Kind<select class="sel sm" data-change="spField" data-key="' + esc(k) + '" data-k="Kind"' + fid('kind') + dis + '>' + C.SPONSOR_KINDS.map(x => opt(x, x === 'Organization' ? 'In district (school, program, club or boosters)' : 'Sponsored (outside business)', sp.kind)).join('') + '</select></label>' +
       '<label class="field">School<select class="sel sm" data-change="spField" data-key="' + esc(k) + '" data-k="School"' + fid('school') + dis + '>' + opt('', 'Both schools', sp.school) + schools.map(s => opt(s, s, sp.school)).join('') + '</select></label>' +
       '<label class="field">Notes' + inp('Notes', 'Notes', ' maxlength="400" placeholder="Always use the blue logo"') + '</label>' +
       '<label class="check sp-active" title="Inactive keeps the sponsor and its history, but it isn’t offered for games"><input type="checkbox" data-change="spActive" data-key="' + esc(k) + '"' + (sp.active ? ' checked' : '') + fid('active') + dis + '>Active</label></div>';
@@ -194,7 +194,7 @@ const SPON = {
     const head = '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><button class="btn sm ghost" data-act="spBack" data-fid="sp-back">' + icon('left', 'ico-sm') + 'All sponsors</button><span class="grow"></span>' +
       (ro || ads.length || hist.length || cs.length ? '' : '<button class="linkish" data-act="spDel" data-key="' + esc(k) + '" title="No ads, history or contacts: it goes. Undo brings it back.">Remove</button>') + '</div>' +
       '<div class="sp-hero">' + this.logoBtn(sp, ro) + '<div class="sp-hero-id"><h2 class="sp-hero-name">' + esc(sp.name || '(no name)') + '</h2>' +
-      '<div class="row" style="gap:8px;flex-wrap:wrap">' + tag(sp.kind, 'outline') + '<span class="muted">' + esc(C.sponsorSchoolText(sp)) + '</span>' + (sp.active ? '' : tag('Inactive', '')) + '</div>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap">' + tag(C.sponsorKindText(sp.kind), 'outline') + '<span class="muted">' + esc(C.sponsorSchoolText(sp)) + '</span>' + (sp.active ? '' : tag('Inactive', '')) + '</div>' +
       (lead ? '<div class="sp-hero-c" data-sp-hero-contact>' + icon('mail', 'ico-sm') + '<span>' + esc([lead.name, lead.email, lead.row['Work Phone']].filter(Boolean).join(' · ')) + '</span></div>' : '') +
       (sp.notes ? '<div class="muted sp-hero-n">' + esc(sp.notes) + '</div>' : '') + '</div>' +
       '<div class="sp-hero-act">' + (ro || !sp.active ? '' : '<button class="btn primary" data-act="spWiz" data-key="' + esc(k) + '"' + fid('add') + ' title="A Drive file or a web page: the app reads its type and length, then asks its name, its words, its games and where it plays, one at a time">' + icon('plus', 'ico-sm') + 'Add media…</button>') +
@@ -272,7 +272,7 @@ const SPON = {
     const ad = all.find(a => a.key === t.ad) || all.find(a => a.driveId || a.url) || all[0] || null;
     if (!ad) return null;
     const types = C.adPickGames(App.M, ad, {}).types;
-    if (t.type === null || (t.type && types.indexOf(t.type) < 0)) t.type = types.find(x => sp.types.some(y => C.norm(x) === C.norm(y))) || '';
+    if (t.type === null || (t.type && types.indexOf(t.type) < 0)) t.type = types.find(x => sp.types.some(y => C.norm(x) === C.norm(y))) || types.find(x => C.norm(x) === 'football') || '';
     return { t, ad, all, types, P: C.adPickGames(App.M, ad, { school: t.school, type: t.type }) };
   },
   picker(sp, ads) {
@@ -438,7 +438,7 @@ const SPON = {
       const plan = t.plan, word = { new: 'New', fill: 'Fills in', same: 'Same' };
       const line = (it, i) => {
         const what = it.kind === 'fill' ? Object.keys(it.fields).map(f => f + ': “' + it.fields[f] + '”').concat(it.contactRows.map(c => 'contact ' + (c.Name || c.Email))).join('; ')
-          : it.kind === 'new' ? [it.orgKind, it.school || 'both schools', it.playsOn, it.when ? 'plays ' + it.when : '', it.active === false ? 'Inactive' : '', it.schoolUnknown ? '“' + it.row.School + '” isn’t one of your schools: set it on its page' : '', it.contactRows.length ? plural(it.contactRows.length, 'contact') + ': ' + it.contactRows.map(c => c.Name || c.Email).join(', ') : ''].filter(Boolean).join(' · ') : 'already on your list';
+          : it.kind === 'new' ? [C.sponsorKindText(it.orgKind), it.school || 'both schools', it.playsOn, it.when ? 'plays ' + it.when : '', it.active === false ? 'Inactive' : '', it.schoolUnknown ? '“' + it.row.School + '” isn’t one of your schools: set it on its page' : '', it.contactRows.length ? plural(it.contactRows.length, 'contact') + ': ' + it.contactRows.map(c => c.Name || c.Email).join(', ') : ''].filter(Boolean).join(' · ') : 'already on your list';
         const box = it.kind === 'same' ? '<span style="width:20px"></span>' : '<label class="cbx"><input type="checkbox" data-change="spFilePick" data-i="' + esc(i) + '"' + (t.picks[i] ? ' checked' : '') + ' aria-label="Add ' + esc(it.row.Name) + '"></label>';
         return '<div class="ct-f-row ' + it.kind + '">' + box + tag(word[it.kind], it.kind === 'same' ? 'outline' : 'A') + '<div><b>' + esc(it.row.Name) + '</b>' + (what ? '<div class="muted" style="font-size:13px">' + esc(what) + '</div>' : '') + '</div></div>';
       };
@@ -595,7 +595,6 @@ Object.assign(Act, {
     }
     if (String(cur[k] || '') === v) return;
     const more = k === 'Name' ? C.sponsorRenameOps(App.M, key, v) : [], p = { [k]: v, 'Updated At': App.now() };
-    if (k === 'Kind' && (!cur['Plays On'] || cur['Plays On'] === (cur.Kind === 'Organization' ? C.PLAYS_ON[1] : C.PLAYS_ON[0]))) p['Plays On'] = v === 'Organization' ? C.PLAYS_ON[1] : C.PLAYS_ON[0];  // 1336/1349: a kind's usual Plays on follows, unless you changed it
     Store.commit((k === 'Name' ? 'Rename sponsor: ' : 'Sponsor ' + k + ': ') + v, tx => { tx.patch('Sponsors', key, p); more.forEach(o => tx.patch(o.table, o.key, o.fields)); });
   },
   spEvery(el) {

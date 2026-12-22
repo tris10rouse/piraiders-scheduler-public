@@ -6,6 +6,9 @@
    * and after it is on games. Its settings belong to the ad (Plays as, Length, When, Ad copy: MEDIA_COLS).
    * Contacts › Sponsor holds the sponsor's name (1331); a sponsor contact covers no events. Nothing here ever adds an ad by itself (1338). */
   var SPONSOR_KINDS = ['Sponsor', 'Organization'];
+  /** A kind in his words (2026-12-22): an Organization's ad is in district (a school, program, club or boosters), a Sponsor's is sponsored (an outside business). */
+  function sponsorKindText(kind) { return kind === 'Organization' ? 'In district' : 'Sponsored'; }
+  function sponsorAdText(kind) { return kind === 'Organization' ? 'In-district ad' : 'Sponsored ad'; }
   var PLAYS_ON = ['Every game that fits', 'Games I pick'];
   var SPONSOR_FILE_HEADERS = ['Name', 'Kind', 'School', 'Contact', 'Email', 'Work Phone', 'Plays On', 'When', 'Active', 'Notes'];  // 2.46.1 (1373): Plays On, When and Active
   var SPONSOR_ADS_DAYS = 3;  // 1339: the Sponsor ads To-do, days before the game (Settings › General › Your to-do)

@@ -1424,7 +1424,7 @@
     });
     byEventAdList(M).forEach(function (ad) {
       var x = take({ files: [byEventRowFile(ad.base)] }, ad.name, { ad: ad.adKey }, ad.events.filter(ours).map(function (ev) { return ev.key; }));
-      if (x && !x.ad) x.ad = { key: ad.adKey, sponsor: ad.sponsorName };
+      if (x && !x.ad) x.ad = { key: ad.adKey, sponsor: ad.sponsorName, what: sponsorAdText(((M.sponsorByKey || {})[ad.sponsor] || {}).kind) };
     });
     // Q-154: a Google Slides deck and the pictures made from it are one piece (the deck's own file joins its pictures, never counted as one)
     out = out.filter(function (y) {
@@ -2466,7 +2466,7 @@
   /* ---- Q-152 (his Dec 11 design): what each piece of media is (its designation), a guess until it's known, and which playback systems have
    * it loaded. No Sheet change: the designation is a key in the Event Files rows' Data (MEDIA_ROLE_KEY), on every row of the same file. */
   var MEDIA_ROLE_KEY = 'piraiders.role';
-  var MEDIA_ROLES = [['hype', 'Hype video'], ['cheer', 'Cheer video'], ['band', 'Band video'], ['sponsor', 'Sponsor ad'], ['graphic', 'Graphic'], ['slideshow', 'Slideshow'], ['other', 'Other']];
+  var MEDIA_ROLES = [['hype', 'Hype video'], ['cheer', 'Cheer video'], ['band', 'Band video'], ['sponsor', 'Ad'], ['graphic', 'Graphic'], ['slideshow', 'Slideshow'], ['other', 'Other']];
   function mediaRoleWord(v) { var r = MEDIA_ROLES.filter(function (x) { return x[0] === v; })[0]; return r ? r[1] : ''; }
   /** A row's designation ('' when none, or not one of MEDIA_ROLES). */
   function mediaRoleOf(row) { var v = str(boardDataObj(row && row.Data)[MEDIA_ROLE_KEY]); return mediaRoleWord(v) ? v : ''; }

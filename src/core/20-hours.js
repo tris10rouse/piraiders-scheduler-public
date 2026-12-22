@@ -680,7 +680,7 @@
       var item = 'ADS-' + ev.key, due = addDays(ev.date, -o.adDays), st = stateOf(item, due), left = ads.filter(function (a) { return !a.ready; });
       var lines = left.map(function (a) { return a.sponsorName + ': ' + a.missing.map(function (m) { return m.toLowerCase().replace(' in', ''); }).join(', ') + ' missing'; }).concat(media.map(function (c) { return c.todo; }));
       out.push({ id: item + '|' + due, item: item, source: 'sponsor', group: 'prep', title: 'Sponsor ads for ' + fmtDate(ev.date) + ' ' + ev.name, due: due, state: st || (lines.length ? '' : 'auto'), auto: true,
-        autoText: 'every ad on the game is ready (copy, file, approved) and the run of show’s ads and reads are on file', note: !st && lines.length ? lines.join('; ') : '',
+        autoText: 'every ad on the game has its file and the run of show’s ads and reads are on file', note: !st && lines.length ? lines.join('; ') : '',
         go: ads.length ? 'sponsors' : 'event:' + ev.key, key: ev.key, superseded: ev.date < today });
     });
     // 2.67.0 (R-88, 1871, 1881): load each event's board work, To-do Board Days school days before (3); it ticks itself once it's loaded.

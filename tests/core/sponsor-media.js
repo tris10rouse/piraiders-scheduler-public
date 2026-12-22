@@ -19,10 +19,10 @@ const put = (db, M, plan, ev) => {
   C.byEventAdRows(M, plan, key, NOW).forEach(r => db['Event Files'].push(r));
 };
 
-T('Q-173: a sponsor’s ad this year is in the Media Organizer’s list, its sponsor named, not approved yet said', () => {
+T('Q-173: a sponsor’s ad this year is in the Media Organizer’s list, its sponsor named', () => {
   const M = model(db0()), L = ad(M);
   assert.equal(L.length, 1, 'listed once');
-  assert.deepEqual([L[0].label, L[0].kind, L[0].ad.sponsor, L[0].ad.approved, L[0].games], ['Smith Dental 15s.mp4', 'video', 'Smith Dental', false, []]);
+  assert.deepEqual([L[0].label, L[0].kind, L[0].ad.sponsor, L[0].games], ['Smith Dental 15s.mp4', 'video', 'Smith Dental', []]);
   assert.ok(L[0].ids.indexOf('id:DRV_SMITH_15s') >= 0, 'by its Drive file, so its folder groups it');
 });
 

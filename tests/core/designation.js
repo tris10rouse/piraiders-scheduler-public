@@ -8,7 +8,7 @@ const idsOf = (M, keys) => C.mediaRowIds(M, keys);
 
 T('Q-152: the guesses: a sponsor’s ad, then the name (hype or runout, cheer, band, an ad), a slideshow, a picture, else Other', () => {
   const g = (name, o) => C.mediaRoleGuess(Object.assign({ name }, o || {}));
-  assert.deepEqual(C.MEDIA_ROLES.map(r => r[1]), ['Hype video', 'Cheer video', 'Band video', 'Sponsor ad', 'Graphic', 'Slideshow', 'Other']);
+  assert.deepEqual(C.MEDIA_ROLES.map(r => r[1]), ['Hype video', 'Cheer video', 'Band video', 'Ad', 'Graphic', 'Slideshow', 'Other']);
   assert.equal(g('Pirate hype.mp4', { sponsor: true }), 'sponsor', 'a sponsor’s ad first');
   assert.equal(g('Pirate HYPE 2026.mp4'), 'hype'); assert.equal(g('Team runout.mp4'), 'hype'); assert.equal(g('Run-out.mov'), 'hype'); assert.equal(g('Run out tunnel.mp4'), 'hype');
   assert.equal(g('Cheerleaders.mp4'), 'cheer');

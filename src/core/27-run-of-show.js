@@ -98,7 +98,10 @@
   /** One event's media files (Kind Media) with their settings: [{ key, name, playsAs, len, when, copy, sponsor, driveId, url, row }].
    * Q-027 part 1a: On TriCaster and TriCaster Auto stay in the Sheet but nothing reads them (the tick is gone with Next game). */
   function mediaFiles(M, ev) {
-    return eventFiles(M, ev).filter(function (f) { return f.kind === 'Media'; }).map(function (f) {
+    var list = eventFiles(M, ev).filter(function (f) { return f.kind === 'Media'; }), have = {};
+    var ruled = (ev && adRuleGames(M).byEvent[ev.key]) || [];  // a sponsor's ad this game gets from its sport's media (Media Router)
+    if (ruled.length) { list.forEach(function (f) { have[adFileId(f.row)] = 1; }); list = list.concat(ruled.filter(function (r) { return !have[adFileId(r)]; }).map(function (r) { return byEventRowFile(Object.assign({}, r, { 'Event Key': ev.key })); })); }
+    return list.map(function (f) {
       var r = f.row;
       return Object.assign({}, f, { playsAs: PLAYS_AS.indexOf(str(r['Plays As'])) >= 0 ? str(r['Plays As']) : '', len: str(r.Length), when: str(r.When), copy: str(r['Ad Copy']),
         sponsor: str(r.Sponsor) });

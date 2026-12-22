@@ -1412,7 +1412,7 @@
     (M.db && M.db['Event Files'] || []).forEach(function (r) {
       var kind = fileKind(r.Kind); if ((kind !== 'Board' && kind !== 'Media') || byEventRuleGroup(r)) return;
       if (str(r['Ad Key']) || str(r['Sponsor Key'])) return;
-      if (done[str(r['File Key'])]) return;  // bug-check: a game's piece counted it already (never its games onto another piece sharing a file)  // bug-check: a sponsor's ad is placed from its sponsor (its Approved and games stay tracked there)
+      if (done[str(r['File Key'])]) return;  // bug-check: a game's piece counted it already (never its games onto another piece sharing a file)  // bug-check: a sponsor's ad is placed from its sponsor (its games stay tracked there)
       if (str(r['School Year']) && M.year && str(r['School Year']) !== str(M.year)) return;
       var ev = str(r['Event Key']) ? M.eventByKey[str(r['Event Key'])] : null; if (str(r['Event Key']) && (!ev || byEventOld(M, ev))) return;
       var f = byEventRowFile(r), games = ev ? (ours(ev) ? [ev.key] : []) : fileRule(r) ? fileRuleGames(M, r).filter(ours).map(function (e) { return e.key; }) : [];
@@ -1424,7 +1424,7 @@
     });
     byEventAdList(M).forEach(function (ad) {
       var x = take({ files: [byEventRowFile(ad.base)] }, ad.name, { ad: ad.adKey }, ad.events.filter(ours).map(function (ev) { return ev.key; }));
-      if (x && !x.ad) x.ad = { key: ad.adKey, sponsor: ad.sponsorName, approved: !!ad.approved };
+      if (x && !x.ad) x.ad = { key: ad.adKey, sponsor: ad.sponsorName, what: sponsorAdText(((M.sponsorByKey || {})[ad.sponsor] || {}).kind) };
     });
     // Q-154: a Google Slides deck and the pictures made from it are one piece (the deck's own file joins its pictures, never counted as one)
     out = out.filter(function (y) {
@@ -1459,8 +1459,14 @@
     return out;
   }
   function byEventAdRows(M, plan, key, now) {
-    var ad = plan && plan.adOn && plan.adOn.length ? byEventAdOf(M, plan.ad) : null;
+    var ad = plan && plan.adOn && plan.adOn.length ? byEventAdOf(M, plan.ad) : null, idx;
+    if (!ad && plan && plan.adOn && plan.adOn.length) { idx = sponsorAdIndex(M); Object.keys(idx).forEach(function (k) { ad = ad || idx[k].filter(function (a) { return a.adKey === str(plan.ad); })[0]; }); }  // a read or a sound isn't in the Media Router's list
     return ad ? adOnGameRows(M, ad, plan.adOn, key, now) : [];
+  }
+  /** The rows that put a sponsor's ad (this one file, never a slideshow) on a game: [File Key]. */
+  function byEventAdRowKeys(M, item, evKey) {
+    if (!item || item.n !== 1) return [];
+    return (M.db['Event Files'] || []).filter(function (r) { return str(r['Event Key']) === str(evKey) && fileKind(r.Kind) === 'Media' && str(r['Sponsor Key']) && adFileId(r) && item.ids.indexOf(adFileId(r)) >= 0; }).map(function (r) { return str(r['File Key']); });
   }
   function byEventAdToast(M, plan, n) {
     n = n || (plan && plan.adOn ? plan.adOn.length : 0); if (!n) return '';
@@ -1570,6 +1576,10 @@
   function byEventOff(M, evKey, itemKey, sys) {
     var G = byEventGame(M, evKey), here = G ? G.items.filter(function (x) { return x.key === str(itemKey); })[0] : null;
     if (!here || here.on.indexOf(str(sys)) < 0) return { ok: false, msg: 'It isn’t on that playback system.', patch: [] };
+    if (here.on.length === 1 && here.n === 1 && (byEventAdRowKeys(M, here, evKey).length || (adRuleGames(M).byEvent[str(evKey)] || []).some(function (r) { return here.ids.indexOf(adFileId(r)) >= 0; }))) {  // a sponsor's ad off its last system is off the game
+      var off = byEventSelRemove(M, [evKey], here.ids, true), plan = off.plans[0] && off.plans[0].plan;
+      return plan ? Object.assign({ msg: '', adOff: true }, plan) : { ok: false, msg: off.msg, patch: [] };
+    }
     if (here.rule) return byEventRuleOwn(G, here, here.on.filter(function (k) { return k !== str(sys); }), { ok: false, msg: '', add: [], patch: [], label: here.label });  // Q-073 part 6
     var rowOf = function (k) { return (M.db['Event Files'] || []).filter(function (r) { return str(r['File Key']) === k; })[0]; };
     return { ok: true, msg: '', patch: byEventPlaysPatch(rowOf, here.keys, here.on.filter(function (k) { return k !== str(sys); })) };
@@ -2456,7 +2466,7 @@
   /* ---- Q-152 (his Dec 11 design): what each piece of media is (its designation), a guess until it's known, and which playback systems have
    * it loaded. No Sheet change: the designation is a key in the Event Files rows' Data (MEDIA_ROLE_KEY), on every row of the same file. */
   var MEDIA_ROLE_KEY = 'piraiders.role';
-  var MEDIA_ROLES = [['hype', 'Hype video'], ['cheer', 'Cheer video'], ['band', 'Band video'], ['sponsor', 'Sponsor ad'], ['graphic', 'Graphic'], ['slideshow', 'Slideshow'], ['other', 'Other']];
+  var MEDIA_ROLES = [['hype', 'Hype video'], ['cheer', 'Cheer video'], ['band', 'Band video'], ['sponsor', 'Ad'], ['graphic', 'Graphic'], ['slideshow', 'Slideshow'], ['other', 'Other']];
   function mediaRoleWord(v) { var r = MEDIA_ROLES.filter(function (x) { return x[0] === v; })[0]; return r ? r[1] : ''; }
   /** A row's designation ('' when none, or not one of MEDIA_ROLES). */
   function mediaRoleOf(row) { var v = str(boardDataObj(row && row.Data)[MEDIA_ROLE_KEY]); return mediaRoleWord(v) ? v : ''; }
@@ -2889,27 +2899,31 @@
    * reaching the other games. Finish #23: a game's own copy that keeps a group rule off the game (a rule with the same media still fits it:
    * byEventItems gives nothing from a rule where the game has the media itself) stays too, set to play nowhere, so the rule never comes back;
    * a copy already playing nowhere changes nothing. → { ok, msg, plans: [{ ev, plan: { add, patch, remove, kept } }], n (games it came off),
-   * no, label }. */
-  function byEventSelRemove(M, keys, ids) {
+   * no, label }. A sponsor's ad leaves the game's run of show and its sponsor's games with it. one: never a slideshow it is a picture of. */
+  function byEventSelRemove(M, keys, ids, one) {
     var out = { ok: false, msg: '', plans: [], n: 0, no: 0, label: '', groups: [] }, why = '', rules = byEventRuleList(M);
     var keep = function (g) { if (str(g) && out.groups.indexOf(str(g)) < 0) out.groups.push(str(g)); };
     var rowOf = function (k) { return (M.db['Event Files'] || []).filter(function (r) { return str(r['File Key']) === k; })[0]; };
     byEventSelKeys(M, keys).forEach(function (k) {
-      var G = byEventGame(M, k), here = G ? G.items.filter(function (x) { return byEventShares(x.ids, ids); })[0] : null; if (!here) return;
-      if (byEventSelOffItem(here)) return;  // already plays nowhere here: nothing to take off
+      var G = byEventGame(M, k), here = G ? G.items.filter(function (x) { return byEventShares(x.ids, ids) && (!one || x.n === 1); })[0] : null; if (!here) return;
+      var ads = byEventAdRowKeys(M, here, k);
+      if (byEventSelOffItem(here)) {  // already plays nowhere here: only an ad's row is left to take off
+        if (ads.length) { out.label = out.label || here.label; out.plans.push({ ev: k, plan: { ok: true, add: [], patch: [], remove: ads } }); out.n++; }
+        return;
+      }
       out.label = out.label || here.label;
       if (here.rule) {
         var p = byEventRuleOwn(G, here, [], { ok: false, msg: '', add: [], patch: [], label: here.label });
         if (!p.ok) { out.no++; if (!why) why = p.msg; return; }
-        p.kept = true; out.plans.push({ ev: k, plan: p }); out.n++; keep(here.rule.name); return;
+        p.kept = true; p.remove = ads; out.plans.push({ ev: k, plan: p }); out.n++; keep(here.rule.name); return;
       }
       var held = byEventRuleOrder(rules).filter(function (x) { return byEventShares(x.ids, here.ids) && byEventGroupFits(M, x.group, G.ev, x.year); })[0];
       if (held) {
         var patch = byEventPlaysPatch(rowOf, here.keys, []); if (!patch.length) return;
         keep(held.group.name);
-        out.plans.push({ ev: k, plan: { ok: true, add: [], patch: patch, remove: [], kept: true } }); out.n++; return;
+        out.plans.push({ ev: k, plan: { ok: true, add: [], patch: patch, remove: ads, kept: true } }); out.n++; return;
       }
-      out.plans.push({ ev: k, plan: { ok: true, add: [], patch: [], remove: here.keys.slice() } }); out.n++;
+      out.plans.push({ ev: k, plan: { ok: true, add: [], patch: [], remove: here.keys.concat(ads) } }); out.n++;
     });
     out.ok = out.n > 0;
     out.msg = !out.ok ? why || 'It isn’t on any of the selected games.' : why;  // some came off, some couldn't: why one couldn't

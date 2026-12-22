@@ -50,7 +50,7 @@ def main():
             subprocess.run(['node', 'tools/package-check.cjs'], cwd=ROOT,
                            input=json.dumps(scripts).encode(), check=True)
         target.replace(DIST / target.name)
-    print('Verified dist/' + name)
+    print('Verified dist/' + target.name)
 
 
 if __name__ == '__main__':

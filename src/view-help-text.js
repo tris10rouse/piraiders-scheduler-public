@@ -800,9 +800,9 @@ Object.assign(HELP_TEXT, {
     parts: [
       ['Status', 'Whether calendars and the reminder are On or Off, how many coming shifts are out there, and how the last runs went.'],
       ['Send me a test', 'Puts a test shift on your calendar and emails you a sample reminder. Nobody else gets anything. Then Move the test an hour later and Remove the test show what a change looks like.'],
-      ['Put shifts on students’ calendars', 'The tick that turns it on. Only shifts in months you have posted go out, to school emails. Changes follow within about an hour. Turning it off leaves what is out there until you press Take shifts off students’ calendars….'],
+      ['Put shifts on students’ calendars', 'The tick that turns it on. Coming crew shifts in months you have posted go out, and coming Independent games to whoever holds the sign-up, to school emails. Changes follow within about an hour. Turning it off leaves what is out there until you press Take shifts off students’ calendars….'],
       ['Calendar ID', 'Which of your calendars holds the invitations. Blank is your main one.'],
-      ['Email students the day before a shift', 'Its own tick: one email to each student with a shift tomorrow, at the Reminder hour.']
+      ['Email students the day before a shift', 'Its own tick: one email to each student with a crew shift tomorrow, at the Reminder hour. Independent filmers get the Filmer reminders instead.']
     ],
     main: 'This section has no blue button. Press Send me a test first, then tick Put shifts on students’ calendars and save (the save chip).',
     next: 'Crews › Tell people posts a month; its shifts reach calendars after that.',

@@ -227,6 +227,7 @@ tintColor: tintColor, hexColor: hexColor, postCards: postCards, postCardsHtml: p
   api.buttonCheckNames = buttonCheckNames; api.courierHealthSum = courierHealthSum; api.logosHealth = logosHealth;  // Q-057 (decision J): Library › Board › Health check names the missing buttons
   // Q-053: retiring is automatic (a replaced or removed logo, training material or sponsor ad), Settings › Retired Files, Restore.
   api.RETIRED_KEY = RETIRED_KEY; api.RETIRED_MAX = RETIRED_MAX; api.RETIRE_WHAT_WORDS = RETIRE_WHAT_WORDS; api.retiredRead = retiredRead; api.retiredValue = retiredValue; api.retiredIds = retiredIds; api.retiredAdd = retiredAdd; api.retiredDrop = retiredDrop; api.retiredSeen = retiredSeen; api.retiredToCheck = retiredToCheck; api.retiredCheckRow = retiredCheckRow;
+  api.sponsorOfFile = sponsorOfFile; api.sponsorAdHints = sponsorAdHints; api.sponsorAdSystems = sponsorAdSystems; api.sponsorAdPlay = sponsorAdPlay; api.adLength = adLength;
   api.retireInUse = retireInUse; api.logoRetireList = logoRetireList; api.materialRetireList = materialRetireList; api.adReplacePlan = adReplacePlan; api.adGiveWayPlan = adGiveWayPlan; api.retireRestoreOps = retireRestoreOps; api.retireMerge = retireMerge;
   api.engineServesNothingRows = engineServesNothingRows;  // Q-069: Today › Needs you's Engine row that serves nothing
   api.dakServesNothingRows = dakServesNothingRows; api.dakScoreboardFix = dakScoreboardFix;  // Q-107: a paired Daktronics that serves no scoreboard gets no files

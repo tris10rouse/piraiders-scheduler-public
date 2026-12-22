@@ -1,3 +1,7 @@
+## [2.273.1] – 2026-12-22
+
+**For you:** Calendar changes you ticked off or left out of an import no longer come back at every calendar check, only when the calendar has something new. The loading bar along the top no longer stays on after a lost connection. In the Media Router, a game pinned to a system or scoreboard that is no longer in use shows in To load with its venue’s scoreboard, its media is fitted to that scoreboard, and an event with no date opens while past games are hidden.
+
 ## [2.273.0] – 2026-12-22
 
 **For you:** The Media Router now does everything Library › Board did: each playback system shows what it has to load by scoreboard, you edit a sport’s set and a game’s own media there, and old Board links open it. People › Contacts › Import contacts has a box for your Rank One site.

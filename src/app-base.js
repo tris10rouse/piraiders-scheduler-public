@@ -404,9 +404,15 @@ const Api = HAS_GAS ? {
  * after 10 s the seconds. A handler still disables its button (so it can't be pressed twice); BUSY sees that from the click and marks it.
  * A button a view draws busy carries data-busy itself (UI.busyAttr). */
 const WAIT = {
-  n: 0, timer: 0, SHOW_MS: 250, quietN: 0,
+  n: 0, timer: 0, SHOW_MS: 250, MAX_MS: 7 * 60000, quietN: 0,
   quiet(f) { this.quietN++; try { return f(); } finally { this.quietN--; } },
-  begin() { this.n++; if (!this.timer && !this.shown()) this.timer = setTimeout(() => { this.timer = 0; this.show(); }, this.SHOW_MS); BUSY.run(); },
+  /** Counts a call in and returns what ends it, once. A call that never answers (the laptop slept) ends by itself after MAX_MS, past the
+   * server's own 6-minute limit, so the bar can't stay on for good. */
+  begin() {
+    let open = true; const end = () => { if (!open) return; open = false; clearTimeout(limit); this.end(); }, limit = setTimeout(end, this.MAX_MS);
+    this.n++; if (!this.timer && !this.shown()) this.timer = setTimeout(() => { this.timer = 0; this.show(); }, this.SHOW_MS); BUSY.run();
+    return end;
+  },
   end() { this.n = Math.max(0, this.n - 1); if (!this.n) { clearTimeout(this.timer); this.timer = 0; this.show(); } },
   shown() { const b = document.getElementById('workbar'); return !!(b && b.classList.contains('on')); },
   show() { const b = document.getElementById('workbar'); if (b) b.classList.toggle('on', this.n > 0); },
@@ -415,7 +421,7 @@ const WAIT = {
       const f = o[n]; if (typeof f !== 'function') return;
       o[n] = function (...args) {
         const r = f.apply(this, args); if (!r || typeof r.then !== 'function' || WAIT.quietN) return r;
-        WAIT.begin(); return r.then(x => { WAIT.end(); return x; }, e => { WAIT.end(); throw e; });
+        const end = WAIT.begin(); return r.then(x => { end(); return x; }, e => { end(); throw e; });
       };
     });
   }

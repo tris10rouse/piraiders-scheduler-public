@@ -769,10 +769,10 @@
     var cal = calendarCheckState(S);
     var calItemFor = function (c, ind) {
       if (!c || !(c.add || c.change || c.cancel) || dayOf(cal.at) < yr.from) return;
-      var calDone = (db.Imports || []).some(function (r) { var n = str(r.Notes); return str(r.Kind) === 'Calendar' && str(r['Imported At']).slice(0, 16) >= cal.at && (!cal.ind || (ind ? !/^Crew\b/.test(n) : !/^Independent\b/.test(n))); });
-      var calItem = (ind ? 'CALI-' : 'CAL-') + cal.at.replace(/\D/g, '').slice(0, 12);
-      out.push({ id: calItem + '|' + dayOf(cal.at), item: calItem, source: 'change', group: 'changes', title: !cal.ind ? 'Review schedule changes from your calendar links' : ind ? 'Review new and changed independent games from your calendar links' : 'Review crew event changes from your calendar links',
-        due: dayOf(cal.at), byItem: true, state: logAny[calItem] || (calDone ? 'auto' : ''), auto: true, autoText: 'you import from the calendar links', note: logAny[calItem] || calDone ? '' : importCountText(c), go: ind ? 'indimport' : 'import', key: calItem, superseded: false });
+      var calDone = (db.Imports || []).some(function (r) { var n = str(r.Notes); return str(r.Kind) === 'Calendar' && str(r['Imported At']).slice(0, 16) >= c.since && (!cal.ind || (ind ? !/^Crew\b/.test(n) : !/^Independent\b/.test(n))); });
+      var calItem = (ind ? 'CALI-' : 'CAL-') + c.since.replace(/\D/g, '').slice(0, 12);
+      out.push({ id: calItem + '|' + dayOf(c.since), item: calItem, source: 'change', group: 'changes', title: !cal.ind ? 'Review schedule changes from your calendar links' : ind ? 'Review new and changed independent games from your calendar links' : 'Review crew event changes from your calendar links',
+        due: dayOf(c.since), byItem: true, state: logAny[calItem] || (calDone ? 'auto' : ''), auto: true, autoText: 'you import from the calendar links', note: logAny[calItem] || calDone ? '' : importCountText(c), go: ind ? 'indimport' : 'import', key: calItem, superseded: false });
     };
     if (cal) { calItemFor(cal, false); if (cal.ind) calItemFor(cal.ind, true); }
     // R-145 part 2 (D-c): emails are on and have no link to stand behind, or App URL isn't the link the app is open at. Leaves once it's right.

@@ -185,3 +185,32 @@ test('every scoreboard and machine Board showed is somewhere in the Media Router
   assert.deepEqual(keys(C.playbackScoreboards(M, 'NDI')), ['SB']);
   assert.equal(C.playbackWhere(M, 'SB', true).sys, 'DAK');
 });
+
+test('a game pinned to a playback system no longer in use loads with its venue’s scoreboard', () => {
+  for (const [key, kind] of [['OLD','Daktronics Playback'], ['OLDTRI','Switcher']]) {
+    const M = build({ boards:[board('SB','Board',{'Picture Size':'1920x1080'}), board('DAK','Daktronics Playback',{Serves:'SB'}), board(key, kind, {Active:false})],
+      events:[game('G1','2026-10-01',{Board:key})], files:[file('Senior','G1')] });
+    assert.deepEqual(C.playbackLoad(M, 'DAK').map(g => [g.board.key, g.games.map(x => x.ev.key)]), [['SB',['G1']]], kind);
+    assert.deepEqual(C.playbackLoadMark(M, 'DAK', 'SB').patches.map(p => p.key), ['Senior']);
+    assert.equal(C.boardFitPlace(M, M.eventByKey.G1).key, 'SB');
+  }
+});
+
+test('media is fitted to the scoreboard it loads on when the one picked is no longer in use', () => {
+  const M = build({ boards:[board('A-OLD','Board',{Active:false}), board('SB','Board'), board('DAK','Daktronics Playback',{Serves:'SB'})],
+    events:[game('G1','2026-10-01',{Board:'A-OLD'})], files:[file('Senior','G1')] });
+  assert.deepEqual(C.playbackLoad(M, 'DAK').map(g => g.board.key), ['SB']);
+  assert.equal(C.boardFitPlace(M, M.eventByKey.G1).key, 'SB');
+  const alone = build({ boards:[board('A-OLD','Board',{Active:false})], events:[game('G1','2026-10-01',{Board:'A-OLD'})] });
+  assert.equal(C.boardFitPlace(alone, alone.eventByKey.G1).key, 'A-OLD');  // nothing else there: its size still counts
+});
+
+test('Hide past games leaves an event with no date yet open', () => {
+  assert.deepEqual(['', '2026-09-16', '2026-09-17'].map(date => C.playbackPast({ date }, '2026-09-17T09:00')), [false,true,false]);
+});
+
+test('media put only on a Switcher is still left when the game’s own Switcher is no longer in use', () => {
+  const M = build({ boards:[board('SB','Board'), board('TRI','Switcher'), board('OLDTRI','Switcher',{Active:false})],
+    events:[game('G1','2026-10-01',{Board:'OLDTRI'})], files:[file('Clip','G1',plays('TRI'))] });
+  assert.deepEqual(C.boardMarkAll(M, M.eventByKey.G1), []);
+});

@@ -379,13 +379,18 @@
   }
   /** 2.16.0: an import row belongs to the Scheduler (crew) or Independent ('ind'). */
   function inImportScope(x, scope) { return !scope || (scope === 'ind' ? !!x.independent : !x.independent); }
+  /** What an import would do with one row: left, cancel, change, same, add or problems. */
+  function importAction(x) {
+    if (x.left) return 'left';
+    if (x.change) return x.change.fields.Cancelled ? 'cancel' : 'change';
+    return x.duplicate || x.repeat ? 'same' : x.ok ? 'add' : 'problems';
+  }
   /** What an import would do, in numbers (the weekly calendar check and its To-do line). */
   function importCounts(items, scope) {
     var c = { add: 0, change: 0, cancel: 0, left: 0, same: 0, problems: 0 };
     (items || []).forEach(function (x) {
       if (scope && !inImportScope(x, scope)) return;  // 2.16.0: this workspace's rows
-      if (x.left) c.left++; else if (x.change) { if (x.change.fields.Cancelled) c.cancel++; else c.change++; }
-      else if (x.duplicate || x.repeat) c.same++; else if (x.ok) c.add++; else c.problems++;
+      c[importAction(x)]++;
     });
     return c;
   }
@@ -531,12 +536,37 @@
   function calendarEvery(S) { var v = norm((S || {})['Calendar Check Every']); return v === 'day' || v === 'off' ? v : 'week'; }
   /** Settings › Calendar Check: "<when>|<new>|<changes>|<cancellations>|<links read>|<links failed>" from the last check by itself. */
   /** Settings › Calendar Check: at|add|change|cancel|read|failed|stale, and since 2.16.0 |iadd|ichange|icancel: the crew events' counts
-   * first, then the independent games' (ind; null on a check before 2.16.0, whose counts were for both). */
+   * first, then the independent games' (ind; null on a check before 2.16.0, whose counts were for both). Since 2.273.1
+   * |since|seen|isince|iseen: the check that first found something not seen before, and what it found (calendarSeen). A check with
+   * nothing new keeps its since, so what was ticked off or left alone doesn't come back. An older check's since is its own time. */
   function calendarCheckState(S) {
     var p = str((S || {})['Calendar Check']).split('|');
     if (!isDT(p[0])) return null;
-    return { at: p[0].slice(0, 16), add: +p[1] || 0, change: +p[2] || 0, cancel: +p[3] || 0, read: +p[4] || 0, failed: +p[5] || 0, stale: +p[6] || 0,
-      ind: p.length > 7 ? { add: +p[7] || 0, change: +p[8] || 0, cancel: +p[9] || 0 } : null };
+    var at = p[0].slice(0, 16), since = function (i) { return isDT(p[i]) ? p[i].slice(0, 16) : at; }, seen = function (i) { return p.length > i ? p[i].split('.').filter(Boolean) : null; };
+    return { at: at, since: since(10), seen: seen(11), add: +p[1] || 0, change: +p[2] || 0, cancel: +p[3] || 0, read: +p[4] || 0, failed: +p[5] || 0, stale: +p[6] || 0,
+      ind: p.length > 7 ? { add: +p[7] || 0, change: +p[8] || 0, cancel: +p[9] || 0, since: since(12), seen: seen(13) } : null };
+  }
+  /** What a check found for one workspace, a short code per new game, change or cancellation (never its words: Settings goes to the page). */
+  function calendarSeen(items, scope) {
+    var out = [];
+    (items || []).forEach(function (x) {
+      var act = importAction(x), f = x.fields || {}; if (!inImportScope(x, scope) || ['add', 'change', 'cancel'].indexOf(act) < 0) return;
+      var k = hashText(JSON.stringify(act === 'add' ? [f.type, f.date, f.start, f.home, f.away, f.name] : [x.change.event, x.change.fields])).slice(-8);
+      if (out.indexOf(k) < 0) out.push(k);
+    });
+    return out;
+  }
+  /** The Calendar Check setting after a check. S: the settings before it; results: { read, failed, stale } links. */
+  function calendarCheckValue(S, now, items, results) {
+    var prev = calendarCheckState(S), at = str(now).slice(0, 16), counts = [], seen = [];
+    ['crew', 'ind'].forEach(function (scope) {
+      var c = importCounts(items, scope), was = prev && (scope === 'ind' ? prev.ind : prev), old = was && was.seen, L = calendarSeen(items, scope);
+      var same = old && L.every(function (k) { return old.indexOf(k) >= 0; });
+      // a link that failed says nothing about its games: they stay seen
+      if (old && results.failed) L = old.concat(L.filter(function (k) { return old.indexOf(k) < 0; }));
+      counts.push([c.add, c.change, c.cancel].join('|')); seen.push((same ? was.since : at) + '|' + L.slice(0, 2000).join('.'));
+    });
+    return [at, counts[0], results.read, results.failed, results.stale, counts[1], seen[0], seen[1]].join('|');
   }
   function calendarCheckDue(S, now) {
     var every = calendarEvery(S), st = calendarCheckState(S); if (every === 'off') return false;

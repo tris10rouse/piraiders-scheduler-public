@@ -1818,6 +1818,15 @@ var DemoServer = (function () {
         feedStatus: function () { return later(function () { return { preview: true, made: false, service: true, viewers: [], problems: [], health: [] }; }, 150); },
         feedSetup: function () { return later(function () { throw new Error('The preview has no Drive. In the app, this makes PiRaiders › PiRaiders Broadcast Exchange › To Engine.'); }, 200); },
         feedPublish: function () { return later(function () { return { ok: false, preview: true, message: 'The preview has no Drive, so nothing is published.' }; }, 200); },
+        // The preview has no Drive: the first look brings in one made-up graphic, so its window can be tried.
+        graphicsLook: function (p) { return later(function () {
+          var s = load(), db = s.db, key = Core.GRAPHIC_KEY + 'sample-matchup', look = { folder: true, added: [], changed: [], refused: [] };
+          if (db.Settings.some(function (r) { return r.Setting === key; })) return { look: look };
+          db.Settings.push({ Setting: key, Notes: '', Value: JSON.stringify({ v: 1, id: 'sample-matchup', version: '1.0.0', name: 'Sample matchup', needs: ['schools', 'game', 'person'], facts: ['homeName', 'awayName', 'sponsorName'],
+            fields: [{ n: 'title', k: 'textfield', l: 'Title', d: 'GAME NIGHT' }, { n: 'note', k: 'textarea', l: 'Second line', d: '' }, { n: 'look', k: 'dropdown', l: 'Look', d: 'dark', o: [{ v: 'dark', t: 'Dark' }, { v: 'light', t: 'Light' }] }],
+            file: { id: 'demo-graphic-1', name: 'sample-matchup.ograf.zip', md5: '', size: 1, mod: '', head: '', sha: '' }, was: {}, problem: null, added: Core.nowIn('America/Chicago').slice(0, 16) }) });
+          s.revision += 1; save(s); look.added.push('sample-matchup'); return Object.assign(view((p || {}).year), { look: look });
+        }, 300); },
         feedShare: function () { return later(function () { throw new Error('The preview shares nothing.'); }, 200); },
         feedUnshare: function () { return later(function () { throw new Error('The preview shares nothing.'); }, 200); },
         feedReset: function () { return later(function () { throw new Error('The preview has no feed to reset.'); }, 200); },

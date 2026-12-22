@@ -3939,3 +3939,7 @@ tr.lib-lit > td:first-child { animation-name: lib-lit-edge; }
 @keyframes lib-lit { from { background-color: var(--ok-soft); } to { background-color: transparent; } }
 @keyframes lib-lit-edge { from { background-color: var(--ok-soft); box-shadow: inset 3px 0 0 var(--ok); } to { background-color: transparent; box-shadow: inset 3px 0 0 transparent; } }
 @media (max-width: 700px) { .lib-chip { min-height: 44px; border-radius: 22px; } .lib-chipx { width: 44px; height: 44px; border-radius: 22px; } .lib-chipt { max-width: 140px; } }
+.gfx-row { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 6px; }
+.gfx-on { font-size: 14px; }
+.gfx-games { flex: none; border: 0; margin: 0; padding: 0; max-height: 220px; overflow: auto; display: grid; }
+.warn-text { color: var(--bad); font-size: 14px; }

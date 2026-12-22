@@ -12,3 +12,4 @@ node_modules/
 *.pfx
 *.zip
 /src/demo-real.js
+!/docs/engine/graphics-1/fixtures/*.ograf.zip

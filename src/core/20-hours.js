@@ -726,6 +726,7 @@
     if (hype) out.push(hype);
     // Q-055 (Courier decisions N and M): a Daktronics button to make for each new still or video a machine copied in; a machine's button changes, with Undo
     courierButtonTodo(M, opts.machines || M.machines, today, db).forEach(function (x) { out.push(x); });
+    graphicTodo(M, today, db).forEach(function (x) { out.push(x); });  // a graphic on no game yet, or one whose file is damaged
     // Q-024 part 1: each hype video project whose due range has opened, until its final file is in
     hypeProjTodo(M, today, stateOf).forEach(function (x) { out.push(x); });
     // Q-028 part 2: the kickoff wave and each project's reminders (form, song, access, quiet previews), each with its Outlook draft

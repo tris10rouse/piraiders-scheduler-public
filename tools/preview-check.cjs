@@ -48,6 +48,31 @@ async function verify(browser, file) {
       out.push(n()); Store.undoStep(); out.push(n());
       return out.map(x => x - out[0]);
     }), [0, 1, 1, 0]);
+    // Library › Media › Graphics…: a new graphic asks where it goes; closing that leaves it not assigned with a To-do, and a place takes both away
+    await page.evaluate(() => {
+      Store.commit('check', tx => { tx.put('Boards', C.boardRow({ key:'SBGFX', name:'Check board', kind:'Board', venue:'Check Stadium' })); tx.put('Boards', C.boardRow({ key:'ENGGFX', name:'Check engine', kind:'NDI Playback Engine', venue:'Check Stadium', serves:'SBGFX' }));
+        tx.put('Event Types', { 'Event Type':'Football', 'Has Opponent':true, 'Staffing Mode':'Crew' });
+        tx.put('Events', { 'Event Key':'GFXGAME', 'School Year':App.M.year, 'Event Name':'East vs Visitors', 'Event Type':'Football', 'Event Date':'2026-09-25', 'Event Start':'19:00', Venue:'Check Stadium', 'Home School':'East', 'Away School':'Visitors' }); });
+      UI.goTo({ tab:'e-library' }); document.querySelector('[data-act="gfxOpen"]').click();
+    });
+    await page.waitForSelector('[data-gfx-place]');
+    const todo = () => page.evaluate(() => C.graphicTodo(App.M, App.M.today, App.M.db || {}).map(x => x.title));
+    await page.click('[data-act="gfxCancel"].btn'); assert.deepEqual(await todo(), ['Say where the graphic “Sample matchup” goes']); assert.match(await page.innerText('[data-gfx="sample-matchup"]'), /Not assigned/);
+    await page.click('[data-act="gfxPlace"]'); await page.click('[data-act="gfxSave"]'); assert.equal(await page.innerText('[data-gfx-why]'), 'Pick a sport.');
+    await page.selectOption('[data-gfx-f="sport"]', 'Football'); await page.selectOption('[data-gfx-f="output"]', '2');
+    const student = await page.evaluate(() => { return App.M.students[0].name; });
+    await page.fill('[data-gfx-t="title"]', 'Go ' + student); await page.click('[data-act="gfxSave"]'); assert.match(await page.innerText('[data-gfx-why]'), /student’s name/); assert.equal(await page.inputValue('[data-gfx-t="title"]'), 'Go ' + student);
+    await page.fill('[data-gfx-t="title"]', 'HOMECOMING'); await page.click('[data-act="gfxSave"]'); assert.match(await page.innerText('.gfx-on'), /Every Football game · Check engine · Output 2/); assert.deepEqual(await todo(), []);
+    await page.click('.gfx-on [data-act="gfxPlace"]'); await page.check('[name="gfxBy"][value="games"]'); await page.check('[data-gfx-ev="GFXGAME"]'); await page.click('[data-act="gfxSave"]'); assert.match(await page.innerText('.gfx-on'), /East vs Visitors/);
+    // A new version that lands on an unsaved place keeps the place, Undo keeps the new version, and the open window follows
+    assert.deepEqual(await page.evaluate(async () => {
+      const key = C.GRAPHIC_KEY + 'sample-matchup', was = Api.graphicsLook, db = JSON.parse(JSON.stringify(Store.base)), row = db.Settings.find(r => r.Setting === key), g = JSON.parse(row.Value);
+      const on = C.GRAPHIC_ON_KEY + 'sample-matchup'; db.Settings = db.Settings.filter(r => r.Setting !== on); row.Value = JSON.stringify(Object.assign(g, { version:'2.0.0' }));
+      Api.graphicsLook = async () => ({ db, revision:Store.rev, look:{ folder:true, added:[], changed:[g.id], refused:[] } }); await GFX.look(); Api.graphicsLook = was;
+      const says = () => { const x = GFX.one(g.id); return [x.version, x.on.length, document.querySelectorAll('.gfx-on').length]; }, out = [says()];
+      Act.gfxOff({ dataset:{ id:g.id, k:GFX.one(g.id).on[0].k } }); out.push(says()); Store.undoStep(); await new Promise(r => setTimeout(r, 50)); out.push(says()); return out;
+    }), [['2.0.0', 1, 1], ['2.0.0', 0, 0], ['2.0.0', 1, 1]]);
+    await page.evaluate(() => { UI.closeModal(); Store.commit('check', tx => { ['Football'].forEach(k => tx.del('Event Types', k)); tx.del('Events', 'GFXGAME'); ['SBGFX', 'ENGGFX'].forEach(k => tx.del('Boards', k)); ['', ' Games'].forEach(k => tx.del('Settings', 'Engine Graphic' + k + ': sample-matchup')); }); });
     // An edit shows at once; the top bar's count and the strip follow by themselves, and say what a fresh count says
     const crew = await page.evaluate(() => {
       UI.goTo({ tab:'schedule' }); const rows = App.M.assignments.filter(a => App.M.shiftByKey[a.shift].date > App.M.now.slice(0, 10)).slice(0, 6);

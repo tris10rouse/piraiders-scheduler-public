@@ -18,7 +18,7 @@
 var SWEEP_STATE_ = 'Cleanup state.json', SWEEP_BUDGET_MS_ = 300000, SWEEP_MOVES_MAX_ = 400;
 var SWEEP_GRACE_DAYS_ = 7;     // contract 3.4: the Engine agreed to 7 (Q-091; docs/engine/Q-072-cleanup.md, its row Q-088)
 var SWEEP_FROM_ON_ = true;     // From Engine's old pairing folders: the Engine agreed (Q-091, the same doc; contract 3.6 and 8.1)
-var SWEEP_SEL_RE_ = /^sel_[0-9a-f]{32}$/;
+var SWEEP_SEL_RE_ = /^(sel|gfx)_[0-9a-f]{32}$/;
 
 function sweepState0_() { return { v: 1, done: false, day: '', refs: {}, moved: 0, folderId: '', last: null }; }
 function sweepStateRead_(ex) {
@@ -76,8 +76,9 @@ function sweepRun_(o) {
   var run = { owner: owner, fence: lease.fence, renewed: Date.now() }, out = { moved: 0, gens: 0, assets: 0, from: 0 }, refs = st.refs || {};
   var late = function () { if (Date.now() - t0 > SWEEP_BUDGET_MS_) throw Object.assign(new Error('time'), { stop: true }); feedRenew_(run); };
   try {
-    var sels = {}, seen = {}, objs = {}, selDir = T.dir('selections', false);
-    if (selDir) sweepLive_(selDir.getFolders()).forEach(function (sd) {
+    var sels = {}, seen = {}, objs = {};
+    // The media's selections and the graphics' lineups (GRAPHICS_1.md section 3: the same clean-up), whose ids never meet.
+    [['selections', 'manifest.json'], ['graphics/lineups', 'lineup.json']].forEach(function (w) { var selDir = T.dir(w[0], false); if (selDir) sweepLive_(selDir.getFolders()).forEach(function (sd) {
       var sel = String(sd.getName()); if (!SWEEP_SEL_RE_.test(sel)) return;
       late();
       var cf = sweepFile_(sd, 'current.json'), cur = null;
@@ -88,17 +89,17 @@ function sweepRun_(o) {
         gens.push({ name: name, created: sweepMs_(g) });
         if (refs[k]) return;
         late();
-        var mf = sweepFile_(g, 'manifest.json');
+        var mf = sweepFile_(g, w[1]);
         if (!mf) { refs[k] = []; return; }  // a folder whose manifest was never written names nothing
         var r = Core.engineSweepRefs(mf.getBlob().getDataAsString('UTF-8')); if (r) refs[k] = r;
       });
       sels[sel] = { current: cur, gens: gens };
-    });
+    }); });
     Object.keys(refs).forEach(function (k) { if (!seen[k]) delete refs[k]; });  // gone (moved, or by hand): forgotten
-    var ad = T.dir('assets', false), assets = [];
-    if (ad) sweepLive_(ad.getFiles()).forEach(function (f) { var n = String(f.getName()); objs['a:' + n] = f; assets.push({ name: n, created: sweepMs_(f) }); });
-    var catText = T.read('catalog.json');  // Q-091: a generation the catalog names always stays (the Engine's condition); unreadable: none moves
-    var plan = Core.engineSweepPlan({ sels: sels, refs: refs, assets: assets, now: Date.now(), graceDays: SWEEP_GRACE_DAYS_, catalog: catText === null ? undefined : Core.engineSweepCatalog(catText) });
+    var assets = [];
+    ['assets', 'graphics/packages'].forEach(function (p) { var ad = T.dir(p, false); if (ad) sweepLive_(ad.getFiles()).forEach(function (f) { var n = String(f.getName()); objs['a:' + n] = f; assets.push({ name: n, created: sweepMs_(f) }); }); });
+    var catText = T.read('catalog.json'), gfxText = T.read('graphics/catalog.json'), named = catText === null ? undefined : Core.engineSweepCatalog(catText), gfxNamed = gfxText === null ? undefined : Core.engineSweepCatalog(gfxText);  // Q-091: a generation the catalog names always stays (the Engine's condition); unreadable: none moves
+    var plan = Core.engineSweepPlan({ sels: sels, refs: refs, assets: assets, now: Date.now(), graceDays: SWEEP_GRACE_DAYS_, catalog: named === null || gfxNamed === null ? null : named || gfxNamed ? Object.assign({}, named, gfxNamed) : undefined });
     var leaves = [], fromPlan = [];
     if (SWEEP_FROM_ON_) {
       leaves = sweepFromLeaves_(F);

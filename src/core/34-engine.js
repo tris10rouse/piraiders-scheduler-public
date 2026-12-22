@@ -15,6 +15,7 @@
       var t = c && c.table;
       if (t === 'Events') add(c.key);
       else if (t === 'Event Files') { add((c.before || {})['Event Key']); add((c.after || {})['Event Key']); }
+      else if (t === 'Settings' && (str(c.key).indexOf(GRAPHIC_KEY) === 0 || str(c.key).indexOf(GRAPHIC_ON_KEY) === 0)) add('~graphics');  // where a graphic goes: a publish at once, but no event's media is checked again
       else if (FEED_ALL_TABLES.indexOf(t) >= 0 || (t === 'Settings' && str(c.key) === 'Active School Year')) add('*');
     });
     return out.indexOf('*') >= 0 ? ['*'] : out;
@@ -467,7 +468,9 @@
     var a = m.auth; if (!a || typeof a !== 'object' || a.alg !== 'HMAC-SHA256' || typeof a.mac !== 'string') return bad('auth');
     if (!o.key || a.keyId !== str(o.key.keyId)) return bad('auth.keyId');
     if (a.mac !== engineReportMac(m, o.key.secret)) return bad('auth.mac');
-    return { ok: true, catalogs: c.slice(), why: '' };
+    var out = { ok: true, catalogs: c.slice(), why: '' }, g = graphicCaps(m.graphics);  // GRAPHICS_1.md section 8: a member not of the agreed shape means no graphics
+    if (g) out.graphics = g;
+    return out;
   }
   var ENGINE_V2_LIMITS = { systems: 32, installationIds: 8, playbackSystems: 16 };
   /** An event button's rows in play order. A converted deck's picture is keyed by its live key (part 3a, contract 10); the File Key when it has none,
@@ -765,13 +768,19 @@
   function engineCounters(c) {
     c = c || {}; var g = {}, src = c.generationSequence || {};
     Object.keys(src).forEach(function (k) { g[k] = +src[k] || 0; });
-    return { epoch: +c.epoch || 0, fence: +c.fence || 0, catalogSequence: +c.catalogSequence || 0, generationSequence: g };
+    var out = { epoch: +c.epoch || 0, fence: +c.fence || 0, catalogSequence: +c.catalogSequence || 0, generationSequence: g }, x = c.graphicsGeneration || {};
+    // GRAPHICS_1.md 5.4 and 6: counted beside the others, only once graphics were published
+    if (Object.keys(x).length) { out.graphicsGeneration = {}; Object.keys(x).forEach(function (k) { out.graphicsGeneration[k] = +x[k] || 0; }); }
+    if (+c.graphicsCatalogSequence) out.graphicsCatalogSequence = +c.graphicsCatalogSequence;
+    return out;
   }
   /** Max-merge (4.6a): a value can go up, never down. */
   function engineMaxMerge(a, b) {
     a = engineCounters(a); b = engineCounters(b); var g = Object.assign({}, a.generationSequence);
     Object.keys(b.generationSequence).forEach(function (k) { g[k] = Math.max(g[k] || 0, b.generationSequence[k]); });
-    return { epoch: Math.max(a.epoch, b.epoch), fence: Math.max(a.fence, b.fence), catalogSequence: Math.max(a.catalogSequence, b.catalogSequence), generationSequence: g };
+    var x = Object.assign({}, a.graphicsGeneration), y = b.graphicsGeneration || {}; Object.keys(y).forEach(function (k) { x[k] = Math.max(x[k] || 0, y[k]); });
+    return engineCounters({ epoch: Math.max(a.epoch, b.epoch), fence: Math.max(a.fence, b.fence), catalogSequence: Math.max(a.catalogSequence, b.catalogSequence), generationSequence: g,
+      graphicsGeneration: x, graphicsCatalogSequence: Math.max(a.graphicsCatalogSequence || 0, b.graphicsCatalogSequence || 0) });
   }
   /** A copy of a publisher state, deep enough that changing the copy never changes the original. */
   function engineState(st) {
@@ -795,6 +804,7 @@
    * before a crash still counts), every current.json and catalog.json, and feed.json's epoch. The next number is that + 1. */
   function engineRecover(st) {
     var tree = st.tree || {}, c = engineMaxMerge(st.props, engineJournal(st));
+    var up = function (id, x) { var g = c.graphicsGeneration = c.graphicsGeneration || {}; g[id] = Math.max(g[id] || 0, +x.generationSequence || 0); c.epoch = Math.max(c.epoch, +x.epoch || 0); };
     Object.keys(tree).forEach(function (p) {
       var m = ENGINE_RE.genDir.exec(p), d;
       if (m) { c.generationSequence[m[1]] = Math.max(c.generationSequence[m[1]] || 0, +m[3]); c.epoch = Math.max(c.epoch, +m[2]); return; }
@@ -807,8 +817,14 @@
           if (ENGINE_RE.sel.test(str(x.selectionId))) c.generationSequence[x.selectionId] = Math.max(c.generationSequence[x.selectionId] || 0, +x.generationSequence || 0); }); });
       }
       if (p === 'feed.json') { d = engineReadJson(tree, p); if (d) c.epoch = Math.max(c.epoch, +d.epoch || 0); }
+      m = /^graphics\/lineups\/(gfx_[0-9a-f]{32})\/(?:current\.json$|generations\/e([1-9][0-9]*)-g([0-9]{10})-[0-9a-f]{12}\/)/.exec(p);
+      if (m) { d = m[3] ? { epoch: +m[2], generationSequence: +m[3] } : engineReadJson(tree, p) || {}; up(m[1], d); }
+      if (p === 'graphics/catalog.json' && (d = engineReadJson(tree, p))) {
+        c.graphicsCatalogSequence = Math.max(c.graphicsCatalogSequence || 0, +d.graphicsCatalogSequence || 0); c.epoch = Math.max(c.epoch, +d.epoch || 0);
+        (d.events || []).forEach(function (e) { (e.lineups || []).forEach(function (x) { if (/^gfx_[0-9a-f]{32}$/.test(str(x.lineupId))) up(x.lineupId, x); }); });
+      }
     });
-    return c;
+    return engineCounters(c);
   }
   function engineOwns(s, owner, fence) { return !!s.lease && s.lease.owner === owner && +s.lease.fence === +fence; }
   function engineRefuse(s, what, o) { s.log.push({ what: 'refused', step: what, owner: o.owner, fence: o.fence }); return { ok: false, st: s, why: 'not the lease holder' }; }
@@ -829,14 +845,15 @@
     s.lease.expiresAt = +o.now + ENGINE_LEASE_MS;
     return { ok: true, st: s, lease: Object.assign({}, s.lease) };
   }
-  /** 4.2 step 4 / 4.6a: reserve the next generationSequence of a selection (o.selectionId) or the next catalogSequence (o.catalog), after
+  /** 4.2 step 4 / 4.6a: reserve the next generationSequence of a selection (o.selectionId) or the next catalogSequence (o.catalog),
+   * or a graphics lineup's (o.lineupId) or the graphics catalog's (o.graphicsCatalog), after
    * checking the lease's owner and fence; the journal goes up before the number is used. A stale holder reserves nothing. */
   function engineReserve(st, o) {
     var s = engineState(st);
     if (!engineOwns(s, o.owner, o.fence)) return engineRefuse(s, 'reserve', o);
-    var c = engineRecover(s), n = (o.catalog ? c.catalogSequence : c.generationSequence[o.selectionId] || 0) + 1, up = { generationSequence: {} };
+    var c = engineRecover(s), n = (o.catalog ? c.catalogSequence : o.graphicsCatalog ? c.graphicsCatalogSequence || 0 : o.lineupId ? (c.graphicsGeneration || {})[o.lineupId] || 0 : c.generationSequence[o.selectionId] || 0) + 1, up = { generationSequence: {} };
     if (n > ENGINE_SEQ_MAX) return { ok: false, st: s, why: 'sequence exhausted' };
-    if (o.catalog) up.catalogSequence = n; else up.generationSequence[o.selectionId] = n;
+    if (o.catalog) up.catalogSequence = n; else if (o.graphicsCatalog) up.graphicsCatalogSequence = n; else if (o.lineupId) { up.graphicsGeneration = {}; up.graphicsGeneration[o.lineupId] = n; } else up.generationSequence[o.selectionId] = n;
     engineBump(s, up);
     return { ok: true, st: s, n: n };
   }
@@ -2789,7 +2806,7 @@
    * files with the contract's exact names ever move; feed.json, catalog.json, .publisher, current.json and every other name stay. Moving is
    * to PiRaiders › Old exchange files (safe to delete); nothing is deleted. */
   var ENGINE_SWEEP = { keep: 3, graceDays: 30, fromDays: 14, nightFrom: 1, nightTo: 5, old: 'Old exchange files (safe to delete)' };
-  var ENGINE_GEN_RE = /^e([1-9][0-9]*)-g([0-9]{10})-[0-9a-f]{12}$/, ENGINE_ASSET_RE = /^[0-9a-f]{64}\.(png|jpg)$/;
+  var ENGINE_GEN_RE = /^e([1-9][0-9]*)-g([0-9]{10})-[0-9a-f]{12}$/, ENGINE_ASSET_RE = /^[0-9a-f]{64}\.(png|jpg|ograf\.zip)$/;  // and a graphic's package (graphics/packages/)
   /** Is a sweep due? st: { done (a sweep has finished once), day ('YYYY-MM-DD' of the last finished or failed one), error (the last one
    * failed) }. The first one runs at once (right after the update installs); then at most once a night, between 1:00 and 5:00 Central. One
    * that failed waits for the next day (bug-check: never again on every run while Drive keeps refusing). One cut short (no error) goes on. */
@@ -2847,8 +2864,8 @@
     if (!c || typeof c !== 'object' || !Array.isArray(c.events)) return null;
     var out = {};
     c.events.forEach(function (e) {
-      ((e && e.selections) || []).forEach(function (s) {
-        var id = str(s && s.selectionId), n = +(s && s.generationSequence);
+      ((e && (e.selections || e.lineups)) || []).forEach(function (s) {
+        var id = str(s && (s.selectionId || s.lineupId)), n = +(s && s.generationSequence);
         if (!id || !(n > 0)) return;
         out[id] = out[id] || []; if (out[id].indexOf(n) < 0) out[id].push(n);
       });
@@ -2858,8 +2875,8 @@
   /** The asset file names a manifest names (its assets' deliveryPath, without assets/). Unreadable text → null. */
   function engineSweepRefs(text) {
     var m; try { m = JSON.parse(text); } catch (e) { return null; }
-    if (!m || typeof m !== 'object' || !Array.isArray(m.assets)) return null;
-    return m.assets.map(function (a) { return str(a && a.deliveryPath).replace(/^assets\//, ''); }).filter(Boolean);
+    var L = m && typeof m === 'object' ? m.assets || m.packages : null; if (!Array.isArray(L)) return null;  // a selection's pictures, or a graphics lineup's packages
+    return L.map(function (a) { return str(a && a.deliveryPath).replace(/^(assets|graphics\/packages)\//, ''); }).filter(Boolean);
   }
   /** Q-072, part two (on since Q-091: the Engine agreed, its row Q-088): which From Engine › <installationId> folders may move. o: { leaves:
    * [{ name, created (ms), last (ms of its newest file, 0 for none) }], pointed: [installation ids a playback system row points to], now,

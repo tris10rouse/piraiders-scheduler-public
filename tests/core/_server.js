@@ -3,13 +3,26 @@
  * The Sheet is as strict as Google's where a mistake would lose data: a range past the last row or column throws, and typed text
  * that starts with = + - @ becomes a formula unless it is written RAW or with a leading apostrophe. */
 'use strict';
-const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), crypto = require('node:crypto'), zlib = require('node:zlib');
 const { C, clone, live } = require('./_shared.js');
 const ROOT = path.resolve(__dirname, '../..'), schema = require('../../schema.json');
 const scripts = fs.readdirSync(path.join(ROOT, 'gas')).filter(f => /\.gs$/.test(f)).sort()
   .map(f => new vm.Script(fs.readFileSync(path.join(ROOT, 'gas', f), 'utf8'), { filename:'gas/' + f }));
 const ME = 'owner@staff.example.invalid', NOW = '2026-10-09T10:00:00';
 const iter = list => { let i = 0; return { hasNext:() => i < list.length, next:() => list[i++] }; };
+const raw = x => x.bytes || Buffer.from(x.text || '');
+const blobOf = (bytes, name) => { const b = { bytes, getName:() => name, getDataAsString:() => bytes.toString('utf8'), getBytes:() => [...new Int8Array(bytes)], setContentType:() => b, copyBlob:() => blobOf(bytes, name), setName:n => blobOf(bytes, n) }; return b; };
+const hash = (alg, b) => crypto.createHash(alg).update(b).digest('hex');
+/** Utilities.unzip: every entry by the zip's own list, folders too. */
+function unzip(blob) {
+  const b = blob.bytes, out = []; let at = b.readUInt32LE(b.length - 6);
+  for (let n = b.readUInt16LE(b.length - 12); n--;) {
+    const len = b.readUInt16LE(at + 28), lo = b.readUInt32LE(at + 42), from = lo + 30 + b.readUInt16LE(lo + 26) + b.readUInt16LE(lo + 28), body = b.subarray(from, from + b.readUInt32LE(at + 20));
+    out.push(blobOf(b.readUInt16LE(at + 10) ? zlib.inflateRawSync(body) : body, b.toString('utf8', at + 46, at + 46 + len)));
+    at += 46 + len + b.readUInt16LE(at + 30) + b.readUInt16LE(at + 32);
+  }
+  return out;
+}
 const blank = v => v === '' || v === null || v === undefined;
 
 function makeSheet(name, rows = [], maxRows = 40, maxCols = 26) {
@@ -45,8 +58,9 @@ function makeBook(id, name) {
   return b;
 }
 
-/* api:false is a workbook without the Sheets service (the app then writes through SpreadsheetApp). seed(db) edits the made-up year first. */
-function world({ api = true, seed } = {}) {
+/* drive:true adds Google’s Drive service, files that hold bytes, unzip and digests (w.bytes(file) and w.mod(file, time) change one).
+ * api:false is a workbook without the Sheets service (the app then writes through SpreadsheetApp). seed(db) edits the made-up year first. */
+function world({ api = true, seed, drive = false } = {}) {
   const w = { mail:[], props:{}, errors:[], quota:1500, me:ME, asking:ME, busy:false, locks:0, held:0, failMail:null, failWrite:null, books:{}, items:{}, n:0, ms:Date.parse('2026-10-09T15:00:00Z'), perMove:0 };
   const nextId = kind => kind + String(++w.n).padStart(12, '0');
   /* ---- Drive */
@@ -54,15 +68,15 @@ function world({ api = true, seed } = {}) {
     const x = Object.assign({ kind, id:nextId(kind), name, parent, owner:ME, trashed:false, access:'PRIVATE', viewers:[], stuck:false }, o);
     Object.assign(x, { getId:() => x.id, getName:() => x.name, setName(n) { x.name = n; return x; }, getUrl:() => 'https://drive.google.com/' + kind + '/' + x.id, isTrashed:() => x.trashed || !!(x.parent && x.parent.isTrashed()),
       setTrashed(v) { x.trashed = v; return x; }, getOwner:() => ({ getEmail:() => x.owner }), getParents:() => iter(x.parent ? [x.parent] : []), getSharingAccess:() => x.access, getEditors:() => [], getViewers:() => x.viewers.map(e => ({ getEmail:() => e })),
-      getLastUpdated:() => new Date('2026-10-01T12:00:00Z'), getDateCreated:() => new Date('2026-10-01T12:00:00Z'),
+      getLastUpdated:() => new Date(x.mod || '2026-10-01T12:00:00Z'), getDateCreated:() => new Date('2026-10-01T12:00:00Z'),
       moveTo(to) { if (x.stuck) throw new Error('Service error: Drive'); x.parent = to; w.ms += w.perMove; return x; } });
     if (kind === 'folder') {
       const kids = (k, n) => iter(Object.values(w.items).filter(y => y.kind === k && y.parent === x && !y.trashed && (n === undefined || y.name === n)));
       Object.assign(x, { getFolders:() => kids('folder'), getFiles:() => kids('file'), getFoldersByName:n => kids('folder', n), getFilesByName:n => kids('file', n), createFolder:n => item('folder', n, x),
-        createFile(a, text, mime) { return typeof a === 'string' ? item('file', a, x, { text, mime:mime || 'text/plain' }) : item('file', a.name, x, { text:String(a.data), mime:a.mime }); } });
+        createFile(a, text, mime) { return typeof a === 'string' ? item('file', a, x, { text, mime:mime || 'text/plain' }) : item('file', a.name, x, { text:String(a.data), mime:a.mime, bytes:a.bytes }); } });
     } else {
-      Object.assign(x, { getMimeType:() => x.mime || 'text/plain', getSize:() => String(x.text || '').length, setContent(t) { x.text = t; return x; }, getBlob:() => ({ getDataAsString:() => x.text || '', getBytes:() => [...Buffer.from(x.text || '')] }),
-        makeCopy:(n, to) => item('file', n, to, { text:x.text, mime:x.mime }) });
+      Object.assign(x, { getMimeType:() => x.mime || 'text/plain', getSize:() => raw(x).length, setContent(t) { x.text = t; return x; }, getBlob:() => blobOf(raw(x), x.name),
+        makeCopy:(n, to) => item('file', n, to, { text:x.text, mime:x.mime, bytes:x.bytes }) });
     }
     w.items[x.id] = x; return x;
   };
@@ -104,6 +118,14 @@ function world({ api = true, seed } = {}) {
     Utilities:{ newBlob:(data, mime, name) => ({ data, mime, name }), formatDate:(d, tz, f) => C.nowIn(tz, d).slice(0, f === 'yyyy-MM-dd' ? 10 : 16), getUuid:() => nextId('uuid') } });
   vm.runInContext('Date', ctx).now = () => w.ms;  // the server's clock: each Drive move takes w.perMove
   if (api) ctx.Sheets = Sheets;
+  if (drive) {
+    const meta = x => { w.asked++; if (w.failDrive) w.failDrive(x); return { id:x.id, name:x.name, mimeType:x.mime || 'text/plain', md5Checksum:x.mime === SHORTCUT ? undefined : hash('md5', raw(x)), size:String(raw(x).length), modifiedTime:x.mod || '2026-10-01T12:00:00.000Z', headRevisionId:x.id + '-r', trashed:x.isTrashed() }; };
+    const SHORTCUT = 'application/vnd.google-apps.shortcut'; w.asked = 0;
+    ctx.Drive = { Files:{ get(id) { const x = w.items[id]; if (!x) throw new Error('File not found: ' + id); return meta(x); },
+      list(o) { const m = /^'(\w+)' in parents/.exec(o.q), kids = Object.values(w.items).filter(x => x.kind === 'file' && x.parent === w.items[m[1]] && !x.trashed); const L = kids.map(meta).slice(); L.sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime)); return { files:L }; } } };
+    Object.assign(ctx.Utilities, { unzip, DigestAlgorithm:{ MD5:'md5', SHA_256:'sha256' }, getUuid:() => crypto.randomUUID(), computeDigest:(alg, b) => [...new Int8Array(Buffer.from(hash(alg, Buffer.from(b)), 'hex'))],
+      formatDate:(d, tz, f) => C.nowIn(tz, d).slice(0, 16) + (/ss$/.test(f) ? ':' + String(d.getUTCSeconds()).padStart(2, '0') : '') });
+  }
   scripts.forEach(s => s.runInContext(ctx));
   ctx.dbNow_ = () => w.now;
   /* ---- what is in the Sheet, as the app reads it */

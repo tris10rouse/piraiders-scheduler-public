@@ -1,3 +1,7 @@
+## [2.287.0] – 2026-12-23
+
+**For you:** The TriCaster and the 3Play can each get their own courier. Pair one on its row in Settings › General › Playback Systems, and the pictures and videos you put on it in the Media Router are copied to it for the coming week, held during games like the Daktronics files. The Media Router shows how many files it has copied. Until a machine is paired nothing changes: it still says Load by hand.
+
 ## [2.286.0] – 2026-12-23
 
 **For you:** Sponsors has Shared sheet…: it makes a Google Sheet you can share with whoever organizes the year's sponsors. One tab lists every sponsor you've worked with, their contacts and a Google Drive link to their media; new ones go in the next empty row. The other tab picks which football games each one plays at. An edit on the sheet reaches the app in about a minute, and what you save in the app reaches the sheet. Linked pictures, videos and PDFs are copied into the sponsor's folder and never moved. A deleted row comes back, and if you both change the same thing yours is kept. It is off until you make the sheet, and it needs no new Google permission.

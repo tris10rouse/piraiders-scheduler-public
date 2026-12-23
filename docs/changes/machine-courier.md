@@ -1,2 +1,0 @@
-minor
-**For you:** The TriCaster and the 3Play can each get their own courier. Pair one on its row in Settings › General › Playback Systems, and the pictures and videos you put on it in the Media Router are copied to it for the coming week, held during games like the Daktronics files. The Media Router shows how many files it has copied. Until a machine is paired nothing changes: it still says Load by hand.

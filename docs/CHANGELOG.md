@@ -1,3 +1,7 @@
+## [2.290.0] – 2026-12-23
+
+**For you:** Courier now gets the media for every game left this season, not just the next 7 days. Files go out as soon as they are in Drive and assigned, the nearest games first. On the TriCaster and 3Play, two games can use different media with the same name: the second one has its game's date added, such as "Runout Oct 14". A Daktronics button still gets its next file once the game before it ends, because it plays one file name.
+
 ## [2.289.0] – 2026-12-23
 
 **For you:** Choose where media for the TriCaster goes by default: Settings › General › Playback Systems, on the TriCaster’s row, one player for videos and one for pictures. Media with no player picked follows it, and a player you picked on a piece stays. In the Media Router, Default puts a piece back on it. Also fixed: picking another output or player for a group’s media on one game no longer takes it off the systems you put it on.

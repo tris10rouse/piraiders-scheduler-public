@@ -1,2 +1,0 @@
-minor
-**For you:** Courier now gets the media for every game left this season, not just the next 7 days. Files go out as soon as they are in Drive and assigned, the nearest games first. On the TriCaster and 3Play, two games can use different media with the same name: the second one has its game's date added, such as "Runout Oct 14". A Daktronics button still gets its next file once the game before it ends, because it plays one file name.

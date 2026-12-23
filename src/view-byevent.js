@@ -13,10 +13,11 @@ const OUTS = {
   pick(x, sys, sysName, ev) {
     const n = x.outputs && x.outputs[sys]; if (!n) return '';
     if (App.readOnly()) return '<span>' + esc(C.mediaOutName(n)) + '</span>';
-    const list = C.mediaOutChoices(App.M.boardByKey[sys]), pl = typeof n === 'string';  // a TriCaster's players
+    const list = C.mediaOutChoices(App.M.boardByKey[sys]), pl = typeof n === 'string', auto = pl && !!(x.auto && x.auto[sys]);  // a TriCaster's players; auto: on the default
     const key = ev ? x.key : x.id;
     return '<select class="sel sm out-pick" data-change="mediaOutput" data-event="' + esc(ev) + '" data-key="' + esc(key) + '" data-sys="' + esc(sys) + '" aria-label="' + esc((pl ? 'Player for ' : 'Output for ') + x.label + ' on ' + sysName) + '" title="' + esc('Which ' + (pl ? 'player' : 'output') + ' of ' + sysName + ' it plays on' + (ev && x.rule ? ', at this game only' : '')) + '" data-fid="' + esc('out-' + (ev || 'rule') + '-' + sys + '-' + (ev ? C.norm(x.label) : key)) + '">' +
-      list.map(v => '<option value="' + v + '"' + (v === n ? ' selected' : '') + '>' + esc(C.mediaOutName(v)) + '</option>').join('') + '</select>' +
+      (pl ? '<option value="default"' + (auto ? ' selected' : '') + '>Default (' + esc(C.mediaOutName(C.mediaPlayerDefault(App.M.settings, sys, x.kind))) + ')</option>' : '') +
+      list.map(v => '<option value="' + v + '"' + (v === n && !auto ? ' selected' : '') + '>' + esc(C.mediaOutName(v)) + '</option>').join('') + '</select>' +
       (pl && x.kind === 'video' && /^gfx/.test(n) ? '<span class="muted" data-gfx-video>Check that this plays: a GFX player may only show pictures and titles.</span>' : '');
   },
   /** One quiet line while something here is on Output 2 or 3 and a paired Engine can't read outputs yet. sys: '' for any system. */
@@ -527,7 +528,7 @@ Object.assign(Act, {
   },
   /** Q-108: a piece's output on an NDI Playback Engine, or its player on a TriCaster: for one game, or for every game a group's media reaches (no data-event). */
   mediaOutput(el) {
-    const d = el.dataset, n = el.value, where = C.mediaOutName(n), plan = d.event ? C.byEventOutput(App.M, d.event, d.key, d.sys, n) : C.byEventRuleOutput(App.M, d.key, d.sys, n);
+    const d = el.dataset, n = el.value, where = n === 'default' ? 'the default player' : C.mediaOutName(n), plan = d.event ? C.byEventOutput(App.M, d.event, d.key, d.sys, n) : C.byEventRuleOutput(App.M, d.key, d.sys, n);
     if (!plan.ok) { UI.toast(plan.msg, 'err'); UI.render(); return; }
     BYEV.save(where + ': ' + plan.label, plan, d.event || ''); UI.render();
     UI.toast(plan.label + ' plays on ' + where + (plan.own ? ' at this game only.' : plan.group ? ' at every ' + plan.group.name + ' game it reaches.' : '.'), '', 6000, { label: 'Undo', run: () => Store.undoStep() });

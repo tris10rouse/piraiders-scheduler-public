@@ -2534,7 +2534,7 @@
           if (c) { if (c.eventKeys.indexOf(ev.key) < 0) c.eventKeys.push(ev.key); return; }
           var id = fileOf[key].driveId, m = meta(key, id), kind = m ? kindOf(m) : ''; if (m && !kind) left.push({ fileKey: key, why: 'not a picture or a video' });
           if (!kind) { ruleCand[key] = false; return; }
-          var player = bd.kind === 'Switcher' ? mediaPlayer(it.keys.map(function (k) { return fileOf[k]; }), bd.key, kind) : '';  // O7: the TriCaster's player
+          var player = bd.kind === 'Switcher' ? mediaPlayer(M, it.keys.map(function (k) { return fileOf[k]; }), bd.key, kind) : '';  // O7: the TriCaster's player
           var n = it.keys.length > 1 ? ' ' + (i + 1) : '';  // several pictures on one piece: each its own file, numbered in their order
           c = ruleCand[key] = { fileKey: key, kind: kind, tags: (kind === 'picture' ? ['still'] : []).concat(player || []), button: null, suggest: courierFileSafe(it.label, COURIER_LIMITS.suggest - n.length) + n + courierExt(m.mime, m.name),
             label: it.label + n, piece: it.key, name: norm(it.label), meta: m, eventKeys: [ev.key], order: winOf[ev.key], driveId: id };

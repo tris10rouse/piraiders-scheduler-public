@@ -287,6 +287,15 @@ const MACH = {
     return '<div class="stack" style="gap:4px" data-bd-serves="' + esc(b.key) + '">' + own + list.map(x => '<label class="check" style="white-space:nowrap"><input type="checkbox" data-change="bdServes" data-key="' + esc(b.key) + '" data-board="' + esc(x.key) + '"' +
       (on.indexOf(x.key) >= 0 ? ' checked' : '') + dis + ' aria-label="' + esc(b.name + ' serves ' + x.name) + '">' + esc(x.name) + '</label>').join('') + '</div>';
   },
+  /** A TriCaster's default players: where a video and a picture go when no player is picked on the piece itself. */
+  players(b, ro) {
+    if (b.kind !== 'Switcher') return '';
+    const pick = (kind, word) => { const v = C.mediaPlayerDefault(App.M.settings, b.key, kind);
+      return ro ? '<span>' + word + ': ' + esc(C.mediaOutName(v)) + '</span>' : '<label style="display:inline-flex;gap:8px;align-items:center">' + word + ' <select class="sel sm" style="flex:none;width:88px" data-change="bdPlayer" data-key="' + esc(b.key) + '" data-kind="' + kind + '" data-fid="bd-set-' + esc(b.key) + '-player-' + kind + '" aria-label="' + esc('Default player for ' + word.toLowerCase() + ' on ' + b.name) + '">' +
+        C.mediaOutChoices(b).map(p => opt(p, C.mediaOutName(p), v)).join('') + '</select></label>'; };
+    return '<div class="stack ds-2" style="gap:4px;margin-top:8px" data-bd-players="' + esc(b.key) + '"><b>Default players</b><div class="row" style="gap:8px;flex-wrap:wrap">' + pick('video', 'Videos') + pick('picture', 'Pictures') + '</div>' +
+      '<span class="muted">For media with no player picked in the Media Router.</span></div>';
+  },
   /** The Machine cell: Pair… (or Pair again…), when it was paired, last heard (red after 2 hours) and the least free space. */
   cell(b, ro) {
     if (C.boardOwnList(b)) {  // a Switcher or Replay
@@ -359,6 +368,12 @@ Object.assign(Act, {
     const id = el.dataset.id, board = el.value, b = App.M.boardByKey[board]; if (!board || !b) return;
     try { const r = await Api.machineLink({ id, board }); MACH.seen({ made: true, machines: r.machines || [] }); UI.toast('It is ' + b.name + ' now.', 'ok'); }
     catch (e) { UI.toast('Couldn’t put it on ' + b.name + ': ' + ((e && e.message) || e), 'err'); UI.render(); }
+  },
+  bdPlayer(el) {
+    const { key, kind } = el.dataset, b = App.M.boardByKey[key], v = el.value; if (!b || C.mediaOutChoices(b).indexOf(v) < 0) return;
+    const k = C.mediaPlayerSetting(kind, key), name = C.mediaOutName(v);
+    Store.commit((kind === 'video' ? 'Videos' : 'Pictures') + ' start on ' + name + ': ' + b.name, tx => { if (tx.get('Settings', k)) tx.patch('Settings', k, { Value: name }); else tx.put('Settings', { Setting: k, Value: name, Notes: '' }); });
+    UI.render();
   },
   engUpdMode(el) {
     const cour = el.dataset.product === 'courier', key = el.dataset.key, b = App.M.boardByKey[key], k = (cour ? C.COURIER_UPD_PREFIX : C.ENGINE_UPD_PREFIX) + key, v = C.engineUpdModeValue(el.value === 'safe' ? 'safe' : 'fast'); if (!b) return;

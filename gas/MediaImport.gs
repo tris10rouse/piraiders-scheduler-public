@@ -25,6 +25,14 @@ function miScrub_(text, db) {
   var keep = (db.Sponsors || []).map(function (x) { return x.Name; });
   return Core.aiScrubNames([{ t: String(text || '') }], students, keep).rows[0].t;
 }
+/** Rows with the named boxes scrubbed, in one pass: making the patterns once a cell took over a second per thousand cells, blank ones too. */
+function miScrubRows_(rows, keys, db) {
+  var texts = [];
+  rows.forEach(function (r) { keys.forEach(function (k) { texts.push({ t: String(r[k] || '') }); }); });
+  var students = (db.Students || []).map(function (s) { return { first: s['First Name'], last: s['Last Name'] }; });
+  var clean = Core.aiScrubNames(texts, students, (db.Sponsors || []).map(function (x) { return x.Name; })).rows, i = 0;
+  return rows.map(function (r) { var o = Object.assign({}, r); keys.forEach(function (k) { o[k] = clean[i++].t; }); return o; });
+}
 /** A shortcut stands for its target (a shortcut in a folder you share is how most people hand over files). null when it can't be opened. */
 function miResolve_(f) {
   try { if (String(f.getMimeType()) === MI_SHORTCUT_MIME) { var t = f.getTargetId(); return t ? DriveApp.getFileById(t) : null; } } catch (e) { return null; }
@@ -51,8 +59,8 @@ function miTabs_(id, db) {
       if (sh.isSheetHidden && sh.isSheetHidden()) return;
       var rows = Math.min(sh.getLastRow(), 120), cols = Math.min(Math.max(sh.getLastColumn(), 1), 12); if (rows < 1) return;
       var rg = sh.getRange(1, 1, rows, cols), vals = rg.getDisplayValues(), bgs = rg.getBackgrounds(), got = Core.avSheetRows(vals, bgs), rd = Core.avSheetRundown(vals, bgs);
-      got = got.map(function (r) { var o = Object.assign({}, r); ['event', 'clock', 'time', 'display', 'audio', 'when'].forEach(function (k) { o[k] = miScrub_(r[k], db); }); return o; });  // bug-check: every free-text cell
-      rd.rows = rd.rows.map(function (r) { var o = Object.assign({}, r); ['seg', 'clock', 'time', 'display', 'audio', 'len', 'media', 'notes'].forEach(function (k) { o[k] = miScrub_(r[k], db); }); return o; });  // 2.69.0 (R-97): the whole tab, names taken out
+      got = miScrubRows_(got, ['event', 'clock', 'time', 'display', 'audio', 'when'], db);  // bug-check: every free-text cell
+      rd.rows = miScrubRows_(rd.rows, ['seg', 'clock', 'time', 'display', 'audio', 'len', 'media', 'notes'], db);  // 2.69.0 (R-97): the whole tab, names taken out
       out.push({ name: String(sh.getName()), gid: String(sh.getSheetId()), rows: got, rundown: rd });
     });
   } catch (e) { console.warn('Import: a sheet couldn’t be read (' + e.message + ')'); }
@@ -220,7 +228,7 @@ function apiMediaImportPlace(p) {
         done.push({ id: id, event: j.event, mode: 'move', from: from ? String(from.getId()) : '', fromName: from ? String(from.getName()) : '' }); return;
       }
       if (j.mode === 'copy') { var c = miCopyInto_(f, place.folder); done.push({ id: id, event: j.event, mode: 'copy', copyId: String(c.file.getId()), reused: c.reused }); return; }
-      var have = ''; var it = place.folder.getFilesByType(MI_SHORTCUT_MIME); while (it.hasNext() && !have) { var s = it.next(); try { if (String(s.getTargetId()) === id) have = String(s.getId()); } catch (err) { /* not readable */ } }
+      var have = ''; var it = place.folder.getFilesByType(MI_SHORTCUT_MIME); while (it.hasNext() && !have) { var s = it.next(); try { if (!importsTrashed_(s) && String(s.getTargetId()) === id) have = String(s.getId()); } catch (err) { /* not readable */ } }
       var sid = have || String(place.folder.createShortcut(id).getId());
       done.push({ id: id, event: j.event, mode: 'shortcut', shortcutId: sid });
     } catch (err) { failed.push({ id: id, event: j.event, message: 'Google didn’t make it (' + err.message + ')' }); }
@@ -279,7 +287,8 @@ function apiMediaImportText(p) {
 }
 
 /** Once a day after 5 AM: each finished game's imported shortcut becomes a copy in its folder (1802). The shortcut is trashed only when it is one
- * in the app's Event files folders pointing at that file. At most MI_SWAP_MAX a run; one short locked write. */
+ * in the app's Event files folders pointing at that file, and only once the Sheet names the copy. At most MI_SWAP_MAX copies a run (a file in the
+ * trash doesn't count, or 20 of them would hold up the rest for good); one short locked write. */
 function mediaImportSwap_() {
   var props = PropertiesService.getScriptProperties(), now = dbNow_().slice(0, 16), day = now.slice(0, 10);
   if (now.slice(11, 16) < '05:00' || props.getProperty('PR_MI_SWAP_DAY') === day) return;
@@ -287,20 +296,24 @@ function mediaImportSwap_() {
   props.setProperty('PR_MI_SWAP_DAY', day);
   if (!year || !(db['Event Files'] || []).some(Core.isImported)) return;
   if (Core.mediaHomeOn(S, year)) return;  // 2.82.0 (R-117, 2115): your media folder is set: no copies for finished games
-  var M = Core.buildModel(db, { year: year, now: now }), jobs = Core.mediaImportSwaps(M, now, Core.importKeepCopies(S)).slice(0, MI_SWAP_MAX), made = {};
+  var M = Core.buildModel(db, { year: year, now: now }), jobs = Core.mediaImportSwaps(M, now, Core.importKeepCopies(S)), made = {}, n = 0, swapped = {};
   jobs.forEach(function (j) {
+    if (n >= MI_SWAP_MAX) return;
     try {
       var f = DriveApp.getFileById(j.driveId); if (importsTrashed_(f)) return;
       var place = gameFolder_(j.event, j.event.year, S), c = miCopyInto_(f, place.folder).file;
-      made[j.file] = String(c.getId());
-      try { var s = DriveApp.getFileById(j.shortcutId); if (String(s.getMimeType()) === MI_SHORTCUT_MIME && String(s.getTargetId()) === j.driveId && mediaInAnyEventFiles_(s)) s.setTrashed(true); } catch (e) { /* already gone */ }
+      made[j.file] = String(c.getId()); n++;
     } catch (e) { console.warn('Import: a copy wasn’t made (' + e.message + ')'); }
   });
   var keys = Object.keys(made); if (!keys.length) return;
   var lock = dbLock_(30000);
   try {
     var d2 = dbRead_(['Settings', 'Event Files']);
-    (d2['Event Files'] || []).forEach(function (r) { var k = String(r['File Key']); if (made[k] && Core.isImported(r)) Object.assign(r, Core.mediaImportSwapPatch(r, made[k], now)); });
+    (d2['Event Files'] || []).forEach(function (r) { var k = String(r['File Key']); if (made[k] && Core.isImported(r)) { Object.assign(r, Core.mediaImportSwapPatch(r, made[k], now)); swapped[k] = 1; } });
     dbBumpRevision_(d2); dbWrite_(d2, ['Event Files', 'Settings']);
   } finally { lock.releaseLock(); }
+  jobs.forEach(function (j) {  // after the save: until then the game's row still opens the shortcut
+    if (!swapped[j.file]) return;
+    try { var s = DriveApp.getFileById(j.shortcutId); if (String(s.getMimeType()) === MI_SHORTCUT_MIME && String(s.getTargetId()) === j.driveId && mediaInAnyEventFiles_(s)) s.setTrashed(true); } catch (e) { /* already gone */ }
+  });
 }

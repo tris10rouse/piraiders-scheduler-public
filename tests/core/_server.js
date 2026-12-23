@@ -76,13 +76,14 @@ function world({ api = true, seed, drive = false } = {}) {
     Object.assign(x, { getId:() => x.id, getName:() => x.name, setName(n) { x.name = n; return x; }, getUrl:() => 'https://drive.google.com/' + kind + '/' + x.id, isTrashed:() => x.trashed || !!(x.parent && x.parent.isTrashed()),
       setTrashed(v) { x.trashed = v; return x; }, getOwner:() => ({ getEmail:() => x.owner }), getParents:() => iter(x.parent ? [x.parent] : []), getSharingAccess:() => x.access, getEditors:() => [], getViewers:() => x.viewers.map(e => ({ getEmail:() => e })),
       getLastUpdated:() => new Date(x.mod || '2026-10-01T12:00:00Z'), getDateCreated:() => new Date('2026-10-01T12:00:00Z'),
-      moveTo(to) { if (x.stuck) throw new Error('Service error: Drive'); x.parent = to; w.ms += w.perMove; return x; } });
+      getDescription:() => x.about || '', setDescription(t) { x.about = t; return x; }, moveTo(to) { if (x.stuck) throw new Error('Service error: Drive'); x.parent = to; w.ms += w.perMove; return x; } });
     if (kind === 'folder') {
       const kids = (k, n) => iter(Object.values(w.items).filter(y => y.kind === k && y.parent === x && !y.trashed && (n === undefined || y.name === n)));
-      Object.assign(x, { getFolders:() => kids('folder'), getFiles:() => kids('file'), getFoldersByName:n => kids('folder', n), getFilesByName:n => kids('file', n), createFolder:n => item('folder', n, x),
+      Object.assign(x, { getFolders:() => kids('folder'), getFiles:() => kids('file'), getFoldersByName:n => kids('folder', n), getFilesByName:n => kids('file', n), getFilesByType:m => iter(Object.values(w.items).filter(y => y.kind === 'file' && y.parent === x && y.mime === m)),  // Google lists what's in the trash too
+        createShortcut:id => item('file', find('file', id).name, x, { mime:'application/vnd.google-apps.shortcut', target:id }), createFolder:n => item('folder', n, x),
         createFile(a, text, mime) { return typeof a === 'string' ? item('file', a, x, { text, mime:mime || 'text/plain' }) : item('file', a.name, x, { text:String(a.data), mime:a.mime, bytes:a.bytes }); } });
     } else {
-      Object.assign(x, { getMimeType:() => x.mime || 'text/plain', getSize:() => raw(x).length, setContent(t) { x.text = t; return x; }, getBlob:() => blobOf(raw(x), x.name),
+      Object.assign(x, { getMimeType:() => x.mime || 'text/plain', getTargetId:() => x.target || null, getSize:() => raw(x).length, setContent(t) { x.text = t; return x; }, getBlob:() => blobOf(raw(x), x.name),
         makeCopy:(n, to) => {
           if (w.failCopy) w.failCopy(x);
           const y = item('file', n, to, { text:x.text, mime:x.mime, bytes:x.bytes }), from = w.books[x.id];
@@ -125,7 +126,7 @@ function world({ api = true, seed, drive = false } = {}) {
     LockService:{ getScriptLock:() => ({ tryLock() { if (w.busy || w.held) return false; w.held++; w.locks++; return true; }, releaseLock() { w.held = 0; }, hasLock:() => !!w.held }) },
     PropertiesService:{ getScriptProperties:() => ({ getProperty:k => k in w.props ? w.props[k] : null, setProperty(k, v) { w.props[k] = String(v); }, deleteProperty(k) { delete w.props[k]; }, setProperties(o) { for (const k in o) w.props[k] = String(o[k]); }, getProperties:() => Object.assign({}, w.props), getKeys:() => Object.keys(w.props) }) },
     CacheService:{ getScriptCache:() => store, getUserCache:() => store }, Session:{ getActiveUser:() => ({ getEmail:() => w.asking }), getEffectiveUser:() => ({ getEmail:() => w.me }) },
-    ScriptApp:{ getProjectTriggers:() => [] }, UrlFetchApp:{ fetch(u) { throw new Error('No network in tests: ' + u); } },
+    ScriptApp:{ getProjectTriggers:() => [] }, UrlFetchApp:{ fetch(u, o) { if (w.web) return w.web(u, o); throw new Error('No network in tests: ' + u); } },
     MailApp:{ getRemainingDailyQuota:() => w.quota, sendEmail(m) { if (w.failMail) w.failMail(m, w.mail.length); w.mail.push(m); } },
     DriveApp:{ Access:{ PRIVATE:'PRIVATE' }, getRootFolder:() => w.root, getFolderById:id => find('folder', id), getFileById:id => find('file', id), getFoldersByName:n => iter(byName(n)), createFolder:n => w.folder(n) },
     Utilities:{ newBlob:(data, mime, name) => ({ data, mime, name }), formatDate:(d, tz, f) => C.nowIn(tz, d).slice(0, f === 'yyyy-MM-dd' ? 10 : 16), getUuid:() => nextId('uuid'), sleep() {} } });

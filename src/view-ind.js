@@ -872,8 +872,9 @@ Object.assign(Act, {
     } catch (e) { err = e.message || String(e); }
     App.tmp.dropTidyRun = null; UI.closeModal();
     const s = C.dropTidySum(App.tmp.dropTidy), what = [s.folders ? plural(s.folders, 'folder') : '', s.shortcuts ? plural(s.shortcuts, 'shortcut') : '', s.clips ? plural(s.clips, 'clip') : ''].filter(Boolean).join(', ') || 'nothing';
+    const left = ((App.tmp.dropTidy || {}).items || []).filter(x => x.state === 'undone' && x.why);  // what an Undo couldn't put back
     if (err) UI.toast('The tidy stopped: ' + err + ' What moved is on its list: Finish or Undo what moved in Settings › Independent › Drop-offs.', 'err', 12000);
-    else if (r && r.done && act === 'undo') UI.toast('Put back where ' + (s.undone === 1 ? 'it was' : 'they were') + ': ' + plural(s.undone, 'row') + '.', 'ok', 8000);
+    else if (r && r.done && act === 'undo') UI.toast('Put back where ' + (s.undone === 1 ? 'it was' : 'they were') + ': ' + plural(s.undone, 'row') + '.' + (left.length ? ' Not all of it: ' + left.slice(0, 3).map(x => x.label + ' (' + x.why + ')').join('; ') + (left.length > 3 ? '; and ' + (left.length - 3) + ' more' : '') + '.' : ''), left.length ? 'err' : 'ok', left.length ? 15000 : 8000);
     else if (r && r.done) UI.toast('Moved ' + what + (s.skipped ? '; ' + s.skipped + ' stayed (see How it looks)' : '') + '.', 'ok', 10000, s.undoable ? { label: 'Undo', run: () => Act.dropTidyUndo() } : null);
     else UI.toast('Stopped: ' + s.moved + ' of ' + s.total + ' moved. Finish or Undo what moved in Settings › Independent › Drop-offs.', '', 10000);
     UI.render();

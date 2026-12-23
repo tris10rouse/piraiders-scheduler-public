@@ -16,6 +16,7 @@
 var AI_API = 'https://api.anthropic.com/v1';
 var AI_API_VERSION = '2026-10-21';
 var PR_AI_KEY = 'PR_AI_KEY';
+var TRAIN_YEAR_MS_ = 210000;      // no new step of next year's training after this: Google stops a run at six minutes
 var AI_MAX_TOKENS = 20000;        // thinking counts toward it at high effort
 var AI_TEXT_MAX = 60000;          // characters of one file's text
 var AI_PDF_MAX = 20 * 1024 * 1024;
@@ -92,7 +93,7 @@ function apiAiRundown(p) {
     try {
       var got = aiFileContent_(f);
       if (!got) { notes.push(f.name + ': skipped (not a file Claude reads).'); return; }
-      parts.push({ type: 'text', text: 'FILE: ' + f.name + ' (' + f.kind + ')' + (got.text !== undefined ? ', as text:\n' + got.text : ', ' + got.label + ':') });
+      parts.push({ type: 'text', text: 'FILE: ' + Core.aiScrubNames([{ t: f.name }], students, keep).rows[0].t + ' (' + f.kind + ')' + (got.text !== undefined ? ', as text:\n' + got.text : ', ' + got.label + ':') });
       if (got.block) {
         var size = String(got.block.source.data).length;
         if (sent + size > AI_SEND_MAX) { parts.pop(); notes.push(f.name + ': skipped (the files together are too big to send; pick fewer).'); return; }
@@ -226,7 +227,7 @@ function apiAiAdCopy(p) {
     else {
       var t0 = ''; try { t0 = /wordprocessingml/.test(mime) || /\.docx$/i.test(fname) ? aiDocxText_(blob) : /^text\//.test(mime) || /\.(txt|eml)$/i.test(fname) ? blob.getDataAsString() : ''; } catch (e) { t0 = ''; }
       if (!t0) throw new Error('Use a Word .docx, a PDF or a text file, or paste the email.');
-      var s0 = scrub(aiCap_(t0)); hits += s0.hits; parts.push({ type: 'text', text: 'THE ATTACHMENT (' + fname + '):\n' + s0.rows[0].t }); label = 'a file';
+      var s0 = scrub(aiCap_(t0)); hits += s0.hits; parts.push({ type: 'text', text: 'THE ATTACHMENT (' + scrub(fname).rows[0].t + '):\n' + s0.rows[0].t }); label = 'a file';
     }
   } else {
     var t = String(p.text || '').replace(/\r\n?/g, '\n').trim();
@@ -428,7 +429,7 @@ function apiAiTrainDeck(p) {
 }
 /** Draft next year's training (2946–2948): Claude reads next year's copy of the plan (keys, never Leads) and this year's notes, and proposes
  * changes with TRAIN_YEAR_TOOLS; the server answers each tool use from a copy (Core.trainYearStep), at most TRAIN_YEAR_STEPS calls, and never
- * saves. Estimated over $3: { ask, dollars } until p.ok. → { cards, summary, steps, counts, model, seconds, cost, estimate }. One AI Log row per call. */
+ * saves. Changes already proposed are kept when a later call fails or time runs short (Google stops a run at six minutes). Estimated over $3: { ask, dollars } until p.ok. → { cards, summary, steps, counts, model, seconds, cost, estimate }. One AI Log row per call. */
 function apiAiTrainYear(p) {
   ownerOnly_(); p = p || {};
   var rd = aiReady_('trainYear', ['Training Sessions', 'Training Items', 'Scratch Pad']), M = aiTrainModel_(rd.db, rd.S), year = M.year;
@@ -447,20 +448,22 @@ function apiAiTrainYear(p) {
   text = scrub('Next school year: ' + year + '. The plan, copied from ' + (prev || 'this year') + ', with his notes:\n\n' + text);
   var est = Core.trainYearEstimate(text.length, rd.model);
   if (est.ask && !p.ok) return { ask: true, dollars: est.dollars };
-  var V = Core.trainYearCopy(plan), msgs = [{ role: 'user', content: [{ type: 'text', text: text }] }], cards = [], made = 0, cost = 0, secs = 0, steps = 0, summary = '';
+  var V = Core.trainYearCopy(plan), msgs = [{ role: 'user', content: [{ type: 'text', text: text }] }], cards = [], made = 0, cost = 0, secs = 0, steps = 0, summary = '', t0 = Date.now();
   while (steps < Core.TRAIN_YEAR_STEPS) {
+    if (steps && Date.now() - t0 > TRAIN_YEAR_MS_) { summary = 'Claude stopped after ' + steps + ' steps, out of time.'; break; }
     steps++;
     var body = { model: rd.model, max_tokens: 6000, system: [{ type: 'text', text: Core.TRAIN_YEAR_RULES, cache_control: { type: 'ephemeral' } }],
       tools: Core.TRAIN_YEAR_TOOLS, tool_choice: { type: 'auto' }, messages: msgs, output_config: { effort: rd.effort } };
     var now = dbNow_(), id = aiCallId_(now), r;
     try { r = aiFetch_('/messages', body, rd.key); }
-    catch (e) { aiLog_({ id: id, now: now, feature: 'trainYear', model: rd.model, seconds: 0, result: 'error', note: String(e.message || e) }); throw e; }
+    catch (e) { aiLog_({ id: id, now: now, feature: 'trainYear', model: rd.model, seconds: 0, result: 'error', note: String(e.message || e) }); if (!cards.length) throw e; summary = 'Claude stopped early: ' + (e.message || e); break; }
     var json = r.json || {}, usage = json.usage || {}, fail = '';
     if (r.code !== 200) fail = aiFriendly_(r);
     else if (json.stop_reason === 'refusal') fail = 'Claude declined to answer that.';
+    else if (json.stop_reason === 'max_tokens') fail = 'Claude ran out of room before it finished. Set Effort to Medium in Settings › General › AI (Claude) and try again.';
     aiLog_({ id: id, now: now, feature: 'trainYear', model: rd.model, seconds: r.secs, usage: usage, result: fail ? 'error' : 'ok', note: fail || 'step ' + steps + ', ' + rd.effort });
-    if (fail) throw new Error(fail);
     cost += Core.aiCost(usage, rd.model); secs += +r.secs || 0;
+    if (fail) { if (!cards.length) throw new Error(fail); summary = 'Claude stopped early: ' + fail; break; }
     var said = '', uses = [];
     (json.content || []).forEach(function (c) { if (c.type === 'text') said += c.text; if (c.type === 'tool_use') uses.push(c); });
     if (!uses.length || json.stop_reason !== 'tool_use') { summary = said; break; }

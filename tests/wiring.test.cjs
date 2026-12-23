@@ -23,6 +23,10 @@ test('every function a menu or trigger names exists', () => {
 test('no server function is defined twice, where the last file would win', () => {
   assert.deepEqual(defined.filter((n, i) => defined.indexOf(n) !== i), []);
 });
+test('no two parts of Core define the same function: they are glued into one, so the last would win for both', () => {
+  const names = read('src/core', /^\d.*\.js$/).flatMap(x => [...x.text.matchAll(/^  function (\w+)/gm)].map(m => m[1]));
+  assert.ok(names.length > 1000); assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), []);
+});
 test('every private server function the server calls exists', () => {
   const starter = new Set(['updaterInfo_']), locals = new Set([...all.matchAll(/\b(?:var|function) (\w+_)\b|, (\w+_) = /g)].map(m => m[1] || m[2]));
   assert.deepEqual(uses(server, /(?<![.\w$'"])([A-Za-z]\w*_)\(/g, n => has.has(n) || starter.has(n) || locals.has(n)), []);

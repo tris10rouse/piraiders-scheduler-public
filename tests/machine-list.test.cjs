@@ -93,3 +93,24 @@ test('a TriCaster’s list has the times of every game at its venue, and a video
   const db = sheet([['EF0001', 'EV9702', 'Intro', { ...plays('BD0012'), Name:'Intro final' }]]), r = list(db, 'BD0012', { drive:drive({ [sheet([['EF0001', 'EV9702', 'Intro']])['Event Files'][0]['Drive ID']]:{ mime:'video/mp4', name:'Intro final' } }) });
   assert.deepEqual(r.list.windows.map(w => w.eventKey), ['EV9701', 'EV9702'], 'tonight’s game has nothing on the TriCaster'); assert.deepEqual(r.list.files.map(f => [f.kind, f.tags.join(), f.eventKeys.join()]), [['video', 'ddr1', 'EV9702']]);
 });
+test('the TriCaster’s default players are settings: media on the default follows them, a player picked by hand stays', () => {
+  const db = sheet([['EF0001', 'EV9701', 'Intro', { ...plays('BD0012'), Name:'a.mp4' }], ['EF0002', 'EV9701', 'Runout', { ...plays('BD0012'), Name:'b.mp4' }], ['EF0003', 'EV9701', 'Wall', plays('BD0012')], ['EF0004', '', 'Logo', { Data:JSON.stringify({ 'piraiders.group':{ sport:'Football' }, 'piraiders.plays':['BD0012'] }) }]]);
+  const vids = Object.fromEntries(db['Event Files'].slice(0, 2).map(r => [r['Drive ID'], { mime:'video/mp4', name:r.Name }])), M = () => C.buildModel(db, { year:YEAR, now:'2026-10-09T10:00' }), item = l => C.byEventGame(M(), 'EV9701').items.find(x => x.label === l);
+  const tags = () => Object.fromEntries(list(db, 'BD0012', { drive:drive(vids) }).list.files.map(f => [f.suggestedFileName.split('.')[0], f.tags.at(-1)])), set = (k, v) => { db.Settings = db.Settings.filter(s => s.Setting !== k).concat({ Setting:k, Value:v }); };
+  const pick = (l, v) => { const p = C.byEventOutput(M(), 'EV9701', item(l).key, 'BD0012', v); assert.equal(p.ok, true); p.patch.forEach(x => { db['Event Files'].find(r => r['File Key'] === x.key).Data = x.Data; }); };
+  assert.deepEqual(item('Runout').auto, { BD0012:1 }); pick('Runout', 'ddr1'); assert.deepEqual(item('Runout').auto, {}, 'the default’s own player, picked by hand');
+  set(C.mediaPlayerSetting('video', 'BD0012'), 'DDR 2'); set(C.mediaPlayerSetting('picture', 'BD0012'), 'GFX 2'); set(C.mediaPlayerSetting('video', 'BD0099'), 'GFX 1');
+  assert.deepEqual(tags(), { Intro:'ddr2', Runout:'ddr1', Wall:'gfx2', Logo:'gfx2' });
+  assert.deepEqual([C.byEventRules(M())[0].outputs, C.byEventRules(M())[0].auto], [{ BD0012:'gfx2' }, { BD0012:1 }]);
+  pick('Runout', 'default'); assert.equal(tags().Runout, 'ddr2'); assert.deepEqual(JSON.parse(db['Event Files'][1].Data), { 'piraiders.plays':['BD0012'] });
+  set(C.mediaPlayerSetting('video', 'BD0012'), 'nonsense'); assert.equal(tags().Intro, 'ddr1');
+});
+test('another player for a group’s media on one game keeps it on its systems there, and the other games as they were', () => {
+  for (const [kept, on, v, want] of [[undefined, ['BD0012'], 'gfx2', 'gfx2'], [undefined, ['BD0012'], 'gfx1', 'gfx1'], ['gfx2', ['BD0012'], 'default', 'gfx1'], [undefined, ['BD0010', 'BD0012'], 'ddr2', 'ddr2']]) {
+    const db = sheet([['EF0001', '', 'Logo', { Data:JSON.stringify({ 'piraiders.group':{ sport:'Football' }, 'piraiders.plays':on, ...(kept ? { 'piraiders.outputs':{ BD0012:kept } } : {}) }) }]]), M = () => C.buildModel(db, { year:YEAR, now:'2026-10-09T10:00' }), item = () => C.byEventGame(M(), 'EV9701').items.find(x => x.label === 'Logo');
+    const plan = C.byEventOutput(M(), 'EV9701', item().key, 'BD0012', v); assert.equal(plan.own, true);
+    plan.add.forEach((a, i) => db['Event Files'].push(C.byEventNewRow({ key:'EF900' + i, year:YEAR, event:'EV9701', kind:'Board', name:a.from.Name, link:a.from.Link, driveId:a.from['Drive ID'], now:'2026-10-09T10:00', from:a.from, data:a.data })));
+    assert.deepEqual([item().on, item().outputs, !!item().rule], [on, { BD0012:want }, false]);
+    assert.deepEqual(list(db).list.files.map(f => [f.eventKeys.join(), f.tags.at(-1)]).sort(), [['EV9701', want], ['EV9702', kept || 'gfx1']]);
+  }
+});

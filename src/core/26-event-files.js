@@ -1191,18 +1191,25 @@
   /* ---- Q-108 (docs/engine/EVENT_CATALOG_3.md): which of an NDI Playback Engine's three outputs a piece of media plays on. Kept per system in the
    * row's Data under MEDIA_OUTPUTS_KEY ({ <system key>: 2 or 3 }); nothing kept is Output 1, so media from before plays where it did. */
   var MEDIA_OUTPUTS_KEY = 'piraiders.outputs', MEDIA_OUTPUTS = [1, 2, 3];
-  /* A Switcher (the TriCaster) has players instead, kept in the same place as a word ({ <system key>: 'gfx1' }). Nothing kept: a video is on
-   * DDR 1, anything else on GFX 1. Its courier adds the media there (docs/engine/courier/machine-list.md, O7). */
+  /* A Switcher (the TriCaster) has players instead, kept in the same place as a word ({ <system key>: 'gfx1' }). Nothing kept: the
+   * row's own default (two settings, changed in Playback Systems), which starts as DDR 1 for a video and GFX 1 for anything else. Its courier adds the media there (docs/engine/courier/machine-list.md, O7). */
   var MEDIA_PLAYERS = ['ddr1', 'ddr2', 'gfx1', 'gfx2'], MEDIA_PLAYER_NAMES = { ddr1: 'DDR 1', ddr2: 'DDR 2', gfx1: 'GFX 1', gfx2: 'GFX 2' };
   /** What a piece can play on at a system: an Engine's outputs, a Switcher's players, or [] (nothing to pick). */
   function mediaOutChoices(b) { var k = b ? boardKindOf(b.kind) : ''; return k === ENGINE_SYSTEM_KIND ? MEDIA_OUTPUTS : k === 'Switcher' ? MEDIA_PLAYERS : []; }
   function mediaOutName(v) { return MEDIA_PLAYER_NAMES[v] || 'Output ' + v; }
-  function mediaPlayerDefault(kind) { return kind === 'video' ? 'ddr1' : 'gfx1'; }
-  /** The player a piece is on at a Switcher: the first one kept on its rows, else its kind's. */
-  function mediaPlayer(files, sys, kind) {
-    var L = (files || []).map(function (f) { return MEDIA_PLAYERS.indexOf(mediaOutputsKept(f.row && f.row.Data)[str(sys)]); }).filter(function (i) { return i >= 0; });
-    return L.length ? MEDIA_PLAYERS[Math.min.apply(null, L)] : mediaPlayerDefault(kind);
+  var MEDIA_PLAYER_SETTINGS = { video: 'Player For Videos: ', picture: 'Player For Pictures: ' };
+  function mediaPlayerSetting(kind, sys) { return MEDIA_PLAYER_SETTINGS[kind === 'video' ? 'video' : 'picture'] + str(sys); }
+  /** A Switcher's default player for a kind of media: its setting (the name he sees, 'GFX 2'), else DDR 1 or GFX 1. */
+  function mediaPlayerDefault(S, sys, kind) {
+    var v = str((S || {})[mediaPlayerSetting(kind, sys)]).toLowerCase().replace(/\s+/g, '');
+    return MEDIA_PLAYERS.indexOf(v) >= 0 ? v : kind === 'video' ? 'ddr1' : 'gfx1';
   }
+  /** The player he picked for a piece at a Switcher (the first one kept on its rows), or '' (it follows the default). */
+  function mediaPlayerPicked(files, sys) {
+    var L = (files || []).map(function (f) { return MEDIA_PLAYERS.indexOf(mediaOutputsKept(f.row && f.row.Data)[str(sys)]); }).filter(function (i) { return i >= 0; });
+    return L.length ? MEDIA_PLAYERS[Math.min.apply(null, L)] : '';
+  }
+  function mediaPlayer(M, files, sys, kind) { return mediaPlayerPicked(files, sys) || mediaPlayerDefault(M.settings, sys, kind); }
   function mediaOutputsKept(data) {
     var v = boardDataObj(data)[MEDIA_OUTPUTS_KEY], out = Object.create(null); if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
     Object.keys(v).forEach(function (k) { if (MEDIA_OUTPUTS.indexOf(v[k]) >= 0 || MEDIA_PLAYERS.indexOf(v[k]) >= 0) out[k] = v[k]; });
@@ -1214,16 +1221,21 @@
     var L = (files || []).map(function (f) { return mediaOutputsKept(f.row && f.row.Data)[str(sys)]; }).filter(function (n) { return MEDIA_OUTPUTS.indexOf(n) >= 0; });
     return L.length ? Math.min.apply(null, L) : 1;
   }
-  /** A row's Data with its output on one system (every other key kept). Output 1 keeps nothing. */
+  /** A row's Data with its output on one system (every other key kept). Output 1 and 'default' keep nothing. */
   function mediaOutputData(data, sys, n) {
     var o = boardDataObj(data), v = mediaOutputsKept(data);
-    if (n === 1) delete v[str(sys)]; else v[str(sys)] = n;
+    if (n === 1 || n === 'default') delete v[str(sys)]; else v[str(sys)] = n;
     if (Object.keys(v).length) o[MEDIA_OUTPUTS_KEY] = Object.assign({}, v); else delete o[MEDIA_OUTPUTS_KEY];
     return Object.keys(o).length ? JSON.stringify(o) : '';
   }
   /** { <NDI Playback Engine system>: 1, 2 or 3, <Switcher>: its player } of the systems a piece plays on (keys: mediaPlaysOn's). */
   function mediaOutputsOn(M, files, keys, kind) {
-    var out = {}; (keys || []).forEach(function (k) { var s = M.boardByKey ? M.boardByKey[k] : null; var c = mediaOutChoices(s); if (c.length) out[k] = c === MEDIA_PLAYERS ? mediaPlayer(files, k, kind) : mediaOutput(files, k); });
+    var out = {}; (keys || []).forEach(function (k) { var s = M.boardByKey ? M.boardByKey[k] : null; var c = mediaOutChoices(s); if (c.length) out[k] = c === MEDIA_PLAYERS ? mediaPlayer(M, files, k, kind) : mediaOutput(files, k); });
+    return out;
+  }
+  /** { <Switcher>: 1 } of the systems where a piece follows the default player. */
+  function mediaOutputsAuto(M, files, keys) {
+    var out = {}; (keys || []).forEach(function (k) { if (mediaOutChoices(M.boardByKey ? M.boardByKey[k] : null) === MEDIA_PLAYERS && !mediaPlayerPicked(files, k)) out[k] = 1; });
     return out;
   }
   /** Football (his rule, 2026-12-21): a picture plays on Daktronics first, on an NDI engine only for a scoreboard no Daktronics loads. The default
@@ -1342,7 +1354,7 @@
   /** One piece of media on one game, for the screen: { key (its button's key), label, kind, on (system keys), picked, keys (its rows) }. */
   function byEventItem(M, ev, b) {
     var p = mediaPlaysOn(M, ev, b);
-    return { key: b.key, id: byEventMediaId(b), ids: byEventIds(b), label: str(b.label), kind: p.kind, on: p.keys, outputs: mediaOutputsOn(M, b.files, p.keys, p.kind), picked: p.picked, keys: b.keys.slice(), n: b.files.length };
+    return { key: b.key, id: byEventMediaId(b), ids: byEventIds(b), label: str(b.label), kind: p.kind, on: p.keys, outputs: mediaOutputsOn(M, b.files, p.keys, p.kind), auto: mediaOutputsAuto(M, b.files, p.keys), picked: p.picked, keys: b.keys.slice(), n: b.files.length };
   }
   /** The games By event shows: this school year's games and events (crew, independent filming and Unstaffed; not cancelled, never a JV, away
    * or neutral-site game) at a place with playback systems, by date. o.past: include games before today. → [{ key, date, name, past, sport,
@@ -1632,17 +1644,17 @@
     var G = byEventGame(M, evKey), here = G ? G.items.filter(function (x) { return x.key === str(itemKey); })[0] : null, out = { ok: false, msg: '', add: [], patch: [], label: here ? here.label : '' };
     n = mediaOutPick(M, sys, n);
     if (!here || !Object.prototype.hasOwnProperty.call(here.outputs, str(sys)) || n === null) { out.msg = 'It isn’t on that playback system.'; return out; }
-    if (here.outputs[str(sys)] === n) { out.ok = true; return out; }
+    if (here.outputs[str(sys)] === n && !here.auto[str(sys)]) { out.ok = true; return out; }  // on the default, the same player picked by hand is kept
     if (here.rule) {
-      byEventRuleOwn(G, here, null, out); out.own = out.ok;
+      byEventRuleOwn(G, here, here.picked ? here.on : null, out); out.own = out.ok;  // put on systems by hand: the copy stays on them (a Switcher is never a default one)
       out.add.forEach(function (a) { a.data = mediaOutputData(a.data, sys, n); });
       return out;
     }
     out.ok = true; out.patch = byEventOutputPatch(M, here.keys, sys, n);
     return out;
   }
-  /** A pick as the page sends it → the system's own choice, or null. */
-  function mediaOutPick(M, sys, n) { var c = mediaOutChoices(M.boardByKey ? M.boardByKey[str(sys)] : null), i = c.map(String).indexOf(String(n)); return i < 0 ? null : c[i]; }
+  /** A pick as the page sends it → the system's own choice ('default' on a Switcher), or null. */
+  function mediaOutPick(M, sys, n) { var c = mediaOutChoices(M.boardByKey ? M.boardByKey[str(sys)] : null), i; if (c === MEDIA_PLAYERS && n === 'default') return n; i = c.map(String).indexOf(String(n)); return i < 0 ? null : c[i]; }
   function byEventOutputPatch(M, keys, sys, n) {
     return (M.db['Event Files'] || []).filter(function (r) { return keys.indexOf(str(r['File Key'])) >= 0; })
       .map(function (r) { return { key: str(r['File Key']), Data: mediaOutputData(r.Data, sys, n), was: str(r.Data) }; })
@@ -1960,7 +1972,7 @@
   function byEventRules(M) {
     var rules = byEventRuleList(M), evs = byEventPool(M).filter(function (ev) { return ev.date >= dayOf(M.now); });
     // Q-150 review (#22): a game where a narrower rule with its name (or its piece) plays instead isn't counted (boardRuleTake's decision)
-    var plays = {}, outs = {};
+    var plays = {}, outs = {}, autos = {};
     // Q-150 review 3 (#22): nor one where the game's own media has its name (another piece): the courier and the Engine say 'own' there.
     // Finish 2 of #22: asked per playback system as the Board line, the courier lists and the Engine decide (byEventItemPlays): a game where
     // the rule plays on any of its systems counts, one where every system leaves it off doesn't
@@ -1968,12 +1980,12 @@
       var P = byEventItemPlays(M, ev, rules);
       P.items.forEach(function (it) { if (!it.rule || !P.plays(it)) return;
         plays[it.rule.id] = (plays[it.rule.id] || 0) + 1;
-        P.on(it).forEach(function (k) { if (it.outputs[k]) (outs[it.rule.id] = outs[it.rule.id] || {})[k] = it.outputs[k]; });  // Q-108
+        P.on(it).forEach(function (k) { if (it.outputs[k]) (outs[it.rule.id] = outs[it.rule.id] || {})[k] = it.outputs[k]; if (it.auto[k]) (autos[it.rule.id] = autos[it.rule.id] || {})[k] = 1; });  // Q-108
       });
     });
     return rules.map(function (x) {
       var n = plays[x.id] || 0;
-      return { id: x.id, label: x.label, kind: x.kind, group: x.group, games: n, outputs: outs[x.id] || {}, keys: x.rows.map(function (r) { return str(r['File Key']); }) };
+      return { id: x.id, label: x.label, kind: x.kind, group: x.group, games: n, outputs: outs[x.id] || {}, auto: autos[x.id] || {}, keys: x.rows.map(function (r) { return str(r['File Key']); }) };
     });
   }
   /** Q-106 (his Dec 11 choice: a tick list at year start): this school year's group media for Start the next school year, each with its

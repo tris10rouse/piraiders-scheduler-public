@@ -725,21 +725,24 @@ function dropTidyUndoStep_(j, year) {
     if (trashed.indexOf(String(S[key] || '')) >= 0) { var lk = dbLock_(); try { var sd = dbRead_(['Settings']); dbSetting_(sd, key, ''); dbWrite_(sd, ['Settings']); } finally { lk.releaseLock(); } }
     return dropTidyView_(year, { tidy: j, done: true });
   }
-  if (it.state !== 'undoing') { it.state = 'undoing'; dropTidyWrite_(j); }  // BEFORE moving back
+  if (it.state !== 'undoing') { it.state = 'undoing'; it.why = ''; dropTidyWrite_(j); }  // BEFORE moving back
   var from = dropTidyFolder_(it.from);
   if (Core.dropTidyClips(it)) {
     var ids = (it.moved || []).concat(it.files || []).filter(function (v, i, a) { return a.indexOf(v) === i; });
+    var stuck = 0;
     for (var i = 0; i < ids.length; i++) {
       if (Date.now() > stopAt) return { tidy: j, more: true };
       var f = null; try { f = DriveApp.getFileById(ids[i]); } catch (e) { f = null; }
-      if (f && from && dropTidyParents_(f).indexOf(it.dest) >= 0) { try { f.moveTo(from); } catch (e) { /* stays: said below */ } }
+      if (f && dropTidyParents_(f).indexOf(it.dest) >= 0) { if (!from) stuck++; else try { f.moveTo(from); } catch (e) { stuck++; } }
     }
+    if (stuck) it.why = Core.plural(stuck, 'clip') + (from ? ' Drive wouldn’t move back' : ' stayed: the folder they came from is gone');
   } else if (it.shortcut || (it.kind === 'file' && it.dest && dropTidyFolder_(it.dest) && dropTidyShortcut_(dropTidyFolder_(it.dest), it.id))) {
     var sid = it.shortcut || String(dropTidyShortcut_(dropTidyFolder_(it.dest), it.id).getId());  // bug-check: one a stopped step made
     try { var s = DriveApp.getFileById(sid); if (!importsTrashed_(s)) s.setTrashed(true); } catch (e) { /* gone already */ }
   } else {
     var obj = dropTidyObj_(it), ps0 = obj ? dropTidyParents_(obj) : [];
     if (obj && from && ps0.indexOf(it.dest) >= 0) { try { obj.moveTo(from); } catch (e) { it.why = 'Drive wouldn’t move it back'; } }
+    else if (obj && !from && ps0.indexOf(it.dest) >= 0) it.why = 'the folder it came from is gone: left where it is';
     else if (obj && ps0.indexOf(it.from) < 0) it.why = 'moved by hand since: left where it is';  // bug-check: already home (a stopped Undo) says nothing
     if (obj && it.oldName) { try { obj.setName(it.oldName); } catch (e) { /* keeps the app's name */ } }
   }

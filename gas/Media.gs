@@ -1016,7 +1016,7 @@ function logoFindRun_(rd, key, run, now, year, viewYear, o) {
   var opt = mode === 'hunt' ? { hunt: c0, keep: function (v, pic, a) { return v.s === 'linked' && a.img !== c0.img && Math.min(pic.size.w, pic.size.h) > Math.min(c0.w, c0.h); } }
     : mode === 'refresh' ? { keep: function (v, pic, a) { return (v.s === 'linked' || v.s === 'low') && !Core.logoSamePic(c0, { img: a.img, size: pic.size, bytes: pic.bytes.length }); } } : {};
   var r = logoFindOne_(rd, rd.S, s, run, now, opt), view = null;
-  var lock = dbLock_();
+  var lock = dbLock_(60000);  // the search is paid for: wait for a busy Sheet
   try {
     var db = dbReadAll_(), row = (db.Schools || []).filter(function (x) { return String(x['School Key']) === s.key; })[0];
     var cur = row ? Core.schoolList({ Schools: [row] })[0] : null, got = { verdict: r.verdict, how: r.how, img: r.answer.img, page: r.answer.page, kind: r.answer.kind, size: r.size, bytes: r.bytes, file: r.file, run: run, now: now, year: year };
@@ -1042,9 +1042,9 @@ function logoFindAuto_() {
   var due = newOnes.map(function (x) { return { key: x.key, mode: 'new' }; })
     .concat(Core.logoHuntDue({ schools: list }, now0).map(function (x) { return { key: x.key, mode: 'hunt' }; }))
     .concat(Core.logoRefreshDue({ schools: list }, year).map(function (x) { return { key: x.key, mode: 'refresh' }; })).slice(0, LOGO_NIGHT_MAX);
-  var t0 = Date.now(), run = 'LFN' + day.replace(/-/g, ''), n = 0, capped = false;
+  var t0 = Date.now(), run = 'LFN' + day.replace(/-/g, ''), n = 0, capped = false, failed = 0;
   for (var i = 0; i < due.length && Date.now() - t0 < LOGO_NIGHT_MS; i++) {
-    var r; try { r = logoFindRun_(rd, due[i].key, run, dbNow_(), year, '', { night: true, mode: due[i].mode }); } catch (e) { console.warn('Logo finder: ' + e.message); break; }
+    var r; try { r = logoFindRun_(rd, due[i].key, run, dbNow_(), year, '', { night: true, mode: due[i].mode }); } catch (e) { console.warn('Logo finder: ' + e.message); if (++failed >= 3) break; continue; }  // one school that always fails never keeps the rest waiting night after night
     if (r.capped) { capped = true; break; }
     if (r.s) n++;
   }

@@ -7,7 +7,7 @@ const plays = (...k) => ({ Data:JSON.stringify({ 'piraiders.plays':k }) });
 function sheet(files, o = {}) {
   const db = base(), ev = k => db.Events.find(e => e['Event Key'] === k), sys = (key, name, kind, more) => ({ ...C.boardRow({ key, name, kind, venue:'Test Stadium' }), ...more });
   db.Boards = [sys('BD0001', 'Video board', 'Board'), sys('BD0010', 'Daktronics', 'Daktronics Playback', { Serves:'BD0001' }), sys('BD0012', 'TriCaster', 'Switcher', o.tri), sys('BD0013', '3Play', 'Replay')];
-  db['Board Buttons'] = [];
+  db['Board Buttons'] = []; db.Events = db.Events.filter(e => e['Event Key'] !== 'EV9705');
   [['EV9701', '2026-10-09'], ['EV9702', '2026-10-14'], ['EV9704', '2026-10-30']].forEach(([k, d]) => Object.assign(ev(k), { 'Event Date':d, 'Event Start':'19:00', 'Event End':'22:00', Venue:'Test Stadium', Board:'', 'Event Type':'Football' }));
   db['Event Files'] = files.map(([key, event, label, more]) => ({ ...fileRow(key, event, label, { Button:label, Kind:'Board' }), ...more }));
   if (o.db) o.db(db);
@@ -17,29 +17,29 @@ const drive = (over = {}) => id => ({ mime:'image/png', name:'x.png', path:'Even
 const list = (db, key = 'BD0012', o = {}) => { const ms = o.ms || MS; return C.courierBoardList(C.buildModel(db, { year:YEAR, now:localOf(ms).slice(0, 16) }), key, { localOf, nowMs:ms, listSequence:1, drive:o.drive || drive(), colours:null, versions:{}, journal:null }); };
 const names = r => r.list.files.map(f => [f.fileKey, f.suggestedFileName, f.eventKeys.join()]);
 
-test('a TriCaster’s own list has only what was put on it for the coming week', () => {
+test('a TriCaster’s own list has only what was put on it, for every game left this season', () => {
   const db = sheet([['EF0001', 'EV9701', 'Intro', plays('BD0012')], ['EF0002', 'EV9701', 'Sponsor wall'], ['EF0003', 'EV9702', 'Lineup', plays('BD0010', 'BD0012')], ['EF0004', 'EV9704', 'Later', plays('BD0012')], ['EF0005', 'EV9701', 'Off', plays()]]);
-  const r = list(db); assert.deepEqual(names(r), [['EF0001', 'Intro.png', 'EV9701'], ['EF0003', 'Lineup.png', 'EV9702']]);
-  assert.equal(r.list.contractVersion, 'piraiders-board-list/1'); assert.deepEqual([r.list.boardKey, r.list.boardName], ['BD0012', 'TriCaster']); assert.deepEqual(r.list.windows.map(w => w.eventKey), ['EV9701', 'EV9702']);
+  const r = list(db); assert.deepEqual(names(r), [['EF0001', 'Intro.png', 'EV9701'], ['EF0003', 'Lineup.png', 'EV9702'], ['EF0004', 'Later.png', 'EV9704']]);
+  assert.equal(r.list.contractVersion, 'piraiders-board-list/1'); assert.deepEqual([r.list.boardKey, r.list.boardName], ['BD0012', 'TriCaster']); assert.deepEqual(r.list.windows.map(w => w.eventKey), ['EV9701', 'EV9702', 'EV9704']);
   assert.deepEqual(r.fresh, [], 'no Daktronics button to make'); assert.ok(r.list.files.every(f => f.button === null && f.teamCode === null));
   assert.deepEqual(names(list(db, 'BD0013')), [], 'nothing on the 3Play');
   assert.deepEqual(names(list(db, 'BD0001')).map(x => x[0]).sort(), ['EF0002', 'EF0003'], 'the scoreboard’s list as before'); assert.equal(list(db, 'BD0010').list, null, 'a Daktronics machine has no list of its own');
 });
-test('several pictures are numbered files, a group’s media is one file for its games, and the earlier game’s file keeps a shared name', () => {
+test('several pictures are numbered files, a group’s media is one file for its games, and another game’s media with a shared name has its day', () => {
   const db = sheet([['EF0001', 'EV9701', 'Seniors', plays('BD0012')], ['EF0002', 'EV9701', 'Seniors', plays('BD0012')], ['EF0003', 'EV9701', 'Runout', plays('BD0012')], ['EF0004', 'EV9702', 'Runout', plays('BD0012')],
     ['EF0005', '', 'Logo', { Data:JSON.stringify({ 'piraiders.group':{ sport:'Football' }, 'piraiders.plays':['BD0012'] }) }]]), r = list(db);
-  assert.deepEqual(names(r).sort(), [['EF0001', 'Seniors 1.png', 'EV9701'], ['EF0002', 'Seniors 2.png', 'EV9701'], ['EF0003', 'Runout.png', 'EV9701'], ['EF0005', 'Logo.png', 'EV9701,EV9702']]);
-  assert.deepEqual(r.left, [{ fileKey:'EF0004', why:'another game’s file has this name and goes first' }]);
-  assert.deepEqual(names(list(db, 'BD0012', { ms:Date.parse('2026-10-10T04:00:00Z') })).sort(), [['EF0004', 'Runout.png', 'EV9702'], ['EF0005', 'Logo.png', 'EV9702']], 'after the first game');
+  assert.deepEqual(names(r).sort(), [['EF0001', 'Seniors 1.png', 'EV9701'], ['EF0002', 'Seniors 2.png', 'EV9701'], ['EF0003', 'Runout.png', 'EV9701'], ['EF0004', 'Runout Oct 14.png', 'EV9702'], ['EF0005', 'Logo.png', 'EV9701,EV9702,EV9704']]);
+  assert.deepEqual(r.left, []);
+  assert.deepEqual(names(list(db, 'BD0012', { ms:Date.parse('2026-10-10T04:00:00Z') })).sort(), [['EF0004', 'Runout Oct 14.png', 'EV9702'], ['EF0005', 'Logo.png', 'EV9702,EV9704']], 'after the first game, under the same names');
 });
 test('two games’ sets under one name are never mixed, sets are numbered as a person counts, and the narrower group keeps a name', () => {
   const set = (ev, from, n, more) => Array.from({ length:n }, (_, i) => ['EF' + (from + i), ev, 'Seniors', { ...plays('BD0012'), Name:'Slide ' + (i + 1) + '.png', ...more }]);
-  const a = sheet([...set('EV9701', 1000, 2), ...set('EV9702', 2000, 3)]); assert.deepEqual(names(list(a)).map(x => x[0]), ['EF1000', 'EF1001']);
+  const a = sheet([...set('EV9701', 1000, 2), ...set('EV9702', 2000, 3)]); assert.deepEqual(names(list(a)).map(x => x.slice(0, 2).join(' ')), ['EF1000 Seniors 1.png', 'EF1001 Seniors 2.png', 'EF2000 Seniors Oct 14 1.png', 'EF2001 Seniors Oct 14 2.png', 'EF2002 Seniors Oct 14 3.png']);
   assert.deepEqual(names(list(a, 'BD0012', { ms:Date.parse('2026-10-10T04:00:00Z') })).map(x => x[0]), ['EF2000', 'EF2001', 'EF2002'], 'after the first game');
   assert.deepEqual(names(list(sheet(set('EV9701', 1000, 11)))).find(x => x[0] === 'EF1010')[1], 'Seniors 11.png');
   const same = sheet([...set('EV9701', 1000, 2), ...set('EV9702', 2000, 2)]); same['Event Files'].forEach(r => { r['Drive ID'] = 'DRV_' + r.Name[6]; }); assert.equal(names(list(same)).length, 4, 'the same files on both games');
   const g = (key, group) => [key, '', 'Hype', { Data:JSON.stringify({ 'piraiders.group':group, 'piraiders.plays':['BD0012'] }) }];
-  assert.deepEqual(names(list(sheet([g('EF0001', { sport:'Football' }), g('EF0002', { sport:'Football', venue:'Test Stadium' })]))), [['EF0002', 'Hype.png', 'EV9701,EV9702']]);
+  assert.deepEqual(names(list(sheet([g('EF0001', { sport:'Football' }), g('EF0002', { sport:'Football', venue:'Test Stadium' })]))), [['EF0002', 'Hype.png', 'EV9701,EV9702,EV9704']]);
 });
 test('a game set to play on the TriCaster sends it what is on no other system by choice; a file it can’t copy is named', () => {
   const pin = db => { db.Events.find(e => e['Event Key'] === 'EV9701').Board = 'BD0012'; };
@@ -91,7 +91,7 @@ test('each piece on the TriCaster has a player, picked per game or per group, an
 });
 test('a TriCaster’s list has the times of every game at its venue, and a video with a plain name is on DDR 1', () => {
   const db = sheet([['EF0001', 'EV9702', 'Intro', { ...plays('BD0012'), Name:'Intro final' }]]), r = list(db, 'BD0012', { drive:drive({ [sheet([['EF0001', 'EV9702', 'Intro']])['Event Files'][0]['Drive ID']]:{ mime:'video/mp4', name:'Intro final' } }) });
-  assert.deepEqual(r.list.windows.map(w => w.eventKey), ['EV9701', 'EV9702'], 'tonight’s game has nothing on the TriCaster'); assert.deepEqual(r.list.files.map(f => [f.kind, f.tags.join(), f.eventKeys.join()]), [['video', 'ddr1', 'EV9702']]);
+  assert.deepEqual(r.list.windows.map(w => w.eventKey), ['EV9701', 'EV9702', 'EV9704'], 'tonight’s game has nothing on the TriCaster'); assert.deepEqual(r.list.files.map(f => [f.kind, f.tags.join(), f.eventKeys.join()]), [['video', 'ddr1', 'EV9702']]);
 });
 test('the TriCaster’s default players are settings: media on the default follows them, a player picked by hand stays', () => {
   const db = sheet([['EF0001', 'EV9701', 'Intro', { ...plays('BD0012'), Name:'a.mp4' }], ['EF0002', 'EV9701', 'Runout', { ...plays('BD0012'), Name:'b.mp4' }], ['EF0003', 'EV9701', 'Wall', plays('BD0012')], ['EF0004', '', 'Logo', { Data:JSON.stringify({ 'piraiders.group':{ sport:'Football' }, 'piraiders.plays':['BD0012'] }) }]]);
@@ -111,6 +111,45 @@ test('another player for a group’s media on one game keeps it on its systems t
     const plan = C.byEventOutput(M(), 'EV9701', item().key, 'BD0012', v); assert.equal(plan.own, true);
     plan.add.forEach((a, i) => db['Event Files'].push(C.byEventNewRow({ key:'EF900' + i, year:YEAR, event:'EV9701', kind:'Board', name:a.from.Name, link:a.from.Link, driveId:a.from['Drive ID'], now:'2026-10-09T10:00', from:a.from, data:a.data })));
     assert.deepEqual([item().on, item().outputs, !!item().rule], [on, { BD0012:want }, false]);
-    assert.deepEqual(list(db).list.files.map(f => [f.eventKeys.join(), f.tags.at(-1)]).sort(), [['EV9701', want], ['EV9702', kept || 'gfx1']]);
+    assert.deepEqual(list(db).list.files.map(f => [f.eventKeys.join(), f.tags.at(-1)]).sort(), [['EV9701', want], ['EV9702,EV9704', kept || 'gfx1']]);
   }
+});
+test('the whole season is listed inside what an installed courier takes: 50 games, and a later game’s file with none yet', () => {
+  const db = sheet([]), e0 = db.Events.find(e => e['Event Key'] === 'EV9701'); db['Event Files'] = [];
+  for (let i = 0; i < 70; i++) {
+    const day = new Date(Date.UTC(2026, 9, 10 + i)).toISOString().slice(0, 10), k = 'EV' + (5000 + i); db.Events.push({ ...e0, 'Event Key':k, 'Event Date':day });
+    db['Event Files'].push({ ...fileRow('EF' + (5000 + i), k, 'Ad ' + i, { Button:'Ad ' + i, Kind:'Board' }), ...plays('BD0010', 'BD0012') });
+  }
+  const asked = {}, d = drive(), r = list(db, 'BD0012', { drive:(id, later) => { asked[id] = later; return d(id); } });
+  assert.equal(r.list.files.length, 70); assert.equal(r.list.windows.length, 50); assert.deepEqual([r.list.files[0].eventKeys, r.list.files[69].eventKeys], [['EV5000'], []]);
+  const bytes = C.engineUtf8(C.engineJson(r.list)); assert.equal(C.courierListRead(bytes, { folder:'BD0012' }).result, 'applied');
+  assert.deepEqual([Object.values(asked).filter(x => !x).length, asked[db['Event Files'][69]['Drive ID']]], [7, true], 'only the coming week is looked at on every run');
+  const board = list(db, 'BD0001'); assert.equal(board.list.files.length, 70); assert.equal(board.fresh.length, 7, 'buttons to make: the coming week’s');
+  const wait = list(db, 'BD0012', { drive:(id, later) => later ? { why:'x', later:true } : d(id) }); assert.equal(wait.list.files.length, 7); assert.deepEqual(wait.left, [], 'a file waiting to be looked at is nothing to fix');
+});
+test('over the size of a list, the latest games’ files wait', () => {
+  const long = 'a folder with quite a long name to fill the list up/'.repeat(7), db = sheet(Array.from({ length:1700 }, (_, i) => ['EF' + (3000 + i), i < 5 ? 'EV9701' : 'EV9704', 'Ad ' + i, plays('BD0012')]));
+  const r = list(db, 'BD0012', { drive:id => ({ ...drive()(id), path:long + id + '.png' }) }); assert.ok(C.engineUtf8(C.engineJson(r.list)).length <= 1048576);
+  const many = sheet(Array.from({ length:900 }, (_, i) => ['EF' + (3000 + i), '', 'Ad ' + i, { Data:JSON.stringify({ 'piraiders.group':{ sport:'Football' }, 'piraiders.plays':['BD0012'] }) }])), e0 = many.Events.find(e => e['Event Key'] === 'EV9701');
+  for (let i = 0; i < 60; i++) many.Events.push({ ...e0, 'Event Key':'EV' + (5000 + i), 'Event Date':new Date(Date.UTC(2026, 9, 10 + i)).toISOString().slice(0, 10) });
+  const g = list(many), size = C.engineUtf8(C.engineJson(g.list)).length; assert.ok(size <= 1048576 && size > 900000, 'files for 50 games each: ' + size);
+  assert.ok(r.list.files.length > 1000 && r.list.files.length < 1700); assert.equal(r.list.files.filter(f => f.eventKeys[0] === 'EV9701').length, 5); assert.match(r.left.at(-1).why, /list is full/);
+});
+test('two games on one day with different media of one name are told apart by the time', () => {
+  const db = sheet([['EF0001', 'EV9701', 'Runout', plays('BD0012')], ['EF0002', 'EV9702', 'Runout', plays('BD0012')], ['EF0003', 'EV9704', 'Runout', plays('BD0012')]]);
+  Object.assign(db.Events.find(e => e['Event Key'] === 'EV9702'), { 'Event Start':'14:00', 'Event End':'16:00' }); db.Events.find(e => e['Event Key'] === 'EV9704')['Event Date'] = '2026-10-14';
+  assert.deepEqual(names(list(db)).map(x => x[1]), ['Runout.png', 'Runout Oct 14.png', 'Runout Oct 14 7pm.png']);
+});
+test('this week’s files taking long never keeps later games’ from being looked at', () => {
+  const w = world({ drive:true }), pi = w.folder('PiRaiders'), ids = Array.from({ length:8 }, (_, i) => pi.createFile(i + '.png', 'x', 'image/png').getId());
+  const look = w.gas.feedBoardsDrive_(pi.id, {}, {}, 0); assert.deepEqual(ids.map(id => !!look(id, true).later), [false, false, false, false, false, true, true, true]);
+});
+test('later games’ files are looked at in Drive now and then, never past the time a run has for them; a busy Drive keeps them listed', () => {
+  const w = world({ drive:true }), pi = w.folder('PiRaiders'), f = pi.createFile('a.png', 'x', 'image/png'), id = f.getId(), known = {}, real = w.gas.Drive.Files.get; let asks = 0, broken = '';
+  w.gas.Drive.Files.get = (...a) => { asks++; if (broken) throw new Error(broken); return real(...a); };
+  const look = (later, stopAt = Infinity) => clone(w.gas.feedBoardsDrive_(pi.id, {}, known, stopAt)(id, later));
+  assert.equal(look(true).path, 'a.png'); assert.equal(asks, 1);
+  assert.deepEqual([look(true).path, asks], ['a.png', 1], 'remembered'); assert.deepEqual([look(false).path, asks], ['a.png', 2], 'a game this week: always looked at');
+  known[id].at -= 7 * 3600000; broken = 'Rate limit exceeded'; assert.equal(look(true).path, 'a.png');
+  broken = 'File not found: x'; assert.match(look(true).why, /can’t find it/);
 });

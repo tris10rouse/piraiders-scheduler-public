@@ -1231,12 +1231,16 @@ function feedBoardsPath_(item, rootId, cache) {
 }
 /** Drive's facts about one file for a board list (P4): { size, md5, sha256, mime, name, path } or { why } in his words. The feed's ledger gives
  * a SHA-256 when it hashed the same bytes (pictures only); a video's stays null (S-d). */
-function feedBoardsDrive_(rootId, ledger) {
-  var seen = {}, cache = {};
-  return function (id) {
-    id = String(id || ''); if (seen[id]) return seen[id];
+/* The whole season (season-list.md N4): a file only a later game uses is looked at again after 6 hours (a file with a problem, after 1). A run
+ * spends FEED_BOARDS_LOOK_MS_ on them, however long this week's files took, and looks at no more than a few once it has run past stopAt, so a
+ * season's worth of files never holds up a run nor waits for ever; past that, what the last look said, or { why, later } when there was none.
+ * known: { <driveId>: { ..., at } }, kept in Board lists state.json. */
+var FEED_BOARDS_AGE_ = 6 * 3600000, FEED_BOARDS_AGE_WHY_ = 3600000, FEED_BOARDS_LOOK_MS_ = 20000, FEED_BOARDS_RUN_MS_ = 90000, FEED_BOARDS_FEW_ = 5;
+function feedBoardsDrive_(rootId, ledger, known, stopAt) {
+  var seen = {}, cache = {}, spent = 0, looks = 0; known = known || {};
+  var look = function (id) {
     var f, out;
-    try { f = Drive.Files.get(id, { fields: 'id,mimeType,md5Checksum,size,trashed', supportsAllDrives: true }) || {}; } catch (e) { return (seen[id] = { why: 'Drive can’t find it (deleted, or not yours)' }); }
+    try { f = Drive.Files.get(id, { fields: 'id,mimeType,md5Checksum,size,trashed', supportsAllDrives: true }) || {}; } catch (e) { return { why: 'Drive can’t find it (deleted, or not yours)', unsure: !/not found|\b404\b/i.test(String(e && e.message)) }; }
     var mime = String(f.mimeType || '');
     if (f.trashed) out = { why: 'it is in Drive’s trash' };
     else if (mime === 'application/vnd.google-apps.shortcut') out = { why: 'it is a shortcut: point it at the file itself' };
@@ -1250,6 +1254,18 @@ function feedBoardsDrive_(rootId, ledger) {
         out = { size: +f.size, md5: md5, mime: mime, name: p.path.split('/').pop(), path: p.path, sha256: L && L.md5 === md5 && /^[0-9a-f]{64}$/.test(String(L.sha256 || '')) ? String(L.sha256) : null };
       }
     }
+    return out;
+  };
+  return function (id, later) {
+    id = String(id || ''); if (seen[id]) return seen[id];
+    var k = known[id], now = Date.now(), was = null;
+    if (k && +k.at) { was = Object.assign({}, k); delete was.at; }
+    if (later && was && now - +k.at < (was.why ? FEED_BOARDS_AGE_WHY_ : FEED_BOARDS_AGE_)) return (seen[id] = was);
+    if (later && (spent >= FEED_BOARDS_LOOK_MS_ || (now >= stopAt && looks >= FEED_BOARDS_FEW_))) return was ? (seen[id] = was) : { why: 'it waits its turn to be looked at in Drive', later: true };
+    var out = look(id); if (later) { looks++; spent += Date.now() - now; }
+    var unsure = out.unsure; delete out.unsure;
+    if (later && unsure && was && !was.why) return (seen[id] = was);  // Drive was only busy: the file stays on the list as last seen
+    known[id] = Object.assign({ at: now }, out);
     return (seen[id] = out);
   };
 }
@@ -1273,7 +1289,7 @@ function feedBoardsRun_(nowMs, only) {
     nowMs = +nowMs || Date.now();
     var nowLocal = feedLocalOf_(nowMs), today = nowLocal.slice(0, 10), year = String(S['Active School Year'] || '');
     var M = Core.buildModel(db, { year: year, now: nowLocal.slice(0, 16) }), st = feedBoardsStateRead_(F.exchange), pub = feedStateRead_(F.exchange);
-    var drive = feedBoardsDrive_(root.getId(), pub.ledger || {}), top = feedBoardsChild_(F.exchange, FEED_BOARDS_, true), rootId = String(root.getId());
+    var known = st.known = st.known || {}, asked = {}, facts = feedBoardsDrive_(root.getId(), pub.ledger || {}, known, Date.now() + FEED_BOARDS_RUN_MS_), drive = function (id, later) { asked[id] = 1; return facts(id, later); }, top = feedBoardsChild_(F.exchange, FEED_BOARDS_, true), rootId = String(root.getId());
     st.hypeOutside = feedBoardsHypeOutside_(S, year, rootId);
     var presses = feedGet_(FEED_P_HOLDS_) || {}, stale = [];
     var keys = feedKeys_(), pairedOn = {}; feedPcs_().forEach(function (q) { if (q.board && keys[q.id]) pairedOn[String(q.board)] = 1; });
@@ -1325,6 +1341,7 @@ function feedBoardsRun_(nowMs, only) {
         st.boards[bd.key] = b; out.written++;
       });
     });
+    if (!only) Object.keys(known).forEach(function (id) { if (!asked[id]) delete known[id]; });  // files no list asks for any more
     // Q-056: drop the presses that no longer count; a press he made during this run (another at) stays.
     if (stale.length) feedLocked_(function () {
       var cur = feedGet_(FEED_P_HOLDS_) || {};

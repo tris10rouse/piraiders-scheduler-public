@@ -2252,7 +2252,7 @@
   /*END SERVER-ONLY*/
   /* Q-055: the page checks a typed File it plays by the same rule (courierFileNameOk). */
   var COURIER_LIST = 'piraiders-board-list/1', COURIER_COLOURS = 'piraiders-board-colours/1';
-  var COURIER_LIMITS = { bytes: 1048576, files: 2000, windows: 50, name: 64, file: 120, path: 400, size: 1099511627776, tags: 8, eventKeys: 50, depth: 32, schools: 200, days: 7, seq: 9999999999, suggest: 60 };
+  var COURIER_LIMITS = { bytes: 1048576, files: 2000, windows: 50, name: 64, file: 120, path: 400, size: 1099511627776, tags: 8, eventKeys: 50, depth: 32, schools: 200, soon: 7, seq: 9999999999, suggest: 60 };
   var COURIER_DEVICE = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i, COURIER_BAD = /[\\\/:*?"<>|\x00-\x1f\x7f]/, COURIER_CTRL = /[\x00-\x1f\x7f]/;
   var COURIER_EXT = { 'video/mp4': '.mp4', 'video/quicktime': '.mov', 'video/x-m4v': '.m4v', 'video/webm': '.webm', 'video/x-msvideo': '.avi', 'video/x-ms-wmv': '.wmv', 'video/x-matroska': '.mkv', 'video/mpeg': '.mpg',
     'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif', 'image/bmp': '.bmp' };
@@ -2459,7 +2459,34 @@
     rules.forEach(function (x) { var it = L.filter(function (i) { return i.rule && i.rule.id === x.id; })[0], n = it && norm(it.label); if (it && !mine[n]) { mine[n] = 1; keep[x.id] = 1; } });
     return L.filter(function (it) { return !it.rule || keep[it.rule.id]; });
   }
-  /** Publish one board's list (P1–P7). o: { localOf, nowMs, listSequence, drive(driveId) → { size, md5, sha256, mime, name, path (under
+  /** N5: different media under one name at a Switcher's or Replay's games, told apart by name so the whole season fits in one folder: the media
+   * added first keeps the plain name, another game's gets its first game's day ("Runout Oct 14"), another group's its group's name. Worked out
+   * over the whole season, games over included, so a name never changes because a game went by. → fn(item) → '' or the words to add. */
+  function courierApart(M, key) {
+    var by = {}, fileOf = {}; (M.db['Event Files'] || []).forEach(function (r) { fileOf[str(r['File Key'])] = str(r['Drive ID']) || str(r.Link); });
+    var older = function (a, b) { return a.length - b.length || (a < b ? -1 : a > b ? 1 : 0); };  // EF9999 before EF10000
+    var sig = function (it) { return it.keys.map(function (k) { return fileOf[k]; }).sort().join('|'); };
+    (M.events || []).concat(M.boardEvents || []).filter(function (ev) { return !ev.old && !ev.cancelled && isDate(ev.date); }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).forEach(function (ev) {
+      courierMachineItems(M, key, ev).forEach(function (it) {
+        var n = norm(it.label), g = by[n] = by[n] || {}, s = sig(it), first = it.keys.slice().sort(older)[0], x = g[s];
+        if (!x) x = g[s] = { first: first, rule: !!it.rule, at: it.rule ? '' : str(ev.start), words: it.rule ? courierFileSafe(it.rule.name, 24) : MON[+ev.date.slice(5, 7) - 1] + ' ' + +ev.date.slice(8, 10) };
+        if (older(first, x.first) < 0) x.first = first;
+      });
+    });
+    Object.keys(by).forEach(function (n) {
+      var g = by[n], ks = Object.keys(g).sort(function (a, b) { return (g[b].rule - g[a].rule) || older(g[a].first, g[b].first); });
+      g[ks[0]].words = '';
+      var used = {};  // two games on one day: the media added later has its game's time too, or a number
+      ks.slice(1).forEach(function (k) {
+        var x = g[k], t = /^(\d\d):(\d\d)$/.exec(x.at), w = x.words, i = 2;
+        if (used[norm(w)] && t) w = x.words + ' ' + ((+t[1] + 11) % 12 + 1) + (t[2] === '00' ? '' : '.' + t[2]) + (+t[1] < 12 ? 'am' : 'pm');
+        while (used[norm(w)]) w = x.words + ' no ' + i++;
+        used[norm(w)] = 1; x.words = w;
+      });
+    });
+    return function (it) { var g = by[norm(it.label)], x = g && g[sig(it)]; return x && x.words ? ' ' + x.words : ''; };
+  }
+  /** Publish one board's list (P1–P7). o: { localOf, nowMs, listSequence, drive(driveId, later) → { size, md5, sha256, mime, name, path (under
    * PiRaiders, '/'-separated) } or { why } (left out: elsewhere, a shortcut, a Google file, a name twice in its folder, trashed…),
    * colours: { size, md5, sha256, version, drivePath } (the colours.json just written), versions: { <fileKey>: { version, md5, size } } (what
    * was published before), journal (engineJournalAdd's, for 4.6's recovery of versions), sendNow (Q-056: his Send now presses, { <fileKey>: { at, version, until } }: an
@@ -2472,7 +2499,10 @@
     if (!bd || (bd.kind !== 'Board' && !own1 && !o.last)) return { list: null, why: 'not a board', left: left, versions: Object.assign({}, o.versions || {}) };
     var name = str(bd.name);
     if (!courierNameOk(name)) return { list: null, why: 'the board’s name', left: left, versions: Object.assign({}, o.versions || {}) };
-    var today = str(localOf(nowMs)).slice(0, 10), until = addDays(today, COURIER_LIMITS.days);
+    var today = str(localOf(nowMs)).slice(0, 10), soonDay = addDays(today, COURIER_LIMITS.soon);
+    // The whole season (docs/engine/courier/season-list.md): every game from today on. soon: a game in the next 7 days, whose files are looked at
+    // in Drive on every run and whose small print (what is left out, buttons to make) he is told; a later game's is told once it is near.
+    var soon = function (k) { return !!evOf[k] && evOf[k].date <= soonDay; }, tell = function (evKey, key, why) { if (soon(evKey)) left.push({ fileKey: key, why: why }); };
     // Q-056 (decision G, the courier's review Dec 2): a press travels only with the version he pressed it for, and only until its game ends.
     var sendNowOf = function (key, version) {
       var x = o.sendNow && engineHas(o.sendNow, key) ? o.sendNow[key] : null;
@@ -2487,14 +2517,16 @@
     // games' media, as before (dakAny). Only turned-off rows serve it: its own games, by what he dragged (review fix 2); no rule reaches it.
     var dak = courierDakKeys(M, bd.key), dakAny = dak.length > 0 || courierDakAny(M, bd.key), rules = dak.length ? byEventRuleList(M) : [];
     var evs = (M.events || []).concat(M.boardEvents || []).filter(function (ev) {
-      return !ev.old && !ev.cancelled && isDate(ev.date) && ev.date >= today && ev.date <= until && (own1 ? eventSystems(M, ev).some(function (s) { return s.key === bd.key; }) || courierMachineItems(M, bd.key, ev).length : courierEventHere(M, bd.key, dak, ev) || fitsHere(ev).length);
+      return !ev.old && !ev.cancelled && isDate(ev.date) && ev.date >= today && (own1 ? eventSystems(M, ev).some(function (s) { return s.key === bd.key; }) || courierMachineItems(M, bd.key, ev).length : courierEventHere(M, bd.key, dak, ev) || fitsHere(ev).length);
     });
     var wins = [], winOf = {}, evOf = {};
     evs.forEach(function (ev) { var w = courierWindow(ev, localOf); if (w) { wins.push(w); evOf[ev.key] = ev; } });
     wins.sort(function (a, b) { return engineInstantMs(a.start) - engineInstantMs(b.start) || (a.eventKey < b.eventKey ? -1 : 1); });
-    wins = wins.slice(0, COURIER_LIMITS.windows); wins.forEach(function (w, i) { winOf[w.eventKey] = i; });
+    wins.forEach(function (w, i) { winOf[w.eventKey] = i; });
     var ended = function (k) { return engineInstantMs(wins[winOf[k]].end) <= nowMs; };
-    list.windows = wins;
+    // N2: a list names at most 50 games (the couriers installed today refuse more), the soonest; a later game's files are listed with no game yet.
+    list.windows = wins.slice(0, COURIER_LIMITS.windows);
+    var named = function (keys) { return keys.filter(function (k) { return winOf[k] < COURIER_LIMITS.windows; }); };
     var prevV = o.versions || {}, jFiles = (o.journal && o.journal.files) || {};
     var versionOf = function (key, size, md5) {
       var p = prevV[key]; if (p && p.md5 === md5 && +p.size === +size) return +p.version;
@@ -2503,9 +2535,11 @@
     };
     var cand = [];  // { fileKey, kind, tags, button, suggest, meta, eventKeys, order, buttonKey }
     var kindOf = function (meta) { var m = str(meta.mime).toLowerCase(); return /^video\//.test(m) ? 'video' : /^image\/(png|jpeg|gif|bmp)$/.test(m) ? 'picture' : ''; };
-    var meta = function (key, id) {
+    // evKey: the first game that uses it (none: a season button's file or a logo). A file only a later game uses may wait its turn to be looked at
+    // in Drive (N4: { why, later }): not listed yet, and nothing for him to fix.
+    var meta = function (key, id, evKey) {
       if (!id) { left.push({ fileKey: key, why: 'not a Drive file' }); return null; }
-      var m = o.drive(id) || { why: 'not found' }; if (m.why) { left.push({ fileKey: key, why: m.why }); return null; }
+      var m = o.drive(id, !!evKey && !soon(evKey)) || { why: 'not found' }; if (m.later) return null; if (m.why) { left.push({ fileKey: key, why: m.why }); return null; }
       return m;
     };
     var hypeOf = function (b) { return HYPE_VIDEO_RE.test(str(b.name)); };
@@ -2526,18 +2560,19 @@
     };
     var ruleCand = {}, clashNamed = {};  // Q-073 part 8: a group rule's media is one entry for every game it reaches, by rule; a name clash named once
     var fileOf = {}; if (own1) (M.db['Event Files'] || []).forEach(function (r) { fileOf[str(r['File Key'])] = byEventRowFile(r); });
+    var apart = own1 ? courierApart(M, bd.key) : null;
     if (own1) wins.forEach(function (w) {
       var ev = evOf[w.eventKey]; if (ended(ev.key)) return;
       courierMachineItems(M, bd.key, ev).forEach(function (it) {
         it.keys.slice().sort(function (a, b) { return fileOf[a].name.localeCompare(fileOf[b].name, 'en', { numeric: true }) || (a < b ? -1 : 1); }).forEach(function (key, i) {
           var c = ruleCand[key]; if (c === false) return;
           if (c) { if (c.eventKeys.indexOf(ev.key) < 0) c.eventKeys.push(ev.key); return; }
-          var id = fileOf[key].driveId, m = meta(key, id), kind = m ? kindOf(m) : ''; if (m && !kind) left.push({ fileKey: key, why: 'not a picture or a video' });
+          var id = fileOf[key].driveId, m = meta(key, id, ev.key), kind = m ? kindOf(m) : ''; if (m && !kind) left.push({ fileKey: key, why: 'not a picture or a video' });
           if (!kind) { ruleCand[key] = false; return; }
           var player = bd.kind === 'Switcher' ? mediaPlayer(M, it.keys.map(function (k) { return fileOf[k]; }), bd.key, kind) : '';  // O7: the TriCaster's player
-          var n = it.keys.length > 1 ? ' ' + (i + 1) : '';  // several pictures on one piece: each its own file, numbered in their order
+          var a = apart(it), n = a + (it.keys.length > 1 ? ' ' + (i + 1) : '');  // several pictures on one piece: each its own file, numbered in their order
           c = ruleCand[key] = { fileKey: key, kind: kind, tags: (kind === 'picture' ? ['still'] : []).concat(player || []), button: null, suggest: courierFileSafe(it.label, COURIER_LIMITS.suggest - n.length) + n + courierExt(m.mime, m.name),
-            label: it.label + n, piece: it.key, name: norm(it.label), meta: m, eventKeys: [ev.key], order: winOf[ev.key], driveId: id };
+            label: it.label + n, piece: it.key, name: norm(it.label + a), meta: m, eventKeys: [ev.key], order: winOf[ev.key], driveId: id };
           cand.push(c);
         });
       });
@@ -2549,11 +2584,11 @@
       var own = courierOwnGroups(M, ev, bd.key, dakAny, here), groups = own.groups;
       own.order.forEach(function (k) {
         var g = groups[k];
-        if (g.slideshow === 'several') { g.files.forEach(function (f) { left.push({ fileKey: f.key, why: 'a slideshow (media with several files)' }); }); return; }
+        if (g.slideshow === 'several') { g.files.forEach(function (f) { tell(ev.key, f.key, 'a slideshow (media with several files)'); }); return; }
         // Q-070: a slide deck, or a picture drawn from one, is a slideshow too: the Engine plays it, never a Daktronics machine
-        if (g.slideshow) { left.push({ fileKey: g.files[0].key, why: 'a slideshow (a slide deck or its pictures)' }); return; }
+        if (g.slideshow) { tell(ev.key, g.files[0].key, 'a slideshow (a slide deck or its pictures)'); return; }
         if (!g.here) return;  // Q-073 part 8: he put it on other systems only: not this list's, and no problem
-        var f = g.files[0], m = meta(f.key, f.driveId); if (!m) return;
+        var f = g.files[0], m = meta(f.key, f.driveId, ev.key); if (!m) return;
         var kind = kindOf(m); if (!kind) { left.push({ fileKey: f.key, why: 'not a picture or a video' }); return; }
         var suggest = courierFileSafe(g.label, COURIER_LIMITS.suggest) + courierExt(m.mime, m.name);
         var b = buttonFor(g.label, suggest, ev.type), button = b ? { buttonKey: b.key, buttonName: str(b.label), fileName: str(b.plays) || str(b.name) } : null;
@@ -2565,13 +2600,13 @@
       if (here.length && rules.length) boardRuleTake(M, ev, rules, courierOwnNames(own)).forEach(function (t) {
         var x = t.x; if (ruleCand[x.id] === false) return;
         var f = x.files[0];
-        if (x.files.length !== 1 || boardSlideshow({ files: x.files })) { left.push({ fileKey: f.key, why: 'a slideshow (media with several files)' }); ruleCand[x.id] = false; return; }  // bug-check: named once
+        if (x.files.length !== 1 || boardSlideshow({ files: x.files })) { tell(ev.key, f.key, 'a slideshow (media with several files)'); ruleCand[x.id] = false; return; }  // bug-check: named once
         if (!mediaPlaysOn(M, ev, { files: x.files }).keys.some(function (k) { return here.indexOf(k) >= 0; })) return;
-        if (t.why) { if (!clashNamed[x.id]) left.push({ fileKey: f.key, why: t.why === 'own' ? 'this game has its own media with the name of a group rule’s' : 'another group rule’s media with this name reaches the game first' }); clashNamed[x.id] = 1; return; }
+        if (t.why) { if (!clashNamed[x.id]) tell(ev.key, f.key, t.why === 'own' ? 'this game has its own media with the name of a group rule’s' : 'another group rule’s media with this name reaches the game first'); clashNamed[x.id] = 1; return; }
         if (ended(ev.key)) return;  // a rule's entry carries the games not over yet; a game over is skipped silently (no entry, nothing in left)
         var c = ruleCand[x.id];
         if (c) { if (c.eventKeys.indexOf(ev.key) < 0) c.eventKeys.push(ev.key); return; }
-        var m = meta(f.key, f.driveId); if (!m) { ruleCand[x.id] = { skip: true, eventKeys: [] }; return; }
+        var m = meta(f.key, f.driveId, ev.key); if (!m) { ruleCand[x.id] = { skip: true, eventKeys: [] }; return; }
         var kind = kindOf(m); if (!kind) { left.push({ fileKey: f.key, why: 'not a picture or a video' }); ruleCand[x.id] = { skip: true, eventKeys: [] }; return; }
         var suggest = courierFileSafe(x.label, COURIER_LIMITS.suggest) + courierExt(m.mime, m.name);
         var b = buttonFor(x.label, suggest, ev.type), button = b ? { buttonKey: b.key, buttonName: str(b.label), fileName: str(b.plays) || str(b.name) } : null;
@@ -2602,7 +2637,7 @@
       list2.forEach(function (c) {
         // own1: one piece (a set of pictures too) holds its name, never a mix of two games' sets; the same file under the same name stays
         if (own1 ? list2.some(function (f) { return f.piece === first.piece && f.suggest === c.suggest && f.driveId === c.driveId; }) : c === first || (c.driveId === first.driveId && !c.season && !first.season)) chosen.push(c);
-        else left.push({ fileKey: c.fileKey, why: c.season ? 'an event’s own file plays on its Daktronics button first' : own1 ? 'another game’s file has this name and goes first' : 'another event’s file plays on that Daktronics button first' });
+        else if (c.season || soon(c.eventKeys[0])) left.push({ fileKey: c.fileKey, why: c.season ? 'an event’s own file plays on its Daktronics button first' : own1 ? 'another game’s file has this name and goes first' : 'another event’s file plays on that Daktronics button first' });
       });
     });
     var files = [], labelOf = {}, nameOf = {};
@@ -2611,7 +2646,7 @@
       nameOf[c.fileKey] = c.button ? c.button.buttonName : str(c.label);
       var v = versionOf(c.fileKey, c.meta.size, c.meta.md5);
       files.push({ fileKey: c.fileKey, version: v, kind: c.kind, tags: c.tags, button: c.button, suggestedFileName: c.button ? null : c.suggest, teamCode: null,
-        drivePath: str(c.meta.path), size: +c.meta.size, md5: str(c.meta.md5), sha256: c.meta.sha256 || null, eventKeys: c.eventKeys, sendNow: sendNowOf(c.fileKey, v), _order: c.order });
+        drivePath: str(c.meta.path), size: +c.meta.size, md5: str(c.meta.md5), sha256: c.meta.sha256 || null, eventKeys: named(c.eventKeys), sendNow: sendNowOf(c.fileKey, v), _order: c.order });
     });
     // P5 (S2, S11): each school's main logo, a PNG, saved as <Shorthand>.png; the events whose home school or opponent it is.
     (own1 ? [] : courierLogoSchools(M, bd.key)).forEach(function (s) {  // Q-083: every school's on a board the Engine serves
@@ -2621,11 +2656,11 @@
       var keys = wins.filter(function (w) { var t = eventSchools(M, evOf[w.eventKey]); return (t.home && t.home.key === s.key) || (t.away && t.away.key === s.key); }).map(function (w) { return w.eventKey; });
       var v = versionOf(s.key, m.size, m.md5); nameOf[s.key] = str(s.name) + ' logo';
       files.push({ fileKey: s.key, version: v, kind: 'logo', tags: [], button: null, suggestedFileName: null, teamCode: str(s.code).toUpperCase(),
-        drivePath: str(m.path), size: +m.size, md5: str(m.md5), sha256: m.sha256 || null, eventKeys: keys, sendNow: sendNowOf(s.key, v), _order: Infinity });
+        drivePath: str(m.path), size: +m.size, md5: str(m.md5), sha256: m.sha256 || null, eventKeys: named(keys), sendNow: sendNowOf(s.key, v), _order: Infinity });
     });
     // S-a: the colours file, written before this list.
     if (o.colours && !own1) files.push({ fileKey: bd.key + '-COLOURS', version: +o.colours.version, kind: 'data', tags: ['colours'], button: null, suggestedFileName: 'colours.json', teamCode: null,
-      drivePath: str(o.colours.drivePath), size: +o.colours.size, md5: str(o.colours.md5), sha256: o.colours.sha256 || null, eventKeys: wins.map(function (w) { return w.eventKey; }), sendNow: sendNowOf(bd.key + '-COLOURS', +o.colours.version), _order: Infinity });
+      drivePath: str(o.colours.drivePath), size: +o.colours.size, md5: str(o.colours.md5), sha256: o.colours.sha256 || null, eventKeys: list.windows.map(function (w) { return w.eventKey; }), sendNow: sendNowOf(bd.key + '-COLOURS', +o.colours.version), _order: Infinity });
     // P1: every entry checked before it is written; one that would fail is left out, never the whole list.
     files = files.filter(function (e) {
       var tmp = Object.assign({}, e); delete tmp._order;
@@ -2636,11 +2671,17 @@
     var several = courierSeveral(files);
     files = files.filter(function (e) { if (several[e.fileKey]) left.push({ fileKey: e.fileKey, why: 'two different files would be saved under one name' }); return !several[e.fileKey]; });
     files.sort(function (a, b) { return a._order - b._order || (a.fileKey < b.fileKey ? -1 : a.fileKey > b.fileKey ? 1 : 0); });
-    list.files = files.slice(0, COURIER_LIMITS.files).map(function (e) { delete e._order; versions[e.fileKey] = { version: e.version, md5: e.md5, size: e.size }; return e; });
-    files.slice(COURIER_LIMITS.files).forEach(function (e) { left.push({ fileKey: e.fileKey, why: 'over 2,000 files' }); });
+    // N3: a list holds 2,000 files and 1 MiB. Over that, the latest games' files wait; the season's own files, the logos and the colours never do.
+    var room = COURIER_LIMITS.bytes - 4096 - engineUtf8(engineJson(list)).length, over = {}, count = 0;
+    files.slice().sort(function (a, b) { return (isFinite(a._order) ? a._order : -1) - (isFinite(b._order) ? b._order : -1); }).forEach(function (e) {
+      room -= engineUtf8(engineJson({ files: [e] })).length;  // indented as it is in the list
+      if (room < 0 || ++count > COURIER_LIMITS.files) over[e.fileKey] = 1;
+    });
+    list.files = files.filter(function (e) { return !over[e.fileKey]; }).map(function (e) { delete e._order; versions[e.fileKey] = { version: e.version, md5: e.md5, size: e.size }; return e; });
+    Object.keys(over).forEach(function (k) { left.push({ fileKey: k, why: 'the list is full: it goes once earlier games are over' }); });
     Object.keys(prevV).forEach(function (k) { if (!versions[k]) versions[k] = prevV[k]; });  // a file out of this list keeps its version, so its bytes coming back reuse it
     // Q-055 (decision N): each still or video in the list with no Daktronics button yet: the name to give the new button and the file it plays.
-    var fresh = own1 ? [] : list.files.filter(function (e) { return !e.button && (e.kind === 'video' || e.kind === 'picture') && engineHas(labelOf, e.fileKey); })
+    var fresh = own1 ? [] : list.files.filter(function (e) { return !e.button && (e.kind === 'video' || e.kind === 'picture') && engineHas(labelOf, e.fileKey) && e.eventKeys.some(soon); })
       .map(function (e) { return { fileKey: e.fileKey, version: e.version, kind: e.kind, name: labelOf[e.fileKey], fileName: e.suggestedFileName }; });
     // Q-056 (decision G): what the courier holds while a game is on (L12): each listed file with games, named as he knows it.
     var holds = list.files.filter(function (e) { return e.eventKeys.length; }).map(function (e) {

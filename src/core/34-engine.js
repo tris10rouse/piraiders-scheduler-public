@@ -2469,13 +2469,20 @@
     (M.events || []).concat(M.boardEvents || []).filter(function (ev) { return !ev.old && !ev.cancelled && isDate(ev.date); }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).forEach(function (ev) {
       courierMachineItems(M, key, ev).forEach(function (it) {
         var n = norm(it.label), g = by[n] = by[n] || {}, s = sig(it), first = it.keys.slice().sort(older)[0], x = g[s];
-        if (!x) x = g[s] = { first: first, rule: !!it.rule, words: it.rule ? courierFileSafe(it.rule.name, 24) : MON[+ev.date.slice(5, 7) - 1] + ' ' + +ev.date.slice(8, 10) };
+        if (!x) x = g[s] = { first: first, rule: !!it.rule, at: it.rule ? '' : str(ev.start), words: it.rule ? courierFileSafe(it.rule.name, 24) : MON[+ev.date.slice(5, 7) - 1] + ' ' + +ev.date.slice(8, 10) };
         if (older(first, x.first) < 0) x.first = first;
       });
     });
     Object.keys(by).forEach(function (n) {
       var g = by[n], ks = Object.keys(g).sort(function (a, b) { return (g[b].rule - g[a].rule) || older(g[a].first, g[b].first); });
       g[ks[0]].words = '';
+      var used = {};  // two games on one day: the media added later has its game's time too, or a number
+      ks.slice(1).forEach(function (k) {
+        var x = g[k], t = /^(\d\d):(\d\d)$/.exec(x.at), w = x.words, i = 2;
+        if (used[norm(w)] && t) w = x.words + ' ' + ((+t[1] + 11) % 12 + 1) + (t[2] === '00' ? '' : '.' + t[2]) + (+t[1] < 12 ? 'am' : 'pm');
+        while (used[norm(w)]) w = x.words + ' no ' + i++;
+        used[norm(w)] = 1; x.words = w;
+      });
     });
     return function (it) { var g = by[norm(it.label)], x = g && g[sig(it)]; return x && x.words ? ' ' + x.words : ''; };
   }
@@ -2667,7 +2674,7 @@
     // N3: a list holds 2,000 files and 1 MiB. Over that, the latest games' files wait; the season's own files, the logos and the colours never do.
     var room = COURIER_LIMITS.bytes - 4096 - engineUtf8(engineJson(list)).length, over = {}, count = 0;
     files.slice().sort(function (a, b) { return (isFinite(a._order) ? a._order : -1) - (isFinite(b._order) ? b._order : -1); }).forEach(function (e) {
-      room -= engineUtf8(engineJson(e)).length + 64;
+      room -= engineUtf8(engineJson({ files: [e] })).length;  // indented as it is in the list
       if (room < 0 || ++count > COURIER_LIMITS.files) over[e.fileKey] = 1;
     });
     list.files = files.filter(function (e) { return !over[e.fileKey]; }).map(function (e) { delete e._order; versions[e.fileKey] = { version: e.version, md5: e.md5, size: e.size }; return e; });

@@ -130,14 +130,26 @@ test('the whole season is listed inside what an installed courier takes: 50 game
 test('over the size of a list, the latest games’ files wait', () => {
   const long = 'a folder with quite a long name to fill the list up/'.repeat(7), db = sheet(Array.from({ length:1700 }, (_, i) => ['EF' + (3000 + i), i < 5 ? 'EV9701' : 'EV9704', 'Ad ' + i, plays('BD0012')]));
   const r = list(db, 'BD0012', { drive:id => ({ ...drive()(id), path:long + id + '.png' }) }); assert.ok(C.engineUtf8(C.engineJson(r.list)).length <= 1048576);
+  const many = sheet(Array.from({ length:900 }, (_, i) => ['EF' + (3000 + i), '', 'Ad ' + i, { Data:JSON.stringify({ 'piraiders.group':{ sport:'Football' }, 'piraiders.plays':['BD0012'] }) }])), e0 = many.Events.find(e => e['Event Key'] === 'EV9701');
+  for (let i = 0; i < 60; i++) many.Events.push({ ...e0, 'Event Key':'EV' + (5000 + i), 'Event Date':new Date(Date.UTC(2026, 9, 10 + i)).toISOString().slice(0, 10) });
+  const g = list(many), size = C.engineUtf8(C.engineJson(g.list)).length; assert.ok(size <= 1048576 && size > 900000, 'files for 50 games each: ' + size);
   assert.ok(r.list.files.length > 1000 && r.list.files.length < 1700); assert.equal(r.list.files.filter(f => f.eventKeys[0] === 'EV9701').length, 5); assert.match(r.left.at(-1).why, /list is full/);
 });
-test('later games’ files are looked at in Drive now and then, never past the time a run has; a busy Drive keeps them listed', () => {
+test('two games on one day with different media of one name are told apart by the time', () => {
+  const db = sheet([['EF0001', 'EV9701', 'Runout', plays('BD0012')], ['EF0002', 'EV9702', 'Runout', plays('BD0012')], ['EF0003', 'EV9704', 'Runout', plays('BD0012')]]);
+  Object.assign(db.Events.find(e => e['Event Key'] === 'EV9702'), { 'Event Start':'14:00', 'Event End':'16:00' }); db.Events.find(e => e['Event Key'] === 'EV9704')['Event Date'] = '2026-10-14';
+  assert.deepEqual(names(list(db)).map(x => x[1]), ['Runout.png', 'Runout Oct 14.png', 'Runout Oct 14 7pm.png']);
+});
+test('this week’s files taking long never keeps later games’ from being looked at', () => {
+  const w = world({ drive:true }), pi = w.folder('PiRaiders'), ids = Array.from({ length:8 }, (_, i) => pi.createFile(i + '.png', 'x', 'image/png').getId());
+  const look = w.gas.feedBoardsDrive_(pi.id, {}, {}, 0); assert.deepEqual(ids.map(id => !!look(id, true).later), [false, false, false, false, false, true, true, true]);
+});
+test('later games’ files are looked at in Drive now and then, never past the time a run has for them; a busy Drive keeps them listed', () => {
   const w = world({ drive:true }), pi = w.folder('PiRaiders'), f = pi.createFile('a.png', 'x', 'image/png'), id = f.getId(), known = {}, real = w.gas.Drive.Files.get; let asks = 0, broken = '';
   w.gas.Drive.Files.get = (...a) => { asks++; if (broken) throw new Error(broken); return real(...a); };
   const look = (later, stopAt = Infinity) => clone(w.gas.feedBoardsDrive_(pi.id, {}, known, stopAt)(id, later));
-  assert.equal(look(true, 0).later, true); assert.equal(asks, 0, 'no time left'); assert.equal(look(true).path, 'a.png'); assert.equal(asks, 1);
+  assert.equal(look(true).path, 'a.png'); assert.equal(asks, 1);
   assert.deepEqual([look(true).path, asks], ['a.png', 1], 'remembered'); assert.deepEqual([look(false).path, asks], ['a.png', 2], 'a game this week: always looked at');
-  known[id].at -= 7 * 3600000; assert.equal(look(true, 0).path, 'a.png', 'no time left: as last seen'); broken = 'Rate limit exceeded'; assert.equal(look(true).path, 'a.png');
+  known[id].at -= 7 * 3600000; broken = 'Rate limit exceeded'; assert.equal(look(true).path, 'a.png');
   broken = 'File not found: x'; assert.match(look(true).why, /can’t find it/);
 });

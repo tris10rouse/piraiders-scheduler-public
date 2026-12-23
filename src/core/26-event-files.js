@@ -839,7 +839,7 @@
     files.forEach(function (f) { if (f.playsAs === 'Read' && !str(f.copy).trim() && !str(f.row['Sponsor Key'])) add(2, 'warn', f.name + ': it’s a PA read, but its words aren’t in Ad copy yet.', { name: f.name, when: f.when, todo: f.name + ': no read', fileKey: f.key }); });
     // 3. Not on the run of show, and nowhere in the night (only once there's a rundown: before that, Preview places files by When and usual slots).
     if (R) files.forEach(function (f) {
-      var p = byKey[f.key]; if (!p || f.playsAs === 'Read' || (p.rows && p.rows.length) || p.usual || !whenVague(f.when)) return;
+      var p = byKey[f.key]; if (!p || f.board || f.playsAs === 'Read' || (p.rows && p.rows.length) || p.usual || !whenVague(f.when)) return;
       // 2.83.1 (Fix now #5, GD-1): "Pregame" is a When you set, so it says no time in the night, never "no When".
       add(3, 'info', f.name + ': on the game, but the run of show doesn’t play it and ' + (str(f.when).trim() ? '“' + str(f.when).trim() + '” gives it no time in the night' : 'it has no time in the night (its When is blank)') + '. It prints under Media to load, with no cue.', { name: f.name, fileKey: f.key });
     });
@@ -1208,6 +1208,15 @@
   function mediaOutputsOn(M, files, keys) {
     var out = {}; (keys || []).forEach(function (k) { var s = M.boardByKey ? M.boardByKey[k] : null; if (s && boardKindOf(s.kind) === ENGINE_SYSTEM_KIND) out[k] = mediaOutput(files, k); });
     return out;
+  }
+  function isFootball(ev) { return /football/i.test(str(ev && ev.type)); }
+  /** A football game's media from its group (dropped on the sport in the Media Router), as boardWork lists the game's own: one still or video each,
+   * where it plays here. One tick is every game's: it is the same file. → [{ key, keys, label, id (the group's), onBoard }]. */
+  function groupWork(M, ev) {
+    if (!isFootball(ev) || ev.cancelled || ev.old) return [];
+    return byEventItems(M, ev).filter(function (it) { return it.rule && it.n === 1 && it.on.length && it.kind !== 'slideshow'; }).map(function (it) {
+      return { key: str(it.rows[0]['File Key']), keys: it.rows.map(function (r) { return str(r['File Key']); }), label: it.label, id: it.rule.id, group: it.rule.name, onBoard: it.rows.every(function (r) { return bool(r['On Board']); }) };
+    });
   }
   /** Q-073 part 4: the playback systems a piece of media on a game plays on. b: a boardWork button (or one eventFiles item). What he dragged
    * wins (only systems the game has and that can play it); else every system at the venue with a courier that can play its kind.
@@ -4743,10 +4752,10 @@
     var when = fmtDate(ev.date) + (isTime(ev.start) ? ', ' + fmtTime(ev.start) : ''), bname = bd ? bd.name : 'the board';
     var gfx = boardWho(M, ev).map(function (c) { return c.name; }).filter(Boolean);
     var sig = str(M.settings['Hiring Staff Signature']).replace(/\\n/g, '\n') || str(M.settings['Hiring Email From Name']) || str(M.settings['Program Name']) || 'PiRaiders';
-    var dak = w.buttons.filter(function (b) { return !b.slideshow; });  // Q-070: a slideshow is never on a Daktronics button
+    var dak = w.buttons.filter(function (b) { return !b.slideshow; }), group = groupWork(M, ev);  // Q-070: a slideshow is never on a Daktronics button
     var lines = ['Hello' + (to && to.name ? ' ' + to.name.split(/\s+/)[0] : '') + ',', '',
-      ev.name + ' is ' + when + (ev.venue ? ' at ' + ev.venue : '') + '. ' + (dak.length ? 'This media is loaded on the ' + bname + ', in this order:' : 'Its graphics are loaded on the ' + bname + '.')];
-    dak.forEach(function (b, i) { lines.push((i + 1) + '. ' + b.label); });
+      ev.name + ' is ' + when + (ev.venue ? ' at ' + ev.venue : '') + '. ' + (dak.length || group.length ? 'This media is loaded on the ' + bname + ', in this order:' : 'Its graphics are loaded on the ' + bname + '.')];
+    dak.concat(group).forEach(function (b, i) { lines.push((i + 1) + '. ' + b.label); });
     if (w.season.length) lines.push('', 'Already on the board: ' + w.season.map(function (b) { return b.label; }).join(', ') + '.');
     if (bd && bd.video) lines.push('', 'How to use the playback system (where the iPad is, charging it, pressing a Daktronics button): ' + bd.video);
     if (gfx.length) lines.push('', 'Graphics from ' + gfx.join(' and ') + '.');

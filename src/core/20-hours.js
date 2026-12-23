@@ -700,6 +700,16 @@
         state: mSt || (bm.sent ? 'auto' : ''), auto: true, autoText: 'the media email is sent', note: !mSt && !bm.sent && !bm.pusher ? 'Pick who plays the ' + w.board.name + '’s media' : '',
         go: 'boardmail:' + ev.key, key: ev.key, superseded: ev.date < today });
     });
+    // A football group's media (Media Router): one item each, by its first game still to come, until it is loaded
+    var gSeen = {}; (M.events || []).slice().sort(function (a, b) { return str(a.date).localeCompare(str(b.date)); }).forEach(function (ev) {
+      if (!isDate(ev.date) || ev.date < today) return;
+      groupWork(M, ev).forEach(function (b) {
+        if (gSeen[b.key]) return; gSeen[b.key] = 1;
+        var item = 'BOARDG-' + b.key, due = boardLoadBy(M, ev), st = stateOf(item, due); if (!st && b.onBoard) st = 'auto';
+        out.push({ id: item + '|' + due, item: item, source: 'board', group: 'prep', title: 'Load “' + b.label + '” for ' + b.group + ' (first ' + fmtDate(ev.date, { weekday: false }) + ')', due: due, state: st, auto: true,
+          autoText: 'it is ticked Loaded', note: '', go: 'board:' + ev.key, key: ev.key, superseded: false });
+      });
+    });
     // R-109 part 3 (3054): coming events with no button whose twin last year had some → Board work these events usually have. Shown from the
     // day they appear (due today, like the calendar-change rows); a tick holds until the list of events changes; gone once each has a button
     // or Not this year (the page holds last years' board work as M.boardPast).

@@ -1,0 +1,2 @@
+minor
+**For you:** On football games, a video or graphic you drop in the Media Router now counts in the run of show: it plays on the row with its name and prints under Media to load. A row that only says Sponsor ad takes the game's ads in turn. Media you drop on Football as a whole also shows on the Game day page, the To-do, the weekly email and the media email, with one Loaded tick for every game.

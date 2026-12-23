@@ -17,7 +17,7 @@ const ASSIST = {
     if (m.what === 'game' && !m.rows.some(r => String(r.seg || '').trim())) return;  // Save refuses an empty run of show
     const c = (App.tmp.assist || {})[ASSIST.key(m)]; if (c) c.items.forEach(x => { if (x.card && x.card.state === 'applied') x.card.state = 'saved'; });
   },
-  files(m) { const ev = m.what === 'game' ? App.M.eventByKey[m.event] : null; return ev ? C.mediaFiles(App.M, ev).filter(f => f.playsAs !== 'Audio').map(f => f.name) : []; },
+  files(m) { const ev = m.what === 'game' ? App.M.eventByKey[m.event] : null; return ev ? C.mediaFiles(App.M, ev).filter(f => f.playsAs !== 'Audio' && !f.board).map(f => f.name) : []; },
   money(v) { v = +v || 0; return v < 0.01 ? 'under 1¢' : v < 1 ? Math.round(v * 100) + '¢' : '$' + v.toFixed(2); },
   panel(m) {
     const c = ASSIST.conv(m), cap = C.aiOptions(App.M.settings).assistCap;
@@ -151,7 +151,7 @@ const ASSISTF = {
     return idx.map(i => rows[i]);
   },
   needs(ev) { return C.assistNeeds(App.M, ev, { now: App.now() }); },
-  media(ev) { return C.mediaFiles(App.M, ev).filter(f => f.playsAs !== 'Audio').map(f => ({ key: f.key, name: f.name, when: String(f.when || '') })); },
+  media(ev) { return C.mediaFiles(App.M, ev).filter(f => f.playsAs !== 'Audio' && !f.board).map(f => ({ key: f.key, name: f.name, when: String(f.when || '') })); },
   fixBtn(ev, x) {
     const b = (act, data, label, fid) => ' <button class="btn xs" data-act="' + esc(act) + '" ' + data + ' data-fid="asf-fix-' + esc(fid) + '">' + esc(label) + '</button>';
     if (x.check && (x.check.n === 1 && x.check.seg)) return FILES.aliasCheckBtn(ev, x.check);

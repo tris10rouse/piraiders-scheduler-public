@@ -1,2 +1,0 @@
-patch
-**For you:** The year-end archive now tells you when its folder is shared, and when the private details of applicants who weren't hired couldn't be cleared from the copy. Before, both were silent. An AV teacher's new-pickup or overdue-kit email that Google refuses is tried again the next hour instead of being lost. Footage folders and Tang Drop Off videos no longer end up doubled when another save is running at that moment.

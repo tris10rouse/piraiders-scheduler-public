@@ -217,13 +217,14 @@ function sponsorSheetMedia_(book, S, P, recs, say, o) {
   var out = { copied: 0, more: false, looked: 0 }, cx = null, p = PropertiesService.getScriptProperties();
   Object.keys(P.links).forEach(function (k) {
     var L = P.links[k], sp = P.M.sponsorByKey[k], rec = recs[k] || {}, mark = Core.hashText(JSON.stringify([L.list, P.M.year])); if (!sp || !sp.active) return;
-    if (!L.list.length) { if (rec.mn || rec.lx) { delete rec.mn; delete rec.lx; recs[k] = rec; out.looked++; } return; }
-    if (rec.lx === mark && !(o.full && L.list.some(function (x) { return x.folder; }))) return;
+    if (!L.list.length) { if (rec.mn || rec.lx) { delete rec.mn; delete rec.ls; delete rec.lx; recs[k] = rec; out.looked++; } return; }
+    if (rec.lx === mark && !(o.full && (rec.ls || L.list.some(function (x) { return x.folder; })))) return;
     if (Date.now() - o.t0 > SPS_BUDGET_MS) { out.more = true; return; }
     recs[k] = rec; out.looked++; cx = cx || sponsorSheetCx_(book, S);
     var r = sponsorSheetLook_(cx, P.M, sp, L.list, rec, o, function () { p.setProperty(SPS_MED_ + k, JSON.stringify(rec.m)); });
     out.copied += r.copied; rec.mn = r.notes.join(' ').slice(0, 400); if (!rec.mn) delete rec.mn;
     if (r.more) { out.more = true; delete rec.lx; } else rec.lx = mark;
+    if (r.shut) rec.ls = 1; else delete rec.ls;  // its sharing can change with no edit here: looked at again every hour
     if (r.added && r.playing) say[k] = (say[k] || []).concat((r.added === 1 ? 'A new file is' : r.added + ' new files are') + ' in the app, but not on the games already picked. Whoever runs the app puts it on those.');
   });
   return out;
@@ -315,7 +316,7 @@ function sponsorSheetLook_(cx, M, sp, list, rec, o, keep) {
     news.forEach(function (x) { x.had[2] = 1; x.had[3] = cx.year; }); keep();
   }
   var say = function (n, one, many) { if (n) out.notes.push(n === 1 ? one : n + ' ' + many); };
-  if (N.shut) out.notes.push('The app can’t use that link, or part of it. In Drive, set it to Anyone with the link.');
+  if (N.shut) out.notes.push('The app can’t use that link, or part of it. In Drive, set it to Anyone with the link. The app looks again within an hour.'); out.shut = N.shut > 0;
   say(N.app, 'That link is to the app’s own files. Link their file or folder instead.', 'linked files are the app’s own, so they were left alone.');
   say(N.kind, 'One linked file isn’t a picture, video or PDF, so it wasn’t copied.', 'linked files aren’t pictures, videos or PDFs, so they weren’t copied.');
   if (N.many) out.notes.push('Too many files. The app copies up to ' + Core.SPS_MAX.files + ' from a folder.');

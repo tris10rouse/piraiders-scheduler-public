@@ -2487,7 +2487,7 @@
     // games' media, as before (dakAny). Only turned-off rows serve it: its own games, by what he dragged (review fix 2); no rule reaches it.
     var dak = courierDakKeys(M, bd.key), dakAny = dak.length > 0 || courierDakAny(M, bd.key), rules = dak.length ? byEventRuleList(M) : [];
     var evs = (M.events || []).concat(M.boardEvents || []).filter(function (ev) {
-      return !ev.old && !ev.cancelled && isDate(ev.date) && ev.date >= today && ev.date <= until && (own1 ? courierMachineItems(M, bd.key, ev).length : courierEventHere(M, bd.key, dak, ev) || fitsHere(ev).length);
+      return !ev.old && !ev.cancelled && isDate(ev.date) && ev.date >= today && ev.date <= until && (own1 ? eventSystems(M, ev).some(function (s) { return s.key === bd.key; }) || courierMachineItems(M, bd.key, ev).length : courierEventHere(M, bd.key, dak, ev) || fitsHere(ev).length);
     });
     var wins = [], winOf = {}, evOf = {};
     evs.forEach(function (ev) { var w = courierWindow(ev, localOf); if (w) { wins.push(w); evOf[ev.key] = ev; } });
@@ -2534,8 +2534,9 @@
           if (c) { if (c.eventKeys.indexOf(ev.key) < 0) c.eventKeys.push(ev.key); return; }
           var id = fileOf[key].driveId, m = meta(key, id), kind = m ? kindOf(m) : ''; if (m && !kind) left.push({ fileKey: key, why: 'not a picture or a video' });
           if (!kind) { ruleCand[key] = false; return; }
+          var player = bd.kind === 'Switcher' ? mediaPlayer(it.keys.map(function (k) { return fileOf[k]; }), bd.key, kind) : '';  // O7: the TriCaster's player
           var n = it.keys.length > 1 ? ' ' + (i + 1) : '';  // several pictures on one piece: each its own file, numbered in their order
-          c = ruleCand[key] = { fileKey: key, kind: kind, tags: kind === 'picture' ? ['still'] : [], button: null, suggest: courierFileSafe(it.label, COURIER_LIMITS.suggest - n.length) + n + courierExt(m.mime, m.name),
+          c = ruleCand[key] = { fileKey: key, kind: kind, tags: (kind === 'picture' ? ['still'] : []).concat(player || []), button: null, suggest: courierFileSafe(it.label, COURIER_LIMITS.suggest - n.length) + n + courierExt(m.mime, m.name),
             label: it.label + n, piece: it.key, name: norm(it.label), meta: m, eventKeys: [ev.key], order: winOf[ev.key], driveId: id };
           cand.push(c);
         });

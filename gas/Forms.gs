@@ -28,6 +28,8 @@ function apiSyncForms(year) {
   if (!forms.length) return Object.assign(viewFor_(dbReadAll_(), year), { updated: 0, message: 'No forms for ' + year + ' yet. Build them from Availability › Forms.' });
   var tz = dbSs_().getSpreadsheetTimeZone(), props = PropertiesService.getScriptProperties();
   var byEmail = {}; (base.Students || []).forEach(function (s) { var e = String(s['Student Email'] || '').toLowerCase().trim(); if (e) byEmail[e] = s['Student Key']; });
+  // An answer from an email not on the roster is left out. Once that email is added (or any changes), every answer is read again, not only the new ones.
+  var rosterSig = Core.hashText(Object.keys(byEmail).sort().join('\n')), rosterNew = props.getProperty('PR_FORMS_ROSTER') !== rosterSig;
   var qmap = {}; (base['Form Map'] || []).forEach(function (q) { qmap[q['Form ID'] + '|' + q['Question ID']] = q['Shift Key']; });
   var answers = [], reports = [], responses = 0, unknown = {}, fullDone = [], failed = [], okIds = {};
   forms.forEach(function (f) {
@@ -40,7 +42,7 @@ function apiSyncForms(year) {
       try { formsPastOptional_(form, id, base, Core.nowIn(tz)); } catch (e) { /* next time */ }  // 2.31.0 (933, 948): within the hour, not only on a build
       if (f['Form Group'] === Core.CREW_GROUP) { try { crewHidePast_(form, id, base, Core.nowIn(tz)); } catch (e) { /* next time */ } }  // 2.52.1 (1551): off the pages students see, within the hour
       var lastMs = Number(props.getProperty('PR_LASTSYNC_' + id) || 0), lastFull = Number(props.getProperty('PR_FULLSYNC_' + id) || 0);
-      var full = !lastMs || started - lastFull > 24 * 3600 * 1000;
+      var full = !lastMs || rosterNew || started - lastFull > 24 * 3600 * 1000;
       // Incremental reads start 15 minutes before the last sync (real time, so DST changes cannot open a gap).
       var list = full ? form.getResponses() : form.getResponses(new Date(lastMs - 15 * 60000));
       // B-03 (backlog): counted even when the read stops part-way, so "responses read" matches the answers kept.
@@ -77,6 +79,7 @@ function apiSyncForms(year) {
   } finally { lock.releaseLock(); }
   // A form that could not be read keeps its old sync time, so its answers are picked up next time.
   forms.forEach(function (f) { if (okIds[f['Form ID']]) props.setProperty('PR_LASTSYNC_' + f['Form ID'], String(started)); });
+  if (rosterNew && !failed.length) props.setProperty('PR_FORMS_ROSTER', rosterSig);
   fullDone.forEach(function (id) { props.setProperty('PR_FULLSYNC_' + id, String(started)); });
   var miss = Object.keys(unknown).map(maskEmail_);
   return Object.assign(viewFor_(db, year), { updated: updated, failed: failed.length,

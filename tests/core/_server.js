@@ -117,13 +117,26 @@ function world({ api = true, seed, drive = false } = {}) {
     SpreadsheetApp:{ getActiveSpreadsheet:() => book, flush() {}, newDataValidation:validation, newRichTextValue:richText, ProtectionType:{ SHEET:'SHEET' }, openById:id => { if (!w.books[id]) throw new Error('No such workbook'); return w.books[id]; },
       openByUrl:u => { const b = w.books[(/\/d\/([\w-]+)/.exec(u) || [])[1]]; if (!b) throw new Error('No such workbook'); return b; }, create:n => w.addBook(n, { Sheet1:[] }) },
     LockService:{ getScriptLock:() => ({ tryLock() { if (w.busy || w.held) return false; w.held++; w.locks++; return true; }, releaseLock() { w.held = 0; }, hasLock:() => !!w.held }) },
-    PropertiesService:{ getScriptProperties:() => ({ getProperty:k => k in w.props ? w.props[k] : null, setProperty(k, v) { w.props[k] = String(v); }, deleteProperty(k) { delete w.props[k]; }, getProperties:() => Object.assign({}, w.props), getKeys:() => Object.keys(w.props) }) },
+    PropertiesService:{ getScriptProperties:() => ({ getProperty:k => k in w.props ? w.props[k] : null, setProperty(k, v) { w.props[k] = String(v); }, deleteProperty(k) { delete w.props[k]; }, setProperties(o) { for (const k in o) w.props[k] = String(o[k]); }, getProperties:() => Object.assign({}, w.props), getKeys:() => Object.keys(w.props) }) },
     CacheService:{ getScriptCache:() => store, getUserCache:() => store }, Session:{ getActiveUser:() => ({ getEmail:() => w.asking }), getEffectiveUser:() => ({ getEmail:() => w.me }) },
     ScriptApp:{ getProjectTriggers:() => [] }, UrlFetchApp:{ fetch(u) { throw new Error('No network in tests: ' + u); } },
     MailApp:{ getRemainingDailyQuota:() => w.quota, sendEmail(m) { if (w.failMail) w.failMail(m, w.mail.length); w.mail.push(m); } },
     DriveApp:{ Access:{ PRIVATE:'PRIVATE' }, getRootFolder:() => w.root, getFolderById:id => find('folder', id), getFileById:id => find('file', id), getFoldersByName:n => iter(byName(n)), createFolder:n => w.folder(n) },
     Utilities:{ newBlob:(data, mime, name) => ({ data, mime, name }), formatDate:(d, tz, f) => C.nowIn(tz, d).slice(0, f === 'yyyy-MM-dd' ? 10 : 16), getUuid:() => nextId('uuid'), sleep() {} } });
   vm.runInContext('Date', ctx).now = () => w.ms;  // the server's clock: each Drive move takes w.perMove
+  /* ---- Google Forms: w.form(id) is a form; form.answer({ id, at, email, answers:{ title: value } }) adds a response or edits the one with that id.
+   * w.lockedAsks lists what was asked of a response while the save lock was held (each is a slow call to Google). */
+  w.forms = {}; w.lockedAsks = [];
+  w.form = id => {
+    const f = w.forms[id] = { id, list:[], broken:false, answer(o) {
+      const ask = (what, v) => { if (w.held) w.lockedAsks.push(what); return v; };
+      const r = { getId:() => o.id, getTimestamp:() => new Date(o.at), getRespondentEmail:() => ask('email', o.email), getEditResponseUrl:() => ask('edit link', 'https://forms.example.invalid/edit/' + o.id),
+        getItemResponses:() => ask('answers', Object.entries(o.answers).map(([title, v]) => ({ getItem:() => ({ getTitle:() => title, getId:() => title, getType:() => 'TEXT' }), getResponse:() => v }))) };
+      f.list = f.list.filter(x => x.getId() !== o.id).concat(r); return r;
+    }, getResponses:since => f.list.filter(r => !since || r.getTimestamp() >= since), getItems:() => [] };
+    return f;
+  };
+  ctx.FormApp = { ItemType:{}, openById(id) { const f = w.forms[id]; if (!f || f.broken) throw new Error('No item with the given ID could be found.'); return f; } };
   if (api) ctx.Sheets = Sheets;
   if (drive) {
     const meta = x => { w.asked++; if (w.failDrive) w.failDrive(x); return { id:x.id, name:x.name, mimeType:x.mime || 'text/plain', md5Checksum:x.mime === SHORTCUT ? undefined : hash('md5', raw(x)), size:String(raw(x).length), modifiedTime:x.mod || '2026-10-01T12:00:00.000Z', headRevisionId:x.id + '-r', trashed:x.isTrashed() }; };

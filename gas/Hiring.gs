@@ -624,18 +624,12 @@ function apiHiringAutomation(p) {
 }
 function apiHiringAutomationState() { ownerOnly_(); return { on: ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'hiringTick_'; }) }; }
 function hiringOnSubmit_(e) { ensureTabs_(); if (e && e.response) hiringProcessBooking_(e.response, ''); }
-/** Every hour: read the forms, send tomorrow's reminders (from the reminder hour on), refresh the form's times. */
+/** The hourly hiring run (gas/Hourly.gs has its jobs). */
 function hiringTick_() {
+  var started = Date.now();
   ensureTabs_();
   try { hiringTriggersTidy_(); } catch (e) { console.warn('Hiring triggers: ' + e.message); }
-  try { apiHiringSync(''); } catch (e) { console.warn('Hiring sync: ' + e.message); }
-  try { hiringReminders_(''); } catch (e) { console.warn('Hiring reminders: ' + e.message); }
-  try { hiringAutoClose_(''); } catch (e) { console.warn('Application form close: ' + e.message); }  // 2.22.0 (decision 629)
-  // Slots pass the booking cut-off as time goes by, so the form's list is refreshed every hour too.
-  try { var db = dbRead_(['Settings', 'Forms']); hiringRefreshChoices_(dbReadAll_(), Core.settingsMap(db)['Active School Year']); } catch (e) { console.warn('Interview form refresh: ' + e.message); }
-  try { hiringCheckPcf_(''); } catch (e) { console.warn('PCF folder: ' + e.message); }  // 2.7.0: "PCF filed" ticks itself
-  try { calendarAutoCheck_(); } catch (e) { console.warn('Calendar links: ' + e.message); }  // 2.13.0: whichever hourly run comes first
-  try { districtAutoCheck_(); } catch (e) { console.warn('District calendar: ' + e.message); }  // 2.50.0 (R-70)
+  hourlyRun_('PR_HOURLY_HIRING', HIRING_JOBS, started);
 }
 function hiringReminders_(year) {
   var db = dbReadAll_(), S = Core.settingsMap(db); year = year || S['Active School Year'];

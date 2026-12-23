@@ -9,7 +9,7 @@ const drive = id => /EF9704/.test(id) ? { size: 20, md5: md5(id), sha256: null, 
   : { size: 10, md5: md5(id), sha256: null, mime: 'image/png', name: id + '.png', path: 'PiRaiders/' + id + '.png' };
 const db0 = () => {
   const db = base();
-  db.Boards.push(sys('BD0010', 'Stadium Daktronics', 'Daktronics Playback', 'Test Stadium', 'BD0001'), sys('BD0011', 'Stadium Engine', 'NDI Playback Engine', 'Test Stadium', 'BD0001; BD0090'), sys('BD0090', 'Engine only', 'Board', 'Test Stadium'));
+  db.Boards.push(sys('BD0010', 'Stadium Daktronics', 'Daktronics Playback', 'Test Stadium', 'BD0001'), sys('BD0011', 'Stadium Engine', 'NDI Playback Engine', 'Test Stadium', 'BD0001'));
   const ev0 = db.Events.find(e => e['Event Key'] === 'EV9701');
   db.Events.push(Object.assign({}, ev0, { 'Event Key': 'EV9790', 'Event Date': '2026-10-24' }));
   /** A Football rule named like EV9701's own Walk-on.png (EF9708), with another Drive file. */

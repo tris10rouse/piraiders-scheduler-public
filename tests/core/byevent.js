@@ -8,7 +8,7 @@ const sys = (key, name, kind, venue, serves) => Object.assign(C.boardRow({ key, 
 
 const db0 = () => {
   const db = base();
-  db.Boards.push(sys('BD0010', 'Stadium Daktronics', 'Daktronics Playback', 'Test Stadium', 'BD0001'), sys('BD0011', 'Stadium Engine', 'NDI Playback Engine', '', 'BD0001; BD0090'), sys('BD0090', 'Engine only', 'Board', 'Test Stadium'),
+  db.Boards.push(sys('BD0010', 'Stadium Daktronics', 'Daktronics Playback', 'Test Stadium'), sys('BD0011', 'Stadium Engine', 'NDI Playback Engine', '', 'BD0001'),
     sys('BD0012', 'Switcher', 'Switcher', 'Test Stadium'));
   return db;
 };

@@ -100,10 +100,10 @@
   function screenFiles(M, ev, list) {
     if (!isFootball(ev)) return [];
     var c = adRuleGames(M), at = c.screen || (c.screen = Object.create(null)), all = at[ev.key];
-    if (!all) all = at[ev.key] = byEventItems(M, ev).filter(function (it) { return it.on.length; }).map(function (it) {
+    if (!all) { var P = byEventItemPlays(M, ev); all = at[ev.key] = P.items.filter(function (it) { return it.on.length && P.plays(it); }).map(function (it) {
       var r = it.rule ? it.rows[0] : (M.db['Event Files'] || []).filter(function (x) { return str(x['File Key']) === it.keys[0]; })[0]; if (!r) return null;
       return Object.assign({}, byEventRowFile(Object.assign({}, r, { 'Event Key': ev.key })), { board: true, ids: it.ids, name: it.label, playsAs: it.kind === 'video' ? 'Video' : 'Graphic' });
-    }).filter(Boolean);
+    }).filter(Boolean); }
     return all.filter(function (x) { return !list.some(function (f) { return x.ids.indexOf(adFileId(f.row)) >= 0 || (mediaWords(f.name) && mediaWords(f.name) === mediaWords(x.name)); }); });
   }
   /** A run of show row that says only that an ad plays ("Sponsor ad", "Ad 2", "Commercial"): any of the game's ads. */
@@ -187,6 +187,7 @@
       .sort(function (a, b) { return (seen[a.key] || !whenVague(a.when) ? 1 : 0) - (seen[b.key] || !whenVague(b.when) ? 1 : 0) || str(a.row['Added At']).localeCompare(str(b.row['Added At'])) || a.name.localeCompare(b.name); });
     if (ads.length) {
       open.forEach(function (i, n) { var f = ads[n % ads.length]; byRow[i] = f; if (!seen[f.key]) { seen[f.key] = { rows: [] }; order.push(f); } seen[f.key].rows.push(i); });
+      order.forEach(function (f) { seen[f.key].rows.sort(function (a, b) { return idx.indexOf(a) - idx.indexOf(b); }); });
       order.sort(function (a, b) { return idx.indexOf(seen[a.key].rows[0]) - idx.indexOf(seen[b.key].rows[0]); });
     }
     files.filter(function (f) { return !seen[f.key]; }).sort(function (a, b) { return rosSectionOrder(a.when) - rosSectionOrder(b.when) || a.name.localeCompare(b.name); })

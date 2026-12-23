@@ -11,7 +11,7 @@ function build(files, events = EVENTS) {
   return C.buildModel({
     Settings:[{ Setting:'Active School Year', Value:YEAR }], 'School Years':[{ 'School Year':YEAR, 'First Day':'2026-08-01', 'Last Day':'2027-06-01' }], Lists:[{ Schools:'North' }, { Schools:'South' }],
     'Event Types':['Football','Volleyball'].map(t => ({ 'Event Type':t, 'Has Opponent':true, 'Staffing Mode':'Crew' })), Venues:[{ Venue:'Test Stadium' }, { Venue:'Far Field' }],
-    Boards:[['SB1','Board'], ['SB2','Board'], ['DAK','Daktronics Playback','SB1'], ['NDI','NDI Playback Engine','SB2'], ['TRI','Switcher']].map(([k, kind, serves]) => ({ 'Board Key':k, Name:k, Kind:kind, Venue:'Test Stadium', Active:true, Serves:serves || '' })),
+    Boards:[['DAK','Daktronics Playback'], ['NDI','NDI Playback Engine'], ['TRI','Switcher']].map(([k, kind]) => ({ 'Board Key':k, Name:k, Kind:kind, Venue:'Test Stadium', Active:true })),
     Events:events, Sponsors:[{ 'Sponsor Key':'A', Name:'Maple Dental', Kind:'Sponsor', Active:true, 'Event Types':'Football' }], 'Event Files':files
   }, { year:YEAR, now:NOW });
 }

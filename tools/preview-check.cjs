@@ -145,7 +145,7 @@ async function sponsorGames(browser, file) {
       SPON.open('CKSP');
     });
     const says = () => page.evaluate(() => ['CK1','CK2','CK3','CK4'].map(k => { const f = C.mediaFiles(App.M, App.M.eventByKey[k]).some(x => x.driveId === 'fake-check-graphic'), s = C.byEventGame(App.M, k).systems.filter(x => x.media.length).length;
-      return f && s === 1 ? 1 : !f && !s ? 0 : 'apart'; }).join(''));
+      return f && s === 2 ? 1 : !f && !s ? 0 : 'apart'; }).join(''));
     assert.equal(await page.locator('[data-act^="spApprove"], [data-change^="spApprove"]').count(), 0);
     await page.click('[data-act="spPickAd"]');
     await page.check('[data-fid="sp-pick-CK1"]'); assert.equal(await says(), '1000');

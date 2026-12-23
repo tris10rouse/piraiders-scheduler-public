@@ -560,7 +560,7 @@
     return out;
   }
   /** B-15 (backlog): the item kinds with one item per thing, whose tick follows the thing when its due date moves (TRIP- waits on his call H1). */
-  var TODO_CARRY = /^(ATT|ADS|BOARD|BOARDMAIL|BOARDS|LOGO|ROSPRINT|HRS|YEAREND|HLPASS|NY|SEATS|NOSIGN|SCRIPT|INVCOUNT|BACKUP|NOANS)-/;
+  var TODO_CARRY = /^(ATT|ADS|BOARD|BOARDMAIL|BOARDG|BOARDS|LOGO|ROSPRINT|HRS|YEAREND|HLPASS|NY|SEATS|NOSIGN|SCRIPT|INVCOUNT|BACKUP|NOANS)-/;
   /** B-15: a task's ticks on a date it no longer falls on (its day or lead time changed) go to the occurrence they belong to:
    * Every month the same month, Once a year the only one, Every semester the nearest; only rows inside this school year, only onto an
    * occurrence with no tick of its own. Other repeats as before. Returns { occurrence index: To-do Log row }. */

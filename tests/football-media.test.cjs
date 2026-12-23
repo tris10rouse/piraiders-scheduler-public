@@ -46,14 +46,32 @@ test('other sports stay as they were', () => {
   assert.deepEqual(show(M).list, []); assert.deepEqual(C.gameMedia(M, M.eventByKey.G1, NOW).items.map(x => x.label), ['Intro']);
 });
 
-test('a football picture goes to Daktronics by default; the Engine takes it only for a board no Daktronics covers, when he put it there, or when the game is pinned to it', () => {
-  const boards = (dak, ndi) => [['SB','Board',''], ['SB2','Board',''], ['DAK','Daktronics Playback',dak], ['NDI','NDI Playback Engine',ndi]].map(([k, kind, s]) => ({ 'Board Key':k, Name:k, Kind:kind, Venue:'Test Stadium', Active:true, Serves:s }));
-  const on = (M, k = 'G1') => C.byEventGame(M, k).items.map(x => x.on.join()).join(' ');
-  const pic = row('P', 'G1', 'Logo'), mine = row('P', 'G1', 'Logo', { Data:'{"piraiders.plays":["DAK","NDI"]}' });
-  assert.equal(on(build([pic])), 'DAK'); assert.equal(on(build([mine])), 'DAK,NDI', 'put on the Engine by hand: stays');
-  assert.equal(on(build([pic], 'Football', { Boards:boards('', '') })), 'DAK'); assert.equal(on(build([pic], 'Football', { Boards:boards('SB', 'SB2') })), 'DAK,NDI'); assert.equal(on(build([pic], 'Football', { Boards:boards('SB', 'SB') })), 'DAK');
-  assert.equal(on(build([pic], 'Football', { Boards:boards('', '').filter(b => b['Board Key'] !== 'DAK') })), 'NDI', 'no Daktronics there');
-  assert.equal(on(build([pic], 'Volleyball')), 'DAK,NDI', 'other sports as before');
-  assert.equal(on(build([row('P1', 'G1', 'Loop 1', { Button:'Loop' }), row('P2', 'G1', 'Loop 2', { Button:'Loop' })])), 'NDI', 'a slideshow: only the Engine plays one');
-  const pinned = build([pic]).db; pinned.Events[0].Board = 'NDI'; assert.equal(on(C.buildModel(pinned, { year:YEAR, now:NOW })), 'DAK,NDI');
+test('a football picture added from now on goes to Daktronics; the Engine takes it only for a board no Daktronics loads, or by hand', () => {
+  const NEW = { 'Added At':'2026-12-23T09:00' };
+  const boards = (dak, ndi, venue2) => [['SB','Board',''], ['SB2','Board',''], ['DAK','Daktronics Playback',dak], ['NDI','NDI Playback Engine',ndi]].map(([k, kind, s]) => ({ 'Board Key':k, Name:k, Kind:kind, Venue:k === 'SB' && venue2 !== undefined ? venue2 : 'Test Stadium', Active:true, Serves:s }));
+  const on = (files, B, type) => C.byEventGame(build(files, type, B ? { Boards:B } : {}), 'G1').items.map(x => x.on.join()).join(' ');
+  const pic = more => [row('P', 'G1', 'Logo', { ...NEW, ...more })], one = boards('SB; SB2', 'SB; SB2');
+  assert.equal(on(pic(), one), 'DAK'); assert.equal(on([row('R', '', 'Logo', { ...NEW, ...rule('Football') })], one), 'DAK', 'a group’s too');
+  assert.equal(on(pic({ 'Added At':'2026-12-22' }), one), 'DAK,NDI', 'from before: plays where it did');
+  assert.equal(on(pic({ Data:'{"piraiders.plays":["DAK","NDI"]}' }), one), 'DAK,NDI', 'put there by hand'); assert.equal(on(pic({ Data:'{"piraiders.outputs":{"NDI":2}}' }), one), 'DAK,NDI', 'given an output there');
+  assert.equal(on(pic(), boards('SB', 'SB2')), 'DAK,NDI', 'a scoreboard only the Engine loads'); assert.equal(on(pic(), boards('SB2', 'SB', '')), 'DAK,NDI', 'the game’s own, with no venue');
+  assert.equal(on(pic(), boards('', 'SB')), 'DAK,NDI', 'a Daktronics with no Serves reads no list: never onto nothing');
+  assert.equal(on(pic(), one.filter(b => b['Board Key'] !== 'DAK')), 'NDI'); assert.equal(on(pic(), one, 'Volleyball'), 'DAK,NDI', 'other sports as before');
+  assert.equal(on([row('P1', 'G1', 'Loop 1', { ...NEW, Button:'Loop' }), row('P2', 'G1', 'Loop 2', { ...NEW, Button:'Loop' })], one), 'NDI', 'only the Engine plays a slideshow');
+});
+
+test('a group’s media whose name the game’s own media has isn’t counted there', () => {
+  const M = build([row('R', '', 'Runout', { ...video, ...rule('Football') }), row('O', 'G1', 'Runout', { ...video, 'Drive ID':'fake-other', 'On Board':true })], 'Football', { Boards:[['SB','Board',''], ['DAK','Daktronics Playback','SB']].map(([k, kind, s]) => ({ 'Board Key':k, Name:k, Kind:kind, Venue:'Test Stadium', Active:true, Serves:s })) });
+  assert.deepEqual(C.groupWork(M, M.eventByKey.G1), []); assert.deepEqual(show(M).list, ['Runout']); assert.equal(C.groupWork(M, M.eventByKey.G2).length, 1);
+});
+
+test('numbers follow the night when an ad has its own row and fills an earlier one', () => {
+  const M = build([rundown([cue('1st Quarter', 'Sponsor ad'), cue('Halftime', 'Runout video'), cue('Halftime', 'Maple smile')]), ad('A1', 'Maple smile'), row('V', 'G1', 'Runout', video)]);
+  assert.deepEqual(C.rosPlayOrder(M, M.eventByKey.G1, C.gameRundown(M, M.eventByKey.G1).rd).list.map(f => [f.n, f.name, f.rows]), [['01', 'Maple smile', [0, 2]], ['02', 'Runout', [1]]]);
+});
+
+test('a group’s To-do ticked by hand stays done after the first game', () => {
+  const M = build([row('R', '', 'Runout', { ...video, ...rule('Football') })]), of = m => C.todoItems(m).filter(x => x.item === 'BOARDG-R')[0], first = of(M);
+  const db = { ...M.db, 'To-do Log':[{ 'School Year':YEAR, Item:'BOARDG-R', 'Due Date':first.due, State:'Done', At:'2026-09-20' }] }, later = of(C.buildModel(db, { year:YEAR, now:'2026-09-26T09:00' }));
+  assert.notEqual(later.due, first.due); assert.equal(later.state, 'done');
 });

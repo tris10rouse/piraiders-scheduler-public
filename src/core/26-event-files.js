@@ -845,7 +845,7 @@
     });
     // 4. A fixed video placed by a guess from its name (R-99, your Change on 1840).
     po.list.forEach(function (f) {
-      if (!f.usual || !f.usual.guess || (f.rows && f.rows.length)) return;
+      if (!f.usual || !f.usual.guess || f.board || (f.rows && f.rows.length)) return;
       add(4, 'info', f.name + ': guessed from the file name as ' + (KIND_WORDS[f.usual.kind] || 'a fixed video') + ', so it plays ' + f.usual.slots.join(' and ') + '. If that’s right, add its name to Video aliases (Settings › Crews › Run of show); if not, give it a When.', { name: f.name, when: f.usual.slots.join('; '), fileKey: f.key });
     });
     // R-108 part 1 (3019): the Likely row or file on checks 1 and 3, and on 4 when it is a row (the guess already says the kind)
@@ -1209,12 +1209,27 @@
     var out = {}; (keys || []).forEach(function (k) { var s = M.boardByKey ? M.boardByKey[k] : null; if (s && boardKindOf(s.kind) === ENGINE_SYSTEM_KIND) out[k] = mediaOutput(files, k); });
     return out;
   }
+  /** Football (his rule, 2026-12-21): a picture plays on Daktronics first, on an NDI engine only for a scoreboard no Daktronics loads. The default
+   * alone: what he dragged there, gave an output there, or on a game pinned to that engine stays. Media from before this day keeps playing where it
+   * did: a drop on an engine it already played on saved nothing, so his picks there can't be told from the default. Other sports as before. */
+  var FOOTBALL_DAK_FROM = '2026-12-23';
+  function footballDakFirst(M, ev, keys, files) {
+    if (!isFootball(ev)) return keys;
+    var on = eventPlaysOn(M, ev), place = norm(eventPlace(M, ev).venue);
+    // only a Daktronics whose courier reads a list for this game (its Serves): never off the engine onto nothing
+    if (!keys.some(function (s) { return boardKindOf(s.kind) === 'Daktronics Playback' && !!courierDakList(M, s.key, on, place); })) return keys;
+    return keys.filter(function (s) {
+      if (boardKindOf(s.kind) !== 'NDI Playback Engine' || str(ev.boardKey) === s.key || files.some(function (f) { return !!mediaOutputsKept(f.row && f.row.Data)[s.key]; })) return true;
+      return (M.boards || []).some(function (b) { return b.active && b.kind === 'Board' && (b.key === on || norm(b.venue) === place) && playbackLoaders(M, b.key).indexOf(s) >= 0; });
+    });
+  }
   function isFootball(ev) { return /football/i.test(str(ev && ev.type)); }
   /** A football game's media from its group (dropped on the sport in the Media Router), as boardWork lists the game's own: one still or video each,
    * where it plays here. One tick is every game's: it is the same file. → [{ key, keys, label, id (the group's), onBoard }]. */
   function groupWork(M, ev) {
     if (!isFootball(ev) || ev.cancelled || ev.old) return [];
-    return byEventItems(M, ev).filter(function (it) { return it.rule && it.n === 1 && it.on.length && it.kind !== 'slideshow'; }).map(function (it) {
+    var P = byEventItemPlays(M, ev);  // never one whose name the game's own media has
+    return P.items.filter(function (it) { return it.rule && it.n === 1 && it.on.length && it.kind !== 'slideshow' && P.plays(it); }).map(function (it) {
       return { key: str(it.rows[0]['File Key']), keys: it.rows.map(function (r) { return str(r['File Key']); }), label: it.label, id: it.rule.id, group: it.rule.name, onBoard: it.rows.every(function (r) { return bool(r['On Board']); }) };
     });
   }
@@ -1227,11 +1242,7 @@
     var keys = picked !== null
       ? systems.filter(function (s) { return picked.indexOf(s.key) >= 0 && systemCanPlay(s, kind); })
       : systems.filter(function (s) { return boardHasCourier(s) && systemCanPlay(s, kind); });
-    // Football (his rule, 2026-12-21): Daktronics first; an NDI engine only when the game is pinned to it, or for a scoreboard there no Daktronics
-    // covers. Only the default: what he dragged there stays, and nothing saved changes. Other sports as before.
-    if (picked === null && isFootball(ev) && keys.some(function (s) { return boardKindOf(s.kind) === 'Daktronics Playback'; })) keys = keys.filter(function (s) {
-      return boardKindOf(s.kind) !== 'NDI Playback Engine' || str(ev.boardKey) === s.key || (M.boards || []).some(function (b) { return b.active && b.kind === 'Board' && norm(b.venue) === norm(eventPlace(M, ev).venue) && playbackLoaders(M, b.key).indexOf(s) >= 0; });
-    });
+    if (picked === null && kind === 'still' && files.length && files.every(function (f) { return dayOf(str(f.row && f.row['Added At'])) >= FOOTBALL_DAK_FROM; })) keys = footballDakFirst(M, ev, keys, files);
     return { keys: keys.map(function (s) { return s.key; }), picked: picked !== null, kind: kind };
   }
   /* ---- Q-073 part 5 (the approved mockup's Library › By event): the games at venues with playback systems, as a tree (sport, then school,

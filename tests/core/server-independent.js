@@ -49,6 +49,16 @@ T('sign-up sheet: footage folders made while another save holds the lock are not
   assert.equal(games().length, 2); assert.ok(['EV0101', 'EV0102'].every(k => w.row('Events', k)['Footage Folder ID']));
 });
 
+/* ---- the equipment form */
+T('equipment form: an answer lands once with its student, and a stranger’s address is never kept', () => {
+  const w = world({ seed:indep(db => { put(db, { ['Equipment Form ID: ' + YEAR]:'equip-form', 'Hiring Student Email Domain':'school.example.invalid' }); db.Students[0]['Student Email'] = 'a@school.example.invalid'; }) }), form = w.form('equip-form');
+  const answers = { 'What are you doing?':C.EQUIP_ACTIONS[0], 'Camera kit':'Kit 1', 'SD card':'Kit 1' };
+  form.answer({ id:'R1', at:'2026-10-09T14:00:00Z', email:'A@school.example.invalid', answers }); form.answer({ id:'R2', at:'2026-10-09T14:05:00Z', email:'stranger@home.example.invalid', answers });
+  w.gas.equipSync_({}); w.gas.equipSync_({});
+  const rows = w.read('Equipment'); assert.deepEqual(rows.map(r => [r['Response ID'], r.Action, r.Kit]), [['R1', 'Checkout', 'Kit 1'], ['R2', 'Checkout', 'Kit 1']]);
+  assert.equal(rows[0]['Student Key'], w.read('Students')[0]['Student Key']); assert.ok(!JSON.stringify(w.cells()).includes('stranger@')); assert.deepEqual(w.lockedAsks, []);
+});
+
 /* ---- the AV teachers' emails */
 const teacher = db => { put(db, { 'Pickup Email':'TRUE' }); db['Hiring Contacts'] = [{ 'Contact Key':'HC1', Name:'Sample Teacher', Role:'AV teacher', School:'High', Email:TEACHER }]; db.Signups = [signed(db, 'SU0001', 'EV0101', db.Students[0])]; };
 T('AV teachers: a pickup that came up after the week’s email goes out once, and one Google refused is tried again', () => {

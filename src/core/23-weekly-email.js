@@ -150,9 +150,10 @@
       if (IVF.length) add('inventory', { title: 'Inventory: ' + IVF.length, sub: plural(IVF.length, 'thing') + ' to settle', place: 'inventory', items: IVF.map(function (f) { var t = f.short || f.text; return { text: t.charAt(0).toUpperCase() + t.slice(1), place: f.code === 'gearCheck' ? 'gearcheck:' + f.event : 'inventory' }; }) });  // 2.72.0 bug-check: a gear check opens its event  // bug-check: never a student's free text
     }
     if (P.board) {  // 2.67.0 (R-88, 1873): every event this week with board work, loaded or not
-      var bwk = boardEvents(M).filter(function (e) { return !e.cancelled && e.date >= wk.from && e.date <= wk.to; });
-      if (bwk.length) add('board', { title: 'On the board this week: ' + bwk.length, sub: plural(bwk.filter(function (e) { return !boardWork(M, e).loaded; }).length, 'event') + ' not loaded yet', place: 'board', items: bwk.map(function (e) {
-        var w = boardWork(M, e); return { text: d(e.date) + ' · ' + e.name + (w.board ? ' · ' + w.board.name : '') + ' · ' + (w.loaded ? 'loaded' : 'not loaded yet'), place: 'board:' + e.key }; }) });
+      var onBoard = function (e) { var w = boardWork(M, e), g = groupWork(M, e); return (w.loaded || (!w.buttons.length && g.length > 0)) && g.every(function (b) { return b.onBoard; }); };  // its sport's media too
+      var bwk = (M.events || []).concat(M.boardEvents || []).filter(function (e) { return !e.old && (boardWork(M, e).any || groupWork(M, e).length > 0); }).sort(function (a, b) { return (a.startDT || a.date).localeCompare(b.startDT || b.date) || a.key.localeCompare(b.key); }).filter(function (e) { return !e.cancelled && e.date >= wk.from && e.date <= wk.to; });
+      if (bwk.length) add('board', { title: 'On the board this week: ' + bwk.length, sub: plural(bwk.filter(function (e) { return !onBoard(e); }).length, 'event') + ' not loaded yet', place: 'board', items: bwk.map(function (e) {
+        var w = boardWork(M, e); return { text: d(e.date) + ' · ' + e.name + (w.board ? ' · ' + w.board.name : '') + ' · ' + (onBoard(e) ? 'loaded' : 'not loaded yet'), place: 'board:' + e.key }; }) });
     }
     if (P.open) { if (A.openShifts) add('open', { title: 'Open roles: ' + A.open, sub: 'across ' + plural(A.openShifts, 'shift'), place: 'open', items: A.openList.map(function (x) { return { text: d(x.shift.date) + ' · ' + x.shift.label + ': ' + x.roles.map(function (k) { return roleName(M, k); }).join(', '), place: 'open:' + x.shift.key }; }) }); else if (!fineT.open) clear.push('Open roles'); }
     if (P.decide) {

@@ -788,7 +788,7 @@
     o = o || {}; var clean = (rows || []).map(rosEditRow), V = null;
     try { V = rosEditView(M, ev || null, clean, { school: o.school, now: o.now }); } catch (e) { V = null; }
     var names = ((M && M.db && M.db.Students) || []).map(function (s) { return { first: s['First Name'], last: s['Last Name'] }; });
-    var files = ev ? mediaFiles(M, ev).filter(function (f) { return f.playsAs !== 'Audio'; }) : [];
+    var files = ev ? mediaFiles(M, ev).filter(function (f) { return f.playsAs !== 'Audio' && !f.board; }) : [];  // a game's own board media can name students: never sent
     var keep = ((M && M.db && M.db.Sponsors) || []).map(function (x) { return str(x.Name); }).concat(files.map(function (f) { return f.name; }));
     var sc = function (list) { return aiScrubNames(list, names, keep).rows; };
     var playsOn = o.where === 'files' && ev ? assistPlaysOn(M, ev) : {};  // R-108 part 2: where each file plays, so Claude can tell which one plays nowhere

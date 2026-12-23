@@ -97,6 +97,7 @@
   function gameMedia(M, ev, now) {
     var w = boardWork(M, ev), items = [], hidden = ev.hidden || [];
     w.buttons.forEach(function (b) { if (!b.slideshow) items.push({ kind: 'game', key: b.key, keys: b.keys.slice(), label: b.label, on: b.onBoard || w.ticked, all: w.ticked }); });
+    groupWork(M, ev).forEach(function (b) { items.push({ kind: 'game', key: b.key, keys: b.keys, label: b.label, on: b.onBoard }); });  // its sport's, one tick for every game
     w.season.forEach(function (b) { items.push({ kind: 'set', key: b.key, keys: [b.key], label: b.label, on: b.loadedFor === M.year }); });
     var warns = mediaChecks(M, ev, { now: now }).filter(function (c) { return c.level === 'warn' && hidden.indexOf('media:' + c.id) < 0; }).map(function (c) { return c.text; });
     return { items: items, left: items.filter(function (x) { return !x.on; }).length, warns: warns, any: items.length + warns.length > 0 };

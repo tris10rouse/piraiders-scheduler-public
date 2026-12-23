@@ -227,8 +227,8 @@ const BYEV = {
     return '<section class="panel byev-game' + unfold + '" data-byev-game="' + esc(ev.key) + '" aria-label="' + esc(ev.name) + '"><div class="panel-b stack" style="gap:12px">' +
       '<div class="row" style="gap:8px;align-items:baseline;flex-wrap:wrap"><h2 class="ds-h2">' + esc(ev.name) + '</h2><span class="muted">' + esc(C.fmtDate(ev.date) + ' · ' + ev.venue) + '</span><span class="grow"></span>' +
       '<button class="linkish" data-act="openEvent" data-etab="board" data-event="' + esc(ev.key) + '" data-fid="byev-open">Open the event ›</button><button class="btn sm" data-act="byevClose" data-fid="byev-close">Close</button></div>' +
-      '<p class="muted">Drop on a playback system for just that one, or on the box below for every one that can play it.</p>' +
-      '<div class="byev-cols">' + cols + '</div>' + rest + (ro ? '' : BYEV.zone('game|' + ev.key, 'Drop here for every playback system at ' + ev.venue + ' that can play it')) + '</div></section>';
+      '<p class="muted">Drop on a playback system for just that one, or on the box below for ' + (/football/i.test(ev.type) ? 'the usual ones (a picture: Daktronics first)' : 'every one that can play it') + '.</p>' +
+      '<div class="byev-cols">' + cols + '</div>' + rest + (ro ? '' : BYEV.zone('game|' + ev.key, 'Drop here for ' + (/football/i.test(ev.type) ? 'the usual playback systems at ' + ev.venue : 'every playback system at ' + ev.venue + ' that can play it'))) + '</div></section>';
   },
   /** Q-151: a zone that means the selection: 'sel|' (every selected game), 'selsys|<system>' (that system on every selected game that has
    * it), or a selected game's card ('game|<event>'). → { keys, sys } or null. */

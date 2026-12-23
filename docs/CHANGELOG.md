@@ -1,3 +1,7 @@
+## [2.285.0] – 2026-12-23
+
+**For you:** On football games, a video or graphic you drop in the Media Router now counts in the run of show: it plays on the row with its name and prints under Media to load. A row that only says Sponsor ad takes the game's ads in turn. Media you drop on Football as a whole also shows on the Game day page, the To-do, the weekly email and the media email, with one Loaded tick for every game. A football picture you add from now on plays on Daktronics; it goes to the NDI Playback Engine only when you put it there, or for a scoreboard no Daktronics loads. Pictures already on games play where they did.
+
 ## [2.284.0] – 2026-12-23
 
 **For you:** A sponsor's page now asks Which games does it play at?: pick Wylie High, East or both and the sport, then tick games or press their days under Dates. A tick puts the ad in the Media Router and the run of show together, and a drop in the Media Router ticks the game on the sponsor's page. Remove and Replace… also change every place at once, so a scoreboard no longer gets the old file; games already played keep what ran. Sponsor approvals are gone: what you upload is ready. New sponsors play only at the games you pick, and nothing asks about the rest unless you tick Remind me. Ads now say Sponsored (outside businesses) or In district (schools, programs, clubs and boosters) on the Sponsors page and in the Media Router.

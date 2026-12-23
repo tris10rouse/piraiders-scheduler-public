@@ -95,15 +95,29 @@
   var RUNDOWN_DATA_MAX = 45000;
   /** A check's id: stays the same while its words do. */
   function rosCheckId(text) { return 'c' + hashText(norm(text)).slice(0, 10); }
+  /** A football game's own and its group's stills, videos and slideshows on its playback systems (Media Router) that its Media files don't have:
+   * the run of show can play them too. Never what a scoreboard plays all year. board: true, so nothing asks where in the night they go. */
+  function screenFiles(M, ev, list) {
+    if (!isFootball(ev)) return [];
+    var c = adRuleGames(M), at = c.screen || (c.screen = Object.create(null)), all = at[ev.key];
+    if (!all) { var P = byEventItemPlays(M, ev); all = at[ev.key] = P.items.filter(function (it) { return it.on.length && P.plays(it); }).map(function (it) {
+      var r = it.rule ? it.rows[0] : (M.db['Event Files'] || []).filter(function (x) { return str(x['File Key']) === it.keys[0]; })[0]; if (!r) return null;
+      return Object.assign({}, byEventRowFile(Object.assign({}, r, { 'Event Key': ev.key })), { board: true, ids: it.ids, name: it.label, playsAs: it.kind === 'video' ? 'Video' : 'Graphic' });
+    }).filter(Boolean); }
+    return all.filter(function (x) { return !list.some(function (f) { return x.ids.indexOf(adFileId(f.row)) >= 0 || (mediaWords(f.name) && mediaWords(f.name) === mediaWords(x.name)); }); });
+  }
+  /** A run of show row that says only that an ad plays ("Sponsor ad", "Ad 2", "Commercial"): any of the game's ads. */
+  function rosAnyAd(r) { return /^(the )?(sponsors?|sponsored|in[- ]district|commercials?|ads?)( (ads?|graphics?|videos?|spots?|commercials?|breaks?))?( #?\d+)?$/i.test((str(r.media) || str(r.seg)).trim()); }
   /** One event's media files (Kind Media) with their settings: [{ key, name, playsAs, len, when, copy, sponsor, driveId, url, row }].
    * Q-027 part 1a: On TriCaster and TriCaster Auto stay in the Sheet but nothing reads them (the tick is gone with Next game). */
   function mediaFiles(M, ev) {
     var list = eventFiles(M, ev).filter(function (f) { return f.kind === 'Media'; }), have = {};
     var ruled = (ev && adRuleGames(M).byEvent[ev.key]) || [];  // a sponsor's ad this game gets from its sport's media (Media Router)
     if (ruled.length) { list.forEach(function (f) { have[adFileId(f.row)] = 1; }); list = list.concat(ruled.filter(function (r) { return !have[adFileId(r)]; }).map(function (r) { return byEventRowFile(Object.assign({}, r, { 'Event Key': ev.key })); })); }
+    list = list.concat(screenFiles(M, ev, list));
     return list.map(function (f) {
       var r = f.row;
-      return Object.assign({}, f, { playsAs: PLAYS_AS.indexOf(str(r['Plays As'])) >= 0 ? str(r['Plays As']) : '', len: str(r.Length), when: str(r.When), copy: str(r['Ad Copy']),
+      return Object.assign({}, f, { playsAs: f.board ? f.playsAs : PLAYS_AS.indexOf(str(r['Plays As'])) >= 0 ? str(r['Plays As']) : '', len: str(r.Length), when: str(r.When), copy: str(r['Ad Copy']),
         sponsor: str(r.Sponsor) });
     });
   }
@@ -168,6 +182,14 @@
       if (!seen[f.key]) { seen[f.key] = { rows: [] }; order.push(f); }
       seen[f.key].rows.push(i);
     });
+    // A row that names no ad takes the game's ads in turn, those with no place of their own first (football)
+    var open = isFootball(ev) ? idx.filter(function (i) { return !byRow[i] && rosRolls(rows[i]) && rosAnyAd(rows[i]); }) : [], ads = !open.length ? [] : files.filter(function (f) { return str(f.row['Sponsor Key']); })
+      .sort(function (a, b) { return (seen[a.key] || !whenVague(a.when) ? 1 : 0) - (seen[b.key] || !whenVague(b.when) ? 1 : 0) || str(a.row['Added At']).localeCompare(str(b.row['Added At'])) || a.name.localeCompare(b.name); });
+    if (ads.length) {
+      open.forEach(function (i, n) { var f = ads[n % ads.length]; byRow[i] = f; if (!seen[f.key]) { seen[f.key] = { rows: [] }; order.push(f); } seen[f.key].rows.push(i); });
+      order.forEach(function (f) { seen[f.key].rows.sort(function (a, b) { return idx.indexOf(a) - idx.indexOf(b); }); });
+      order.sort(function (a, b) { return idx.indexOf(seen[a.key].rows[0]) - idx.indexOf(seen[b.key].rows[0]); });
+    }
     files.filter(function (f) { return !seen[f.key]; }).sort(function (a, b) { return rosSectionOrder(a.when) - rosSectionOrder(b.when) || a.name.localeCompare(b.name); })
       .forEach(function (f) { seen[f.key] = { rows: [] }; order.push(f); });
     var list = order.map(function (f, i) { return Object.assign({}, f, { n: pad(i + 1), rows: seen[f.key].rows }); });

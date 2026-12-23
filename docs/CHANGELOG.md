@@ -1,3 +1,7 @@
+## [2.290.1] – 2026-12-23
+
+**For you:** The app's hourly background work now shares its time. When one part is slow, such as looking through a big Drop Off folder, the monthly backup, automatic updates and email alerts get their turn in the next run instead of being skipped again.
+
 ## [2.290.0] – 2026-12-23
 
 **For you:** Courier now gets the media for every game left this season, not just the next 7 days. Files go out as soon as they are in Drive and assigned, the nearest games first. On the TriCaster and 3Play, two games can use different media with the same name: the second one has its game's date added, such as "Runout Oct 14". A Daktronics button still gets its next file once the game before it ends, because it plays one file name.

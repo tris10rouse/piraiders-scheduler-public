@@ -9,10 +9,10 @@
  * When it runs: on an edit (Google's edit trigger for that sheet), every hour, after a save in the app that touches sponsors or football
  * games, and on Update now. All three triggers are timedRun_ (job "sponsorsheet").
  *
- * Script properties: PR_SPS_REC_<sponsor key> = what both sides last agreed on, as fingerprints, and which linked files were copied;
+ * Script properties: PR_SPS_REC_<sponsor key> = what both sides last agreed on, as fingerprints; PR_SPS_MED_<sponsor key> = which linked files were copied;
  * PR_SPS_BUSY = a run in progress; PR_SPS_AGAIN = something changed during it; PR_SPS_LAST = the status line.
  */
-var SPS_REC_ = 'PR_SPS_REC_', SPS_BUDGET_MS = 3 * 60000, SPS_KEEP_ = 60, SPS_SETTLE_MS = 4000;
+var SPS_REC_ = 'PR_SPS_REC_', SPS_MED_ = 'PR_SPS_MED_', SPS_BUDGET_MS = 3 * 60000, SPS_KEEP_ = 60, SPS_SETTLE_MS = 4000;
 
 /* ---------------------------------------------------------------- the sheet itself */
 function sponsorSheetBook_(S) {
@@ -92,7 +92,7 @@ function SPS_HELP_() { return {
   'sponsors name': 'Add a new sponsor in the next empty row.',
   'sponsors kind': 'Sponsored: an outside business. In district: a school, program or group of ours.',
   'sponsors active': 'Choose No for a past sponsor who isn’t back this year. Please don’t delete rows.',
-  'sponsors link': 'A Google Drive link to one file or one folder. Pictures, videos and PDFs are copied into the app. Share it with whoever gave you this sheet, or with anyone who has the link. Your files are never moved or changed. For a new version, add it as a new file.',
+  'sponsors link': 'A Google Drive link to one file or one folder. Pictures, videos and PDFs are copied into the app. In Drive, set it to Anyone with the link. Your files are never moved or changed. For a new version, add it as a new file.',
   'sponsors note': 'What the app did with this row, and anything it needs.',
   'games sponsor': 'One row for each sponsor and game. Add new ones in the next empty row.',
   'games plays': 'Yes puts all of their media on the game. No takes it off.',
@@ -100,9 +100,15 @@ function SPS_HELP_() { return {
 
 /* ---------------------------------------------------------------- one run */
 function sponsorSheetRecs_() {
-  var all = PropertiesService.getScriptProperties().getProperties(), out = {};
-  Object.keys(all).forEach(function (k) { if (k.indexOf(SPS_REC_) === 0) { try { out[k.slice(SPS_REC_.length)] = JSON.parse(all[k]) || {}; } catch (e) { /* as if new */ } } });
+  var all = PropertiesService.getScriptProperties().getProperties(), out = {}, read = function (k) { try { return JSON.parse(all[k]) || {}; } catch (e) { return {}; } };
+  Object.keys(all).forEach(function (k) { if (k.indexOf(SPS_REC_) === 0) { var n = k.slice(SPS_REC_.length); out[n] = Object.assign(read(k), out[n] && out[n].m ? { m: out[n].m } : {}); } else if (k.indexOf(SPS_MED_) === 0) { var x = k.slice(SPS_MED_.length); (out[x] = out[x] || {}).m = read(k); } });
   return out;
+}
+/** Keep one record (without its media list, which sponsorSheetLook_ keeps). A property holds 9 KB: past that the notes go first. */
+function sponsorSheetPut_(k, rec) {
+  var r = Object.assign({}, rec), size = function () { return unescape(encodeURIComponent(JSON.stringify(r))).length; }; delete r.m;
+  ['gn', 'mn', 'n', 'l'].forEach(function (f) { if (size() > 8800) delete r[f]; });
+  PropertiesService.getScriptProperties().setProperty(SPS_REC_ + k, JSON.stringify(r));
 }
 function sponsorSheetModel_(db) { return Core.buildModel(db, { year: Core.settingsMap(db)['Active School Year'], now: dbNow_().slice(0, 16) }); }
 /** Row changes saved as one save by "Sponsor sheet", in steps: each step is a function of the model as the last one left it, giving changes. */
@@ -139,12 +145,15 @@ function sponsorSheetApply_(read, recs, say) {
       P = Core.sponsorSheetPlan(M, { sponsors: read.sponsors.rows, games: read.games.rows, recs: recs, say: say, known: Core.contactKnownPeople(db), now: M.now, keys: keys });
       P.M = M; if (!P.ops.length && !P.sets.length) break;
       var fk = sponsorSheetFileKey_(db), steps = [function () { return P.ops; }];
+      var taken = {}, why = {};
       P.sets.forEach(function (x) {
         (Core.sponsorAdIndex(M)[x.sponsor] || []).forEach(function (a) {
-          steps.push(function (m) { var ad = (Core.sponsorAdIndex(m)[x.sponsor] || []).filter(function (y) { return y.key === a.key; })[0]; return ad ? sponsorSheetFileChanges_(m, Core.sponsorSheetGameOps(m, ad, x, fk, m.now)) : []; });
+          steps.push(function (m) { var ad = (Core.sponsorAdIndex(m)[x.sponsor] || []).filter(function (y) { return y.key === a.key; })[0]; if (!ad) return []; var ops = Core.sponsorSheetGameOps(m, ad, x, fk, m.now, taken); if (ops.why) why[x.sponsor] = ops.why; return sponsorSheetFileChanges_(m, ops); });
         });
       });
       saved += sponsorSheetSave_(db, steps);
+      Object.keys(P.took).forEach(function (k) { recs[k] = Core.sponsorSheetTook(recs[k], P.took[k]); sponsorSheetPut_(k, recs[k]); });
+      Object.keys(why).forEach(function (k) { say[k] = (say[k] || []).concat('One of their files couldn’t go everywhere on a game: ' + why[k]); });
     } finally { lock.releaseLock(); }
   }
   P.saved = saved; return P;
@@ -161,7 +170,7 @@ function sponsorSheetWrite_(book, read, P, recs) {
     list.forEach(function (w) {
       var row = w.row;
       if (row) { if (sig(was[row]) !== sig(cur[row])) { again = true; if (w.key) late[w.key] = 1; return; } } else row = free.length ? free.shift() : next++;
-      Core.SPS_COLS[t].forEach(function (c) { if (w.clear || w.v[c[0]] !== undefined) cells.push({ r: row, c: now.cols[c[0]], v: w.clear ? '' : Core.sheetCell(String(w.v[c[0]])), links: c[0] === 'media' && !w.clear ? w.links : null, t: w.v[c[0]] }); });
+      Core.SPS_COLS[t].forEach(function (c) { if (w.clear || w.v[c[0]] !== undefined) cells.push({ r: row, c: now.cols[c[0]], v: w.clear ? '' : Core.noLeadSym(w.v[c[0]]), links: c[0] === 'media' && !w.clear ? w.links : null, t: w.v[c[0]] }); });
     });
     var sh = now.sh, top = Math.max.apply(null, cells.map(function (x) { return x.r; }).concat([1]));
     if (top > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), top - sh.getMaxRows() + 50);
@@ -177,8 +186,8 @@ function sponsorSheetWrite_(book, read, P, recs) {
   });
   SpreadsheetApp.flush();
   var p = PropertiesService.getScriptProperties();
-  Object.keys(P.recs).forEach(function (k) { if (late[k]) return; var v = JSON.stringify(P.recs[k]); if (v !== JSON.stringify(recs[k] || null)) p.setProperty(SPS_REC_ + k, v); });
-  Object.keys(recs).forEach(function (k) { if (!P.recs[k]) p.deleteProperty(SPS_REC_ + k); });
+  Object.keys(P.recs).forEach(function (k) { if (!late[k] && JSON.stringify(P.recs[k]) !== JSON.stringify(recs[k] || null)) sponsorSheetPut_(k, P.recs[k]); });
+  Object.keys(recs).forEach(function (k) { if (!P.recs[k]) { p.deleteProperty(SPS_REC_ + k); p.deleteProperty(SPS_MED_ + k); } });
   return again;
 }
 /** The football games for the drop-down, on the hidden tab. */
@@ -188,7 +197,7 @@ function sponsorSheetLists_(book, M) {
   var n = sh.getLastRow(), have = n ? sh.getRange(1, 1, n, 1).getDisplayValues().map(function (r) { return r[0]; }) : [];
   if (JSON.stringify(have) === JSON.stringify(want)) return;
   var out = want.slice(); while (out.length < have.length) out.push('');
-  if (out.length) sh.getRange(1, 1, out.length, 1).setValues(out.map(function (x) { return [Core.sheetCell(x)]; }));
+  if (out.length) sh.getRange(1, 1, out.length, 1).setValues(out.map(function (x) { return [Core.noLeadSym(x)]; }));
 }
 function sponsorSheetRun_(o) {
   var S = Core.settingsMap(dbRead_(['Settings'])), book = sponsorSheetBook_(S); if (!book) throw new Error(SPS_GONE_);
@@ -212,22 +221,27 @@ function sponsorSheetMedia_(book, S, P, recs, say, o) {
     if (rec.lx === mark && !(o.full && L.list.some(function (x) { return x.folder; }))) return;
     if (Date.now() - o.t0 > SPS_BUDGET_MS) { out.more = true; return; }
     recs[k] = rec; out.looked++; cx = cx || sponsorSheetCx_(book, S);
-    var r = sponsorSheetLook_(cx, P.M, sp, L.list, rec, o, function () { p.setProperty(SPS_REC_ + k, JSON.stringify(rec)); });
+    var r = sponsorSheetLook_(cx, P.M, sp, L.list, rec, o, function () { p.setProperty(SPS_MED_ + k, JSON.stringify(rec.m)); });
     out.copied += r.copied; rec.mn = r.notes.join(' ').slice(0, 400); if (!rec.mn) delete rec.mn;
     if (r.more) { out.more = true; delete rec.lx; } else rec.lx = mark;
-    if (r.added && r.playing) say[k] = [(r.added === 1 ? 'A new file is' : r.added + ' new files are') + ' in the app, but not on the games already picked. Whoever runs the app puts it on those.'];
+    if (r.added && r.playing) say[k] = (say[k] || []).concat((r.added === 1 ? 'A new file is' : r.added + ' new files are') + ' in the app, but not on the games already picked. Whoever runs the app puts it on those.');
   });
   return out;
 }
 function sponsorSheetCx_(book, S) {
   var f = DriveApp.getFileById(book.getId()), who = {}, me = importsMe_();
   f.getEditors().concat(f.getViewers()).forEach(function (u) { var e = String(u.getEmail()).toLowerCase(); if (e && e !== me) who[e] = 1; });
-  return { S: S, year: String(S['Active School Year'] || ''), main: driveMainFolder_(S), who: who, me: me, cache: {}, md5: {} };
+  var dom = function (e) { return String(e).split('@')[1] || ''; };
+  return { S: S, inside: Object.keys(who).some(function (e) { return dom(e) === dom(me); }), alone: !Object.keys(who).length && eventFileAccess_(f) === 'private', year: String(S['Active School Year'] || ''), main: driveMainFolder_(S), who: who, me: me, cache: {}, md5: {} };
 }
-/** Is this yours and closed to everyone the sheet is shared with? Then its link isn't theirs to use. */
-function sponsorSheetPrivate_(cx, f) {
-  if (!importsOwned_(f, cx.me)) return false; var a = eventFileAccess_(f); if (a === 'anyone' || a === 'school') return false;
-  try { return !f.getEditors().concat(f.getViewers()).some(function (u) { return cx.who[String(u.getEmail()).toLowerCase()]; }); } catch (e) { return true; }
+/** May this file or folder be used? This runs with your access, so a link counts only when it is open to anyone with the link, or to someone the sheet is
+ * shared with. Whose file it is doesn't matter, and what can't be told is a no. Before the sheet is shared, only you can have pasted it. */
+function sponsorSheetShut_(cx, f) {
+  if (cx.alone) return false; var a = '', in_ = function (u) { return !!u && !!cx.who[String(u.getEmail()).toLowerCase()]; };
+  try { a = String(f.getSharingAccess()); } catch (e) { a = ''; }
+  if (/ANYONE/.test(a) || (/DOMAIN/.test(a) && cx.inside)) return false;
+  try { if (in_(f.getOwner())) return false; } catch (e) { /* a shared drive's has none */ }
+  try { return !f.getEditors().concat(f.getViewers()).some(in_); } catch (e) { return true; }
 }
 function sponsorSheetMd5_(cx, id) {
   if (cx.md5[id] !== undefined) return cx.md5[id];
@@ -235,16 +249,16 @@ function sponsorSheetMd5_(cx, id) {
 }
 function sponsorSheetLook_(cx, M, sp, list, rec, o, keep) {
   var N = { shut: 0, app: 0, kind: 0, many: 0, changed: 0, failed: 0 }, files = [], seen = {}, out = { copied: 0, added: 0, more: false, playing: false, notes: [] }, m = rec.m = rec.m || {};
-  var take = function (f) {
+  var take = function (f, open) {  // open: in a folder that may be used
     try {
-      if (/google-apps\.shortcut$/.test(String(f.getMimeType())) && f.getTargetId) f = DriveApp.getFileById(f.getTargetId());
+      if (/google-apps\.shortcut$/.test(String(f.getMimeType())) && f.getTargetId) { f = DriveApp.getFileById(f.getTargetId()); open = false; }
       var id = String(f.getId()); if (seen[id]) return; seen[id] = 1; if (importsTrashed_(f)) return;
       if (sponsorSheetAdOf_(M, sp, id)) return;  // the app's own copy, linked back
       var mime = String(f.getMimeType() || '');
       if (/google-apps\.folder$/.test(mime)) return;
       if (!m[id]) {
         if (eventFileRefuse_(f, cx.cache) || (cx.main && sponsorSheetInside_(f, cx.main))) { N.app++; return; }
-        if (sponsorSheetPrivate_(cx, f)) { N.shut++; return; }
+        if (!open && sponsorSheetShut_(cx, f)) { N.shut++; return; }
         if (!Core.sponsorAdPlaysAs(mime)) { N.kind++; return; }
       }
       files.push({ id: id, f: f, mime: mime });
@@ -255,13 +269,16 @@ function sponsorSheetLook_(cx, M, sp, list, rec, o, keep) {
       if (!x.folder) { take(DriveApp.getFileById(x.id)); return; }
       var d = DriveApp.getFolderById(x.id); if (importsTrashed_(d)) { N.shut++; return; }
       if (cx.main && (eventFilesUnder_(d, cx.main) || eventFilesUnder_(cx.main, d))) { N.app++; return; }
-      if (sponsorSheetPrivate_(cx, d)) { N.shut++; return; }
-      var it = d.getFiles(), n = 0; while (it.hasNext()) { if (++n > Core.SPS_MAX.files) { N.many++; break; } take(it.next()); }
+      if (sponsorSheetShut_(cx, d)) { N.shut++; return; }
+      var it = d.getFiles(), n = 0; while (it.hasNext()) { if (++n > Core.SPS_MAX.files) { N.many++; break; } take(it.next(), true); }
     } catch (e) { N.shut++; }
   });
-  var place = null, news = [];
+  var place = null, news = [], used = {}, name = function (was) {  // no two of a sponsor's ads with one name: a playback system tells them apart by it
+    var base = Core.sponsorAdName(sp, was), n = base, i = 2; while (used[Core.norm(n)]) n = base.slice(0, 95) + ' ' + i++; used[Core.norm(n)] = 1; return n;
+  };
+  Core.sponsorScreenAds(M, sp).forEach(function (a) { used[Core.norm(a.name)] = 1; });
   files.sort(function (a, b) { return String(a.f.getName()).localeCompare(String(b.f.getName())); }).forEach(function (x) {
-    var was = String(x.f.getName() || ''), at = String(x.f.getLastUpdated().getTime()), had = m[x.id], row;
+    var was = String(x.f.getName() || ''), at = String(x.f.getLastUpdated().getTime()), had = m[x.id], nm = '', row;
     try {
       if (had) {
         if (had[1] !== at) N.changed++;
@@ -274,11 +291,13 @@ function sponsorSheetLook_(cx, M, sp, list, rec, o, keep) {
         var sum = sponsorSheetMd5_(cx, x.id), twin = sum && Core.sponsorScreenAds(M, sp).filter(function (a) { return a.driveId && sponsorSheetMd5_(cx, a.driveId) === sum; })[0];
         if (twin) { m[x.id] = [twin.driveId, at, 1, cx.year]; return; }  // the same file is there already
         if (!place) { place = sponsorPlace_(cx.S, M.sponsors, sp, cx.year); place = place.base && place.to ? mediaPath_(place.base, place.to) : eventFilesFolder_(cx.year, cx.S).folder; }
-        var ext = (/\.[A-Za-z0-9]{2,5}$/.exec(was) || [''])[0], cp = x.f.makeCopy(Core.sponsorAdName(sp, was) + ext, place);
-        had = m[x.id] = [String(cp.getId()), at, 0, cx.year]; keep(); out.copied++;  // kept at once, so a run cut short never copies it twice
+        var ext = (/\.[A-Za-z0-9]{2,5}$/.exec(was) || [''])[0], cp = x.f.makeCopy((nm = name(was)) + ext, place);
+        had = m[x.id] = [String(cp.getId()), at, 0, cx.year];
+        try { keep(); } catch (e) { delete m[x.id]; cp.setTrashed(true); throw e; }  // our copy, never the original
+        out.copied++;  // kept at once, so a run cut short never copies it twice
       }
       var len = ''; if (/^video\//.test(x.mime)) { try { len = Core.lengthFromMs(driveVideoLengths_([x.id]).lengths[x.id]); } catch (e) { len = ''; } }
-      row = { name: Core.sponsorAdName(sp, was), driveId: had[0], link: String(DriveApp.getFileById(had[0]).getUrl() || ''), mime: x.mime, len: len };
+      row = { name: nm || name(was), driveId: had[0], link: String(DriveApp.getFileById(had[0]).getUrl() || ''), mime: x.mime, len: len };
       news.push({ had: had, row: row });
     } catch (e) { N.failed++; console.warn('Sponsor sheet media: ' + e.message); }
   });
@@ -296,7 +315,7 @@ function sponsorSheetLook_(cx, M, sp, list, rec, o, keep) {
     news.forEach(function (x) { x.had[2] = 1; x.had[3] = cx.year; }); keep();
   }
   var say = function (n, one, many) { if (n) out.notes.push(n === 1 ? one : n + ' ' + many); };
-  if (N.shut) out.notes.push('The app can’t open that link, or part of it. Share it with whoever gave you this sheet, or with anyone who has the link.');
+  if (N.shut) out.notes.push('The app can’t use that link, or part of it. In Drive, set it to Anyone with the link.');
   say(N.app, 'That link is to the app’s own files. Link their file or folder instead.', 'linked files are the app’s own, so they were left alone.');
   say(N.kind, 'One linked file isn’t a picture, video or PDF, so it wasn’t copied.', 'linked files aren’t pictures, videos or PDFs, so they weren’t copied.');
   if (N.many) out.notes.push('Too many files. The app copies up to ' + Core.SPS_MAX.files + ' from a folder.');
@@ -349,6 +368,12 @@ function sponsorSheetTriggers_(id) {
   [ScriptApp.newTrigger('timedRun_').forSpreadsheet(id).onEdit(), ScriptApp.newTrigger('timedRun_').timeBased().everyHours(1)].forEach(function (b) { jobs[String(b.create().getUniqueId())] = 'sponsorsheet'; weeklySetProp_('PR_TIMED_JOBS', jobs); });
   weeklySetProp_('PR_SPS_SCHED', id); return true;
 }
+/** Before Repair adds a column back: it starts blank, and a blank must not read as cleared by the organizer. */
+function sponsorSheetForget_(book) {
+  var sh = book.getSheetByName(Core.SPS_TABS.sponsors), w = sh ? sh.getLastColumn() : 0, head = w ? sh.getRange(1, 1, 1, w).getDisplayValues()[0].map(Core.norm) : [];
+  var lost = Core.SPS_COLS.sponsors.filter(function (c) { return head.indexOf(Core.norm(c[1])) < 0; }), recs = sponsorSheetRecs_(); if (!lost.length) return;
+  Object.keys(recs).forEach(function (k) { if (!recs[k].f) return; lost.forEach(function (c) { delete recs[k].f[c[0]]; }); if (!Object.keys(recs[k].f).length) delete recs[k].f; sponsorSheetPut_(k, recs[k]); });
+}
 function sponsorSheetSet_(set) {
   var lock = dbLock_(); try { var db = dbRead_(['Settings']); Object.keys(set).forEach(function (k) { dbSetting_(db, k, set[k]); }); dbBumpRevision_(db); dbWrite_(db, ['Settings']); } finally { lock.releaseLock(); }
 }
@@ -378,10 +403,10 @@ function sponsorSheetDo_(p) {
           var f = DriveApp.getFileById(book.getId()); if (f.setShareableByEditors) f.setShareableByEditors(false);
           sponsorSheetSetup_(book); sponsorSheetLists_(book, sponsorSheetModel_(dbReadAll_()));
           var props = PropertiesService.getScriptProperties(), recs = sponsorSheetRecs_();  // a new sheet agrees on nothing yet, but what was copied stays copied
-          Object.keys(recs).forEach(function (k) { if (recs[k].m) props.setProperty(SPS_REC_ + k, JSON.stringify({ m: recs[k].m })); else props.deleteProperty(SPS_REC_ + k); });
+          Object.keys(recs).forEach(function (k) { props.deleteProperty(SPS_REC_ + k); });
           set[Core.SPS_KEYS.id] = book.getId(); set[Core.SPS_KEYS.on] = 'TRUE'; sponsorSheetSet_(set);
         } catch (e) { try { DriveApp.getFileById(book.getId()).setTrashed(true); } catch (e2) { console.warn('New sponsor sheet not trashed: ' + e2.message); } throw e; }
-      } else { sponsorSheetSetup_(book); if (!o.on) { set[Core.SPS_KEYS.on] = 'TRUE'; sponsorSheetSet_(set); } }
+      } else { sponsorSheetForget_(book); sponsorSheetSetup_(book); if (!o.on) { set[Core.SPS_KEYS.on] = 'TRUE'; sponsorSheetSet_(set); } }
     } finally { shiftCalEnd_('PR_SPS_BUSY'); }
     r = sponsorSheetSync_({ full: true });
   } else if (kind === 'on' || kind === 'off') {

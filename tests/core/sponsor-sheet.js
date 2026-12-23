@@ -16,7 +16,10 @@ function start(o = {}) {
     db['Event Files'] = (db['Event Files'] || []).concat(AD('EF0901', 'SN0001', 'Smile', 'old-ad-file-000001', { Sponsor:'Maple Dental' }));
     if (o.more) o.more(db);
   } });
-  w.triggers = [];
+  // a property holds 9 KB, as Google's does
+  w.gas.PropertiesService = (P => ({ getScriptProperties:() => { const p = P.getScriptProperties(), put = p.setProperty; p.setProperty = (k, v) => { if (Buffer.byteLength(String(v)) > 9216) throw new Error('Argument too large: value'); put(k, v); }; return p; } }))(w.gas.PropertiesService);
+  w.triggers = []; /** Someone types while a run is between the app and the sheet. */
+  w.during = fn => { const f = w.gas.sponsorSheetLists_; let once = true; w.gas.sponsorSheetLists_ = (...a) => { if (once) { once = false; fn(); } return f(...a); }; w.edited(); w.gas.sponsorSheetLists_ = f; w.edited(); };  // the edit's own trigger comes after
   const make = fn => { const t = { id:'t' + (++w.n), fn }, b = { timeBased:() => b, everyHours(n) { t.hours = n; return b; }, forSpreadsheet(id) { t.book = id; return b; }, onEdit() { t.edit = true; return b; }, create() { w.triggers.push(t); return { getUniqueId:() => t.id }; } }; return b; };
   w.gas.ScriptApp = { newTrigger:make, getProjectTriggers:() => w.triggers.map(t => ({ getHandlerFunction:() => t.fn, getUniqueId:() => t.id, t })), deleteTrigger(x) { w.triggers = w.triggers.filter(t => t !== x.t); } };
   w.call = d => w.gas.apiSponsorSheet({ do:d });
@@ -116,8 +119,8 @@ T('sponsor sheet: a student, a bad email, a second row of a sponsor and a formul
   const w = start(), st = w.read('Students')[0], full = st['First Name'] + ' ' + st['Last Name'], n = w.read('Contacts').length;
   const a = w.add('sponsors', { name:'Cedar Cafe', kind:'Sponsored', n1:full }), b = w.add('sponsors', { name:'Dogwood', kind:'Sponsored', e1:'not an email' }), c = w.add('sponsors', { name:'maple dental', kind:'Sponsored' }), d = w.add('sponsors', { name:'=HYPERLINK("x")', kind:'Sponsored' });
   w.type('sponsors', w.of('sponsors', { name:'Robotics' }).row, { n1:full, p1:'555-0123' }); w.edited();
-  const at = r => w.rows('sponsors').find(x => x.row === r); assert.match(at(a).note, /adult/); assert.doesNotMatch(at(a).note, /student/i); assert.match(at(b).note, /email/); assert.match(at(c).note, /Already on this list/);
-  assert.equal(w.read('Contacts').length, n); assert.match(w.of('sponsors', { name:'Robotics' }).note, /adult/);
+  const at = r => w.rows('sponsors').find(x => x.row === r); assert.equal(at(a).note, 'In the app. No media for this year yet.', 'the sheet doesn’t say who is a student'); assert.match(w.last().look.join(), /Cedar Cafe: .*matches a student/); assert.match(at(b).note, /email/); assert.match(at(c).note, /Already on this list/);
+  assert.equal(w.read('Contacts').length, n); assert.match(w.last().look.join(), /Robotics Club: .*matches a student/); assert.doesNotMatch(w.of('sponsors', { name:'Robotics' }).note, /match|student/);
   assert.equal(w.row('Sponsors', at(d).id).Name, 'HYPERLINK("x")'); assert.ok(!JSON.stringify(w.tabOf('sponsors').rows).includes('formula')); w.still();
 });
 T('sponsor sheet: a Drive chip counts as its link', () => {
@@ -147,13 +150,14 @@ T('sponsor sheet: a game picked before the media waits for it', () => {
   const f = w.file('Robot.png', w.root, { owner:ORG, mime:'image/png', text:'robot' }); w.type('sponsors', w.of('sponsors', { name:'Robotics' }).row, { link:link(f) }); w.edited(); assert.deepEqual(w.on('SN0002'), ['EV0901']); assert.equal(w.of('games', {}).note, 'On this game.'); w.still();
 });
 T('sponsor sheet: a link to the app’s own files, to your private file, to nothing or to another site copies nothing', () => {
-  const w = start(), row = w.of('sponsors', { name:'Maple' }).row, n = () => w.read('Event Files').length, was = n(), up = w.folder('PiRaiders Backups'), files = Object.values(w.items).length;
+  const w = start(), row = w.of('sponsors', { name:'Maple' }).row, n = () => w.read('Event Files').length, was = n(), up = w.folder('PiRaiders Backups'), files = Object.values(w.items).length; w.items[w.settings()['Sponsor Sheet ID']].viewers = [ORG];
+  const theirs = w.file('Someone medical.pdf', w.root, { owner:'third@else.example.invalid', mime:'application/pdf', text:'m' }), school = w.file('Pay.pdf', w.root, { mime:'application/pdf', text:'p', access:'DOMAIN' }), den = w.folder('Den', w.root, { owner:'third@else.example.invalid' }); w.file('In den.png', den, { owner:'third@else.example.invalid', mime:'image/png', text:'d' });
   const mine = w.file('My taxes.pdf', w.root, { mime:'application/pdf', text:'secret' }), app = w.file('backup.pdf', up, { owner:ORG, mime:'application/pdf', text:'b' });
-  for (const [u, why] of [[link(mine), /can’t open that link/], [link(app), /app’s own files/], [link(up), /can’t open|own files/], ['https://drive.google.com/file/d/aaaaaaaaaaaaaaaaaaaa/view', /can’t open/], ['https://example.invalid/pic.png', /isn’t a Google Drive link/], ['ask Mara', /isn’t a Google Drive link/]]) {
-    w.type('sponsors', row, { link:u }); w.edited(); const note = w.of('sponsors', { name:'Maple' }).note; assert.match(note, why, u); assert.doesNotMatch(note, /taxes/);
+  for (const [u, why] of [[link(mine), /can’t use that link/], [link(theirs), /can’t use/], [link(school), /can’t use/], [link(den), /can’t use/], [link(app), /app’s own files/], [link(up), /can’t use|own files/], ['https://drive.google.com/file/d/aaaaaaaaaaaaaaaaaaaa/view', /can’t use/], ['https://example.invalid/pic.png', /isn’t a Google Drive link/], ['ask Mara', /isn’t a Google Drive link/]]) {
+    w.type('sponsors', row, { link:u }); w.edited(); const note = w.of('sponsors', { name:'Maple' }).note; assert.match(note, why, u); assert.doesNotMatch(note, /taxes|medical|Pay/);
   }
-  assert.equal(n(), was); assert.equal(Object.values(w.items).length, files + 2);
-  mine.viewers = [ORG]; w.items[w.settings()['Sponsor Sheet ID']].viewers = [ORG]; w.type('sponsors', row, { link:link(mine) }); w.edited(); assert.equal(n(), was + 1, 'yours, once you share it with them');
+  assert.equal(n(), was); assert.equal(Object.values(w.items).length, files + 6);
+  mine.viewers = [ORG]; w.type('sponsors', row, { link:'' }); w.edited(); w.type('sponsors', row, { link:link(mine) }); w.edited(); assert.equal(n(), was + 1, 'yours, once you share it with them');
 });
 T('sponsor sheet: a run cut short after a copy finishes later without a second copy, and a failed copy is tried again', () => {
   const w = start(), f = w.file('Ad.png', w.root, { owner:ORG, mime:'image/png', text:'pic' }), copies = () => Object.values(w.items).filter(x => x.text === 'pic').length, save = w.gas.sponsorSheetSave_;
@@ -167,6 +171,48 @@ T('sponsor sheet: a cell typed while the app is working is never written over', 
   w.gas.sponsorSheetLists_ = (...a) => { if (once) { once = false; w.type('sponsors', r.row, { n2:'Typed Now' }); } return lists(...a); }; w.gas.apiSponsorSheet({ do:'saved' });
   const now = w.of('sponsors', { name:'Maple' }); assert.deepEqual([now.n2, now.p1], ['Typed Now', '555-0777']); assert.ok(w.read('Contacts').some(c => c.Name === 'Typed Now')); w.still();
 });
+T('sponsor sheet: a correction typed while the app is working wins over what was typed first', () => {
+  const w = start(), m = w.of('sponsors', { name:'Maple' }).row; w.type('sponsors', m, { p1:'555-01' }); w.during(() => w.type('sponsors', m, { p1:'555-0199' })); assert.equal(w.row('Contacts', 'CT0901')['Work Phone'], '555-0199'); assert.doesNotMatch(w.of('sponsors', { name:'Maple' }).note, /different/); w.still();
+  let g = w.add('games', { sponsor:'Maple Dental', game:w.game('EV0901') }); w.during(() => w.type('games', g, { plays:'No' })); assert.deepEqual(w.on('SN0001'), []); w.still();
+  g = w.add('games', { sponsor:'Maple Dental', game:w.game('EV0902') }); w.during(() => w.type('games', g, { game:w.game('EV0903') })); assert.deepEqual(w.on('SN0001'), ['EV0903']); w.still();
+  const b = w.add('sponsors', { name:'Birch Book', kind:'Sponsored', n1:'Bo Fake' }), n = w.read('Sponsors').length; w.during(() => w.type('sponsors', b, { name:'Birch Books' }));
+  assert.deepEqual(w.read('Sponsors').slice(n).map(r => r.Name), ['Birch Books']); assert.equal(w.rows('sponsors').filter(r => /Birch/.test(r.name)).length, 1); assert.equal(w.read('Contacts').filter(c => c.Name === 'Bo Fake').length, 1); w.still();
+});
+T('sponsor sheet: a sponsor deleted in the app stays deleted, even when its row is edited at that moment', () => {
+  const w = start(), r = w.of('sponsors', { name:'Diner' }).row; w.save({ table:'Sponsors', key:'SN0003', before:w.row('Sponsors', 'SN0003'), after:null }); w.during(() => w.type('sponsors', r, { p1:'555-0101' }));
+  assert.equal(w.read('Sponsors').length, 2); assert.equal(w.of('sponsors', { name:'Diner' }), undefined); w.still();
+});
+T('sponsor sheet: new dates and names in the app never move a pick to another game or sponsor', () => {
+  const w = start(); w.save(w.edit('Events', 'EV0901', { 'Event Name':'JV' }), w.edit('Events', 'EV0902', { 'Event Name':'JV' })); w.gas.apiSponsorSheet({ do:'saved' }); w.add('games', { sponsor:'Maple Dental', game:w.game('EV0901') }); w.edited();
+  w.save(w.edit('Events', 'EV0901', { 'Event Date':'2026-11-20' }), w.edit('Events', 'EV0902', { 'Event Date':'2026-10-23' })); w.edited(); assert.deepEqual(w.on('SN0001'), ['EV0901']); assert.equal(w.rows('games')[0].game, w.game('EV0901')); w.still();
+  w.save(w.edit('Sponsors', 'SN0001', { Name:'Maple Two' }), w.edit('Sponsors', 'SN0003', { Name:'Maple Dental' })); w.edited(); assert.deepEqual([w.on('SN0001'), w.on('SN0003')], [['EV0901'], []]); assert.equal(w.rows('games')[0].sponsor, 'Maple Two'); w.still();
+});
+T('sponsor sheet: contacts moved, swapped or typed again keep their own record', () => {
+  const w = start({ more:db => { db.Contacts.find(c => c['Contact Key'] === 'CT0901').Notes = 'about Mara'; db.Contacts.push(CON('CT0902', 'Nia Fake', 'nia@maple.example.invalid', 'Maple Dental')); } }), row = w.of('sponsors', { name:'Maple' }).row, n = w.read('Contacts').length;
+  const A = { n1:'Mara Fake', e1:'mara@maple.example.invalid', p1:'555-0100' }, B = { n1:'Nia Fake', e1:'nia@maple.example.invalid', p1:'' }, two = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k[0] + 2, v])), none = { n1:'', e1:'', p1:'' };
+  const own = () => { assert.equal(w.read('Contacts').length, n); assert.deepEqual([w.row('Contacts', 'CT0901').Name, w.row('Contacts', 'CT0901').Notes, w.row('Contacts', 'CT0902').Name], ['Mara Fake', 'about Mara', 'Nia Fake']); };
+  w.type('sponsors', row, { ...B, ...two(A) }); w.edited(); own(); w.still();
+  w.type('sponsors', row, { ...none, ...two({ ...A, p1:'555-0177' }) }); w.edited(); own(); assert.deepEqual([w.row('Contacts', 'CT0901').Active, w.row('Contacts', 'CT0902').Active, w.row('Contacts', 'CT0901')['Work Phone']], [true, false, '555-0177']); w.still();
+  w.type('sponsors', row, two(none)); w.edited(); assert.equal(w.row('Contacts', 'CT0901').Active, false); w.type('sponsors', row, A); w.edited(); own(); assert.equal(w.row('Contacts', 'CT0901').Active, true); w.still();
+});
+T('sponsor sheet: Repair never clears what a lost column held', () => {
+  const w = start(); w.tabOf('sponsors').rows[0][4] = 'Mail'; w.edited(); assert.equal(w.last().ok, false); w.call('make'); assert.equal(w.row('Contacts', 'CT0901').Email, 'mara@maple.example.invalid');
+  const h = w.tabOf('sponsors').rows; assert.equal(h.find(r => r[0] === 'Maple Dental')[h[0].indexOf('Contact email')], 'mara@maple.example.invalid');
+});
+T('sponsor sheet: a read is not media on a game, and two files with one name both play', () => {
+  const w = start({ more:db => db['Event Files'].push(AD('EF0902', 'SN0001', 'Words', '', { 'Plays As':'Read', Link:'', 'Drive ID':'', 'Event Key':'EV0901' })) }); assert.equal(w.rows('games').length, 0); w.add('games', { sponsor:'Maple Dental', game:w.game('EV0901') }); w.edited();
+  assert.ok(C.sponsorAdIndex(w.model()).SN0001.find(a => a.key === 'EF0901').events.some(e => e.key === 'EV0901')); w.still();
+  const shop = w.folder('Two', w.root, { owner:ORG }); w.file('Fall ad.png', shop, { owner:ORG, mime:'image/png', text:'one' }); w.file('Fall ad.mp4', shop, { owner:ORG, mime:'video/mp4', text:'two' });
+  w.type('sponsors', w.of('sponsors', { name:'Robotics' }).row, { link:link(shop) }); w.add('games', { sponsor:'North Robotics Club', game:w.game('EV0901') }); w.edited();
+  const ads = C.sponsorAdIndex(w.model()).SN0002; assert.equal(new Set(ads.map(a => a.name)).size, 2); assert.ok(ads.every(a => a.events.length === 1)); w.still();
+});
+T('sponsor sheet: ten links, sixty copied files and long notes still fit what Google keeps', () => {
+  const w = start(), row = w.of('sponsors', { name:'Robotics' }).row, id = i => 'x'.repeat(28) + String(i).padStart(5, '0'), L = [];
+  for (let i = 0; i < 80; i++) { const f = w.file('Ad ' + i + '.png', w.root, { owner:ORG, mime:'image/png', text:'pic ' + i }); delete w.items[f.id]; f.id = id(i); w.items[f.id] = f; L.push(link(f)); }
+  for (let i = 0; i < 80; i += 10) { w.type('sponsors', row, { link:L.slice(i, i + 10).join('\n') }); w.edited(); assert.equal(w.last().ok, true, w.last().message); }
+  assert.equal(C.sponsorAdIndex(w.model()).SN0002.length, 60); assert.match(w.of('sponsors', { name:'Robotics' }).note, /Too many files/); w.still();
+});
+T('sponsor sheet: only the owner may ask for it', () => { const w = start(), was = w.rev(); w.asking = 'someone@else.example.invalid'; for (const d of ['state', 'make', 'sync', 'off', 'saved']) assert.throws(() => w.call(d)); w.asking = ME; assert.equal(w.rev(), was); });
 T('sponsor sheet: rows sorted or moved by hand stay with their sponsor, off stops everything, and Repair puts a heading back', () => {
   const w = start(), sh = w.tabOf('sponsors'); w.add('games', { sponsor:'Maple Dental', game:w.game('EV0901') }); w.edited();
   sh.rows = [sh.rows[0], ...sh.rows.slice(1).reverse()]; const rev = w.rev(); w.edited(); assert.equal(w.rev(), rev); w.still();

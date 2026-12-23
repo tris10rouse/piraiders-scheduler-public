@@ -1,3 +1,7 @@
+## [2.284.0] – 2026-12-23
+
+**For you:** A sponsor's page now asks Which games does it play at?: pick Wylie High, East or both and the sport, then tick games or press their days under Dates. A tick puts the ad in the Media Router and the run of show together, and a drop in the Media Router ticks the game on the sponsor's page. Remove and Replace… also change every place at once, so a scoreboard no longer gets the old file; games already played keep what ran. Sponsor approvals are gone: what you upload is ready. New sponsors play only at the games you pick, and nothing asks about the rest unless you tick Remind me. Ads now say Sponsored (outside businesses) or In district (schools, programs, clubs and boosters) on the Sponsors page and in the Media Router.
+
 ## [2.283.0] – 2026-12-22
 
 **For you:** When you turn on shifts on calendars, Independent filmers get the games they signed up for too. A game moves when its time changes, and goes to a substitute once you confirm them. Only games still to come are added.

@@ -1,8 +1,8 @@
 const E = require('./_engine.js');
 const { C, T, assert, base, model, fileRow } = E;
 
-const sys = (key, name, kind, venue) => C.boardRow({ key, name, kind, venue });
-const db0 = () => { const db = base(); db.Boards.push(sys('BD0011', 'Stadium Engine', 'NDI Playback Engine', 'Test Stadium'), sys('BD0013', 'Stadium Daktronics', 'Daktronics Playback', 'Test Stadium')); return db; };
+const sys = (key, name, kind, venue, serves) => Object.assign(C.boardRow({ key, name, kind, venue }), { Serves: serves || '' });
+const db0 = () => { const db = base(); db.Boards.push(sys('BD0011', 'Stadium Engine', 'NDI Playback Engine', 'Test Stadium', 'BD0090'), sys('BD0090', 'Engine only', 'Board', 'Test Stadium'), sys('BD0013', 'Stadium Daktronics', 'Daktronics Playback', 'Test Stadium', 'BD0001')); return db; };
 const info = (db, folders) => { const M = model(db); return { M, of: C.mediaInfo(M, { folders: folders || {} }) }; };
 const idsOf = (M, keys) => C.mediaRowIds(M, keys);
 

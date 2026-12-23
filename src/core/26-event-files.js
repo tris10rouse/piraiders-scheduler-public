@@ -1227,6 +1227,11 @@
     var keys = picked !== null
       ? systems.filter(function (s) { return picked.indexOf(s.key) >= 0 && systemCanPlay(s, kind); })
       : systems.filter(function (s) { return boardHasCourier(s) && systemCanPlay(s, kind); });
+    // Football (his rule, 2026-12-21): Daktronics first; an NDI engine only when the game is pinned to it, or for a scoreboard there no Daktronics
+    // covers. Only the default: what he dragged there stays, and nothing saved changes. Other sports as before.
+    if (picked === null && isFootball(ev) && keys.some(function (s) { return boardKindOf(s.kind) === 'Daktronics Playback'; })) keys = keys.filter(function (s) {
+      return boardKindOf(s.kind) !== 'NDI Playback Engine' || str(ev.boardKey) === s.key || (M.boards || []).some(function (b) { return b.active && b.kind === 'Board' && norm(b.venue) === norm(eventPlace(M, ev).venue) && playbackLoaders(M, b.key).indexOf(s) >= 0; });
+    });
     return { keys: keys.map(function (s) { return s.key; }), picked: picked !== null, kind: kind };
   }
   /* ---- Q-073 part 5 (the approved mockup's Library › By event): the games at venues with playback systems, as a tree (sport, then school,

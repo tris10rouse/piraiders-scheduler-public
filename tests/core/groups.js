@@ -10,7 +10,7 @@ const game = (db, key, date, type, home) => {
 };
 const db0 = () => {
   const db = base();
-  db.Boards.push(sys('BD0010', 'Stadium Daktronics', 'Daktronics Playback', 'Test Stadium'), sys('BD0011', 'Stadium Engine', 'NDI Playback Engine', '', 'BD0001'),
+  db.Boards.push(sys('BD0010', 'Stadium Daktronics', 'Daktronics Playback', 'Test Stadium', 'BD0001'), sys('BD0011', 'Stadium Engine', 'NDI Playback Engine', '', 'BD0001; BD0090'), sys('BD0090', 'Engine only', 'Board', 'Test Stadium'),
     sys('BD0012', 'Switcher', 'Switcher', 'Test Stadium'));
   game(db, 'EV9721', '2026-11-03', 'Girls Soccer', 'High'); game(db, 'EV9722', '2026-11-04', 'Boys Soccer', 'High'); game(db, 'EV9723', '2026-11-05', 'Girls Soccer', 'East');
   return db;

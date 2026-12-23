@@ -8,7 +8,7 @@ const SECRET = C.engineHexBytes('ab'.repeat(32));
 const sys = (key, name, kind, venue, serves) => Object.assign(C.boardRow({ key, name, kind, venue }), { Serves: serves || '' });
 const db0 = () => {
   const db = base();
-  db.Boards.push(sys('BD0010', 'Stadium Daktronics', 'Daktronics Playback', 'Test Stadium'), sys('BD0011', 'Stadium Engine', 'NDI Playback Engine', '', 'BD0001'),
+  db.Boards.push(sys('BD0010', 'Stadium Daktronics', 'Daktronics Playback', 'Test Stadium', 'BD0001'), sys('BD0011', 'Stadium Engine', 'NDI Playback Engine', '', 'BD0001; BD0090'), sys('BD0090', 'Engine only', 'Board', 'Test Stadium'),
     sys('BD0012', 'Switcher', 'Switcher', 'Test Stadium'));
   return db;
 };
@@ -56,7 +56,7 @@ T('Q-073 part 7: each media goes to the Engine systems it plays on; a game with 
 });
 
 T('Q-073 part 7: one media on two Engine systems is two selections; dragged off the Engine it isn’t sent; his pick of a system wins', () => {
-  const db = db0(); db.Boards.push(sys('BD0013', 'Second Engine', 'NDI Playback Engine', 'Test Stadium'));
+  const db = db0(); db.Boards.push(sys('BD0013', 'Second Engine', 'NDI Playback Engine', 'Test Stadium', 'BD0090'));
   const walk = db['Event Files'].find(x => x['File Key'] === 'EF9708');
   let r = C.engineSelections(model(db), { localOf, plan: { version: 2, systems: C.engineCatalogPlan(model(db), [], {}).systems } });
   const two = r.events.find(e => e.eventKey === 'EV9701').selections.filter(s => s.button.displayLabel === 'Walk-on.png');
@@ -74,7 +74,7 @@ T('Q-073 part 7: a group rule’s media reaches its games on the Engine; a seaso
   const db = db0();
   db['Event Files'].push(Object.assign({}, db['Event Files'].find(x => x['File Key'] === 'EF9708'), { 'File Key': 'EFR001', 'Event Key': '', Name: 'Team intro.png', 'Drive ID': 'DRV_EFR001_xxxxxx',
     'Season From': '07-01', Data: '{"piraiders.group":{"sport":"Football","from":"2026-10-01"}}' }));
-  db.Boards.find(b => b['Board Key'] === 'BD0011').Serves = 'BD0001; BD0002';
+  db.Boards.find(b => b['Board Key'] === 'BD0011').Serves = 'BD0001; BD0002; BD0090';
   const r = sels2(db);
   assert.ok(on(r, 'EV9704').some(x => x[0] === 'event' && x[1] === 'Team intro.png' && x[2] === 'BD0011'), 'the rule reaches a coming Football game');
   assert.ok(on(r, 'EV9701').some(x => x[1] === 'Team intro.png'));

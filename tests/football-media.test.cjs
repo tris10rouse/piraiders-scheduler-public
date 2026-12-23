@@ -45,3 +45,15 @@ test('other sports stay as they were', () => {
   const M = build([row('R', '', 'Runout', { ...video, ...rule('Volleyball') }), row('V', 'G1', 'Intro', video)], 'Volleyball');
   assert.deepEqual(show(M).list, []); assert.deepEqual(C.gameMedia(M, M.eventByKey.G1, NOW).items.map(x => x.label), ['Intro']);
 });
+
+test('a football picture goes to Daktronics by default; the Engine takes it only for a board no Daktronics covers, when he put it there, or when the game is pinned to it', () => {
+  const boards = (dak, ndi) => [['SB','Board',''], ['SB2','Board',''], ['DAK','Daktronics Playback',dak], ['NDI','NDI Playback Engine',ndi]].map(([k, kind, s]) => ({ 'Board Key':k, Name:k, Kind:kind, Venue:'Test Stadium', Active:true, Serves:s }));
+  const on = (M, k = 'G1') => C.byEventGame(M, k).items.map(x => x.on.join()).join(' ');
+  const pic = row('P', 'G1', 'Logo'), mine = row('P', 'G1', 'Logo', { Data:'{"piraiders.plays":["DAK","NDI"]}' });
+  assert.equal(on(build([pic])), 'DAK'); assert.equal(on(build([mine])), 'DAK,NDI', 'put on the Engine by hand: stays');
+  assert.equal(on(build([pic], 'Football', { Boards:boards('', '') })), 'DAK'); assert.equal(on(build([pic], 'Football', { Boards:boards('SB', 'SB2') })), 'DAK,NDI'); assert.equal(on(build([pic], 'Football', { Boards:boards('SB', 'SB') })), 'DAK');
+  assert.equal(on(build([pic], 'Football', { Boards:boards('', '').filter(b => b['Board Key'] !== 'DAK') })), 'NDI', 'no Daktronics there');
+  assert.equal(on(build([pic], 'Volleyball')), 'DAK,NDI', 'other sports as before');
+  assert.equal(on(build([row('P1', 'G1', 'Loop 1', { Button:'Loop' }), row('P2', 'G1', 'Loop 2', { Button:'Loop' })])), 'NDI', 'a slideshow: only the Engine plays one');
+  const pinned = build([pic]).db; pinned.Events[0].Board = 'NDI'; assert.equal(on(C.buildModel(pinned, { year:YEAR, now:NOW })), 'DAK,NDI');
+});

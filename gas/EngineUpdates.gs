@@ -24,11 +24,11 @@ var CURUPD_WEB_ = 'https://github.com/';
 
 /** The products whose builds the app copies (Q-095). Made when asked, never at load (Core loads in its own file). */
 function engUpdEngine_() {
-  return { id: 'engine', kind: 'NDI Playback Engine', prop: ENGUPD_P_, busy: ENGUPD_BUSY_, nowP: ENGUPD_NOW_, dir: ENGUPD_DIR_, prefix: Core.ENGINE_UPD_PREFIX,
+  return { id: 'engine', kinds: ['NDI Playback Engine'], prop: ENGUPD_P_, busy: ENGUPD_BUSY_, nowP: ENGUPD_NOW_, dir: ENGUPD_DIR_, prefix: Core.ENGINE_UPD_PREFIX,
     format: Core.ENGINE_UPD.format, note: Core.ENGINE_UPD.note, fetcher: function () { return engUpdFetch_; } };
 }
 function engUpdCourier_() {
-  return { id: 'courier', kind: 'Daktronics Playback', prop: 'PR_COURIER_UPD', busy: 'PR_COURIER_UPD_BUSY', nowP: 'PR_COURIER_UPD_NOW', dir: 'Courier updates', prefix: Core.COURIER_UPD_PREFIX,
+  return { id: 'courier', kinds: ['Daktronics Playback', 'Switcher', 'Replay'], prop: 'PR_COURIER_UPD', busy: 'PR_COURIER_UPD_BUSY', nowP: 'PR_COURIER_UPD_NOW', dir: 'Courier updates', prefix: Core.COURIER_UPD_PREFIX,
     format: Core.COURIER_UPD.format, note: Core.COURIER_UPD.note, fetcher: curUpdFetcher_ };
 }
 function engUpdProducts_() { return [engUpdEngine_(), engUpdCourier_()]; }
@@ -52,11 +52,11 @@ function engUpdNowDrop_(ids, looked, P) {
   var k = (P || engUpdEngine_()).nowP;
   feedLocked_(function () { var n = feedGet_(k) || {}; ids.forEach(function (id) { delete n[id]; }); if (looked) delete n._look; feedSet_(k, Object.keys(n).length ? n : null); });
 }
-/** The paired machines of a product: active rows of its Kind (NDI Playback Engine; Q-095: Daktronics Playback) with a pairing and a key.
+/** The paired machines of a product: active rows of its Kind (NDI Playback Engine; Q-095: Daktronics Playback, Switcher and Replay) with a pairing and a key.
  * → [{ id, board, email, same, key }] */
 function engUpdMachines_(boardsDb, P) {
-  var keys = feedKeys_(), rows = {}, kind = (P || engUpdEngine_()).kind;
-  Core.boardList({ Boards: boardsDb || [] }).forEach(function (b) { if (b.kind === kind && b.active) rows[b.key] = b; });
+  var keys = feedKeys_(), rows = {}, kindsOf = (P || engUpdEngine_()).kinds;
+  Core.boardList({ Boards: boardsDb || [] }).forEach(function (b) { if (kindsOf.indexOf(b.kind) >= 0 && b.active) rows[b.key] = b; });
   return feedPcs_().filter(function (p) { return p.board && rows[String(p.board)] && keys[p.id]; })
     .map(function (p) { return { id: p.id, board: String(p.board), email: p.email, same: !!p.same, key: keys[p.id] }; });
 }

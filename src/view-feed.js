@@ -253,14 +253,24 @@ const MACH = {
     // bug-check: an empty answer reads as no rows at all (never a redraw of its own: it wiped a message on the page)
     const rows = x => x ? C.machineSilentRows(x.machines || [], App.now()).map(r => r.id).concat(C.courierButtonTodo(App.M, x.machines || [], App.now().slice(0, 10), Store.work).map(r => r.id),
       C.courierHeldRows(App.M, x.machines || [], App.now()).map(r => r.id), C.engineHeldRows(App.M, x.engineHeld || [], App.now()).map(r => r.id), C.courierProblemRows(App.M, x.machines || [], App.now()).map(r => r.sub + r.id), C.engineServesNothingRows(App.M, x.machines || [], App.now()).map(r => r.sub + r.id), C.dakServesNothingRows(App.M, x.machines || [], App.now()).map(r => r.title + r.id)).join() : '', was = rows(App.tmp.machines);  // Q-056: a file waiting until after a game comes and goes too; Q-058: a courier failure, or its numbers changing
-    const first = !App.tmp.machines && !!$('.out-pick');  // Q-108: its quiet line waits for the first answer
+    const first = !App.tmp.machines && !!$('.out-pick, [data-mach-hand]');  // Q-108: its quiet line waits for the first answer
     App.tmp.machines = t; App.M.machines = t.machines || [];  // Q-055: the To-do's Daktronics buttons come and go with the answer
     const need = was !== rows(t); if (need && typeof NEEDS !== 'undefined') NEEDS._d = null;
     if (typeof LOGOS !== 'undefined') LOGOS.fill();
+    $$('[data-mach-hand]').forEach(e => { e.innerHTML = MACH.handTag(e.dataset.machHand); });
     if ((need || first || $('[data-bd-boards]') || $('[data-feed]') || $('[data-pbs-check]')) && !$('#overlay')) UI.render();  // Q-057: the Health check in the Media Router (Q-172)
   },
   /** The paired machines, or null while the first answer is on its way. */
   list() { MACH.look(); const t = App.tmp.machines; return t ? t.machines || [] : null; },
+  /** A Switcher or Replay whose courier isn't paired: he loads it by hand. s: a system ({ key, kind }). */
+  byHand(s) {
+    if (!C.boardOwnList(s) || !MACH.list()) return false;  // not known yet: say nothing
+    const m = MACH.onRow(s.key); return m ? !m.paired || !!m.engine : !App.tmp.machines.error;
+  },
+  /** Its Load by hand tag, filled again when the machines are read. */
+  hand(s) { return C.boardOwnList(s) ? '<span data-mach-hand="' + esc(s.key) + '">' + MACH.handTag(s.key) + '</span>' : ''; },
+  handTag(key) { const b = App.M.boardByKey[key]; return b && MACH.byHand(b) ? MACH.BY_HAND : ''; },
+  BY_HAND: '<span class="tag outline" title="Its courier isn’t paired yet: you load it by hand" data-pbs-byhand>Load by hand</span>',
   onRow(key) { return (MACH.list() || []).find(m => m.board === key) || null; },
   name(m) { const b = App.M.boardByKey[m.board]; return b && C.boardIsMachine(b) ? b.name : 'The machine of ' + m.email; },
   free(n) { return n === null || n === undefined ? '' : n >= 1e9 ? (Math.round(n / 1e8) / 10) + ' GB free' : Math.max(0, Math.round(n / 1e6)) + ' MB free'; },
@@ -269,7 +279,7 @@ const MACH = {
   /** Q-096: the Serves column shows only when a scoreboard row (Kind Board) is in use to tick (Core's rule: Today › Needs you counts the same rows). */
   servesShown() { return C.boardScoreboardsInUse(App.M).length > 0; },
   serves(b, dis) {
-    if (!C.boardHasCourier(b)) return '<span class="muted" title="' + (C.boardIsMachine(b) ? 'No courier yet: you load this playback system by hand' : 'A scoreboard’s files are copied by the playback systems that serve it') + '">—</span>';
+    if (!C.boardHasCourier(b)) return '<span class="muted" title="' + (C.boardOwnList(b) ? 'It serves no scoreboard: its courier copies what you put on it in the Media Router' : 'A scoreboard’s files are copied by the playback systems that serve it') + '">—</span>';
     const M = App.M, on = C.boardServes(M, b.key), use = C.boardScoreboardsInUse(M).map(x => x.key), list = M.boards.filter(x => use.indexOf(x.key) >= 0 || on.indexOf(x.key) >= 0);  // Q-096 review: in use, or ticked (so it can be unticked)
     if (!list.length) return '<span class="muted ds-2">No scoreboards yet</span>';
     // Q-096: an Engine row always gets its own games, ticks or not (a Daktronics reads only the lists of the scoreboards it serves)
@@ -279,19 +289,18 @@ const MACH = {
   },
   /** The Machine cell: Pair… (or Pair again…), when it was paired, last heard (red after 2 hours) and the least free space. */
   cell(b, ro) {
-    if (C.boardIsMachine(b) && !C.boardHasCourier(b)) {  // Q-073 part 3: Switcher, Replay
-      const on = MACH.list() && MACH.onRow(b.key);  // bug-check: a machine paired before the Kind was changed stays shown here, with what to do
-      return on ? '<div class="note warn ds-2" style="margin:0" data-bd-kind-paired="' + esc(b.key) + '" data-machine-id="' + esc(on.id) + '">' + icon('warn') + ' A machine is paired on this row. Set its Kind back to Daktronics Playback or NDI Playback Engine: ' + esc(b.kind) + ' has no courier.</div>'
-        : '<span class="muted ds-2" data-bd-by-hand="' + esc(b.key) + '">No courier yet · load by hand</span>';
+    if (C.boardOwnList(b)) {  // a Switcher or Replay
+      const on = MACH.list() && MACH.onRow(b.key);  // bug-check: an Engine paired before the Kind was changed stays shown here, with what to do
+      if (on && on.engine) return '<div class="note warn ds-2" style="margin:0" data-bd-kind-paired="' + esc(b.key) + '" data-machine-id="' + esc(on.id) + '">' + icon('warn') + ' The Engine is paired on this row. Set its Kind back to NDI Playback Engine.</div>';
     }
-    if (!C.boardHasCourier(b)) return '<span class="muted" title="A scoreboard isn’t paired: the playback systems that serve it are">—</span>';
+    if (!C.boardIsMachine(b)) return '<span class="muted" title="A scoreboard isn’t paired: the playback systems that serve it are">—</span>';
     const t = MACH.list(), m = MACH.onRow(b.key);
     if (!t) return '<span class="muted ds-2">Reading…</span>';
     if (App.tmp.machines.error && !m) return '<div data-bd-machine="' + esc(b.key) + '"><span class="tag warn">Couldn’t read the machines: ' + esc(App.tmp.machines.error) + '</span></div>';  // bug-check: never "Not paired" by mistake
     const btn = ro ? '' : '<button class="btn xs" data-act="machPair" data-key="' + esc(b.key) + '" data-fid="bd-set-' + esc(b.key) + '-pair">' + (m && m.paired ? 'Pair again…' : 'Pair…') + '</button>';
     // Q-095: the preview has no machines; a Daktronics Playback row shows the courier's switch with a made-up version there
     const pv = !m && App.tmp.machines.preview && App.tmp.machines.previewUpd && b.kind === 'Daktronics Playback' ? MACH.upd(b, { upd: App.tmp.machines.previewUpd }, ro) : '';
-    if (!m) return '<div data-bd-machine="' + esc(b.key) + '"><span class="muted ds-2">Not paired</span> ' + btn + pv + '</div>';
+    if (!m) return '<div data-bd-machine="' + esc(b.key) + '"><span class="muted ds-2"' + (C.boardOwnList(b) ? ' data-bd-by-hand' : '') + '>Not paired' + (C.boardOwnList(b) ? ' · load by hand' : '') + '</span> ' + btn + pv + '</div>';
     const silent = C.machineSilentRows([m], App.now()).length, heard = m.heard ? 'Last heard ' + FEED.at(m.heard) : 'Not heard from yet';
     return '<div data-bd-machine="' + esc(b.key) + '" data-machine-id="' + esc(m.id) + '"><div class="ds-2"><span class="' + (silent ? 'tag bad' : 'muted') + '" data-bd-heard>' + esc(heard) + '</span>' +
       (m.free !== null && m.free !== undefined ? ' <span class="muted" data-bd-free>· ' + esc(MACH.free(m.free)) + '</span>' : '') + '</div>' +
@@ -317,11 +326,11 @@ const MACH = {
   /** A machine paired before Q-039 is on no row: his pick says which playback system row (with a courier) it is. */
   loose(boards, ro) {
     const L = MACH.list(); if (!L) return '';
-    const rows = boards.filter(b => C.boardHasCourier(b)), free = rows.filter(b => !L.some(m => m.board === b.key));
+    const rows = boards.filter(b => C.boardIsMachine(b)), free = rows.filter(b => !L.some(m => m.board === b.key));
     // Q-073 part 3 bug-check: a machine on a Switcher or Replay row is on a row (that row says so)
     return L.filter(m => !boards.some(b => b.key === m.board && C.boardIsMachine(b))).map(m => '<div class="note warn" style="margin-top:12px" data-machine-loose="' + esc(m.id) + '" data-machine-id="' + esc(m.id) + '">' + icon('warn') +
       ' <b>A paired machine is on no row</b> (' + esc(m.email) + (m.heard ? ', last heard ' + esc(FEED.at(m.heard)) : '') + '). ' + (ro ? '' : free.length ? '<label>Which playback system is it? <select class="sel sm" data-change="machLink" data-id="' + esc(m.id) + '" aria-label="Which playback system is it">' +
-        opt('', 'Pick its row', '') + free.map(b => opt(b.key, b.name, '')).join('') + '</select></label>' : 'Add a row of Kind Daktronics Playback or NDI Playback Engine for it, then pick it here.') + '</div>').join('');
+        opt('', 'Pick its row', '') + free.map(b => opt(b.key, b.name, '')).join('') + '</select></label>' : 'Add a playback system for it, then pick it here.') + '</div>').join('');
   }
 };
 Object.assign(Act, {

@@ -360,7 +360,7 @@ const SPON = {
     } else if (t.step === 6) {
       const n = SPON.wizGames(t, sp).length;
       body = '<div class="muted">Where “' + esc(t.name) + '” is loaded for its ' + esc(plural(n, 'game')) + '. You can change one game later in the Media Router.</div><div class="sp-put-list" data-sp-wiz-sys>' +
-        sys.map(x => '<label class="check sp-wiz-opt"><input type="checkbox" data-change="spWizSys" data-sys="' + esc(x.key) + '"' + (t.sys[x.key] ? ' checked' : '') + '><span class="stack sp-wiz-optt"><span>' + esc(x.name) + '</span><span class="muted">' + esc([x.kind === x.name ? '' : x.kind, 'at ' + plural(x.games, 'game'), x.courier ? '' : 'you load it by hand'].filter(Boolean).join(' · ')) + '</span></span></label>').join('') + '</div>' + SPON.wizSum(t, sp);
+        sys.map(x => '<label class="check sp-wiz-opt"><input type="checkbox" data-change="spWizSys" data-sys="' + esc(x.key) + '"' + (t.sys[x.key] ? ' checked' : '') + '><span class="stack sp-wiz-optt"><span>' + esc(x.name) + '</span><span class="muted">' + esc([x.kind === x.name ? '' : x.kind, 'at ' + plural(x.games, 'game'), MACH.byHand(x) ? 'you load it by hand' : ''].filter(Boolean).join(' · ')) + '</span></span></label>').join('') + '</div>' + SPON.wizSum(t, sp);
       main = 'Add the ad' + (n ? ' on ' + plural(n, 'game') : ''); act = 'spWizGo';
     } else if (t.step === 5) {
       const P = SPON.wizSpots(t, sp), groups = {}, n = SPON.wizGames(t, sp).length;

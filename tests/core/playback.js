@@ -26,7 +26,7 @@ T('Q-074: a system’s game days are its venue’s games, coming then past (newe
 T('Q-074: a system’s health follows the machine rows: by hand, reading, not paired, silent, a problem, waiting, online', () => {
   const d0 = db0(); d0.Boards.find(r => r['Board Key'] === 'BD0010').Serves = 'BD0001';
   const M = model(d0), b = k => M.boardByKey[k];
-  assert.deepEqual(C.playbackHealth(M, b('BD0012'), [], NOW), { state: 'off', line: 'No courier yet · load by hand' });
+  assert.deepEqual(C.playbackHealth(M, b('BD0012'), [], NOW), { state: 'off', line: 'Not paired · load by hand' });
   assert.deepEqual(C.playbackHealth(M, b('BD0010'), null, NOW), { state: 'wait', line: 'Reading…' });
   assert.deepEqual(C.playbackHealth(M, b('BD0010'), [], NOW), { state: 'off', line: 'Not paired' });
   const m = o => Object.assign({ id: 'M1', board: 'BD0010', name: 'Stadium Daktronics', paired: { at: '2026-10-01T08:00' }, heard: '2026-10-09T09:58', problems: [], held: [] }, o);
@@ -39,7 +39,7 @@ T('Q-074: a system’s health follows the machine rows: by hand, reading, not pa
   assert.equal(served.state, 'ok');
   assert.deepEqual(C.playbackHealth(M, b('BD0010'), [], NOW, 'Timed out'), { state: 'warn', line: 'Couldn’t read the machines' });
   assert.deepEqual(C.playbackHealth(M, b('BD0010'), [m()], NOW, 'Timed out'), { state: 'ok', line: 'Courier online' }, 'a machine already known stays as it was');
-  assert.deepEqual(C.playbackHealth(M, b('BD0012'), [m({ board: 'BD0012' })], NOW), { state: 'warn', line: 'A machine is paired on this row: set its Kind in Settings' });
+  assert.deepEqual(C.playbackHealth(M, b('BD0012'), [m({ board: 'BD0012' })], NOW), { state: 'ok', line: 'Courier online' }, 'a Switcher has a courier of its own');
   const db = db0(); db.Boards.find(r => r['Board Key'] === 'BD0011').Serves = '';
   const M2 = model(db);
   assert.deepEqual(C.playbackHealth(M2, M2.boardByKey.BD0011, [m({ board: 'BD0011', engine: true })], NOW), { state: 'bad', line: '1 problem: see Today' }, 'an Engine that serves nothing is Today’s red row');

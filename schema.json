@@ -2518,7 +2518,7 @@
       "Switcher",
       "Replay"
      ],
-     "doc": "Q-073 part 3 (2.228.0): Board = a scoreboard (its key names its courier list). The other four are playback systems (machines): Daktronics Playback and NDI Playback Engine have a courier (Pair…, Serves); Switcher and Replay are loaded by hand. An old Playback machine row became NDI Playback Engine when its paired machine runs the Engine, else Daktronics Playback; its key stays."
+     "doc": "Q-073 part 3 (2.228.0): Board = a scoreboard (its key names its courier list). The other four are playback systems (machines): Daktronics Playback and NDI Playback Engine tick the scoreboards they serve (Serves); Switcher and Replay play only what is put on them. Each is paired with Pair…; a Switcher or Replay not paired is loaded by hand. An old Playback machine row became NDI Playback Engine when its paired machine runs the Engine, else Daktronics Playback; its key stays."
     },
     {
      "name": "Venue",

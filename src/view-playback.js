@@ -73,8 +73,8 @@ const PBS = {
   /** A system unfolded: its head (kind, name, venue, health, Pair…), its game days and what is on it for the coming games, and its drop box. */
   sysPanel(b) {
     const ro = App.readOnly(), h = PBS.health(b), k = C.boardKindOf(b.kind), D = C.playbackGameDays(App.M, b.key), hide = !!App.ui.pbsHide, s = PBS.st();
-    const v = PBS.venues().find(x => x.systems.indexOf(b) >= 0), m = C.boardHasCourier(b) && MACH.list() ? MACH.onRow(b.key) : null;
-    const pair = C.boardHasCourier(b) && !ro ? '<button class="btn sm" data-act="machPair" data-key="' + esc(b.key) + '" data-fid="pbs-pair">' + (m && m.paired ? 'Pair again…' : 'Pair…') + '</button>' : '';
+    const v = PBS.venues().find(x => x.systems.indexOf(b) >= 0), m = C.boardIsMachine(b) && MACH.list() ? MACH.onRow(b.key) : null;
+    const pair = C.boardIsMachine(b) && !ro ? '<button class="btn sm" data-act="machPair" data-key="' + esc(b.key) + '" data-fid="pbs-pair">' + (m && m.paired ? 'Pair again…' : 'Pair…') + '</button>' : '';
     const row = g => '<li class="pbs-gd" data-pbs-gd="' + esc(g.key) + '"><span class="byev-fn"><b>' + esc(g.name) + '</b><span>' + esc(C.fmtDate(g.date) + ' · ' + (g.media.length ? g.media.map(x => x.label).join(', ') : 'nothing yet')) + '</span></span>' +
       '<button class="btn xs" data-act="pbsGame" data-event="' + esc(g.key) + '" data-fid="pbs-open-' + esc(g.key) + '">Open</button></li>';
     const days = (D.coming.length ? '<h4 class="pbs-when">Coming</h4><ul class="pbs-gl">' + D.coming.map(row).join('') + '</ul>' : '<p class="muted">No coming games here.</p>') +
@@ -100,7 +100,7 @@ const PBS = {
   },
   /** Q-172 step 1 (his Dec 19 answer: Library › Board retires into the Media Router): under a system with a courier, its Health check (what
    * the machine has, scoreboard by scoreboard; Check now) and the Logos of each scoreboard it serves (the ticks and Download for the board),
-   * drawn by BOARD.healthMachine and BOARD.logos. A Switcher or Replay has neither. */
+   * drawn by BOARD.healthMachine and BOARD.logos. A Switcher or Replay has neither: its courier copies what is on it, with no logos or Daktronics buttons. */
   parts(b) {
     if (!C.boardHasCourier(b)) return '';
     return '<div class="stack pbs-parts" style="gap:24px">' + PBS.load(b.key) + PBS.healthPart(b) + PBS.logos(C.playbackScoreboards(App.M, b.key)) + '</div>';
@@ -261,7 +261,7 @@ const PBS = {
     const G = C.byEventGame(App.M, key); if (!G) return '';
     const ev = G.ev, ro = App.readOnly();
     const cols = G.systems.map(s => '<div class="byev-sys" data-pbs-col="' + esc(s.key) + '"><div class="byev-sh pbs-sh"><span class="pbs-shk"><span class="pbs-c sm" aria-hidden="true">' + icon(PBS.KIND_ICON[s.kind] || 'screen') + '</span><b>' + esc(s.kind) + '</b>' +
-      (s.courier ? '' : '<span class="tag outline" title="No courier yet: you load it by hand" data-pbs-byhand>Load by hand</span>') + '</span><span data-pbs-sysname>' + esc(s.name) + '</span></div>' +  // Q-150: Load by hand beside the kind, the name under it (as By event), so the Drop here boxes line up
+      (MACH.byHand(s) ? MACH.BY_HAND : '') + '</span><span data-pbs-sysname>' + esc(s.name) + '</span></div>' +  // Q-150: Load by hand beside the kind, the name under it (as By event), so the Drop here boxes line up
       '<ul class="byev-fl">' + (s.media.map(x => PBS.item(x, ev.key, s.key, s.name)).join('') || '<li class="muted byev-none">Nothing here.</li>') + '</ul>' + OUTS.note(s.media, s.key) +
       (ro ? '' : PBS.zone('sys|' + ev.key + '|' + s.key, 'Drop here')) + '</div>').join('');
     const rest = G.resting.length ? '<div class="byev-rest" data-pbs-rest><h3 class="byev-h3">On this game, not playing</h3><p class="muted">Kept on the game. Drag one onto a playback system to play it.</p><ul class="byev-fl">' + G.resting.map(x => PBS.item(x, ev.key, '', '')).join('') + '</ul></div>' : '';

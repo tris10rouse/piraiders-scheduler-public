@@ -2055,7 +2055,7 @@
     });
     Object.keys(no).sort().forEach(function (k) {
       var x = no[k], bk = str(x.p.board);
-      var serving = L.filter(function (m) { return (m.health || []).some(function (h) { return h.board === bk; }); });
+      var serving = L.filter(function (m) { return str(m.board) === bk || (m.health || []).some(function (h) { return h.board === bk; }); });
       if (!serving.length || serving.some(function (m) { return !x.ids[str(m.id)]; })) return;  // report-2.md: only when no machine serving the board takes it
       row(x.m, 'nottaken:' + k, 'No machine at ' + boardName(bk) + ' takes ' + (str(x.p.name) || 'a file'),
         'None of its machines has a job on for this kind of file, so it never reaches the board. Turn the job on in the courier, or take the file off the board.', x.p.since, bk);
@@ -2075,6 +2075,13 @@
       });
     });
     return out;
+  }
+  /** How much of a Switcher's or Replay's own list its courier copied: st: its entry in the board lists' state; got: courierCopied's for it.
+   * → { have, of } or null (no list yet). */
+  function courierOwnCopied(st, got) {
+    if (!st || !st.seq) return null;
+    var L = Object.keys(st.names || {});
+    return { have: L.filter(function (k) { var v = (st.versions || {})[k], g = (got || {})[k]; return !!v && !!g && +g.got >= +v.version; }).length, of: L.length };
   }
   /** Q-058 (Courier part 3f): one machine's failures for Today › Needs you, from the tab's rows (engineCourierStatus) and the board lists' state
    * (feedBoardsStateRead_). id: the installation; boards: the board keys its row serves. Keys, codes, numbers and his own file names only.
@@ -2442,6 +2449,14 @@
     if (!s || !e || !(engineInstantMs(e) > engineInstantMs(s))) return null;
     return { eventKey: ev.key, start: s, end: e };
   }
+  /** What a Switcher or Replay plays at a game: the pieces he put on it (byEventItems), and on a game pinned to it those with nothing picked. The
+   * game's own piece keeps its name from a group's. → [byEventItems' items]. */
+  function courierMachineItems(M, key, ev) {
+    if (ev.boardKey !== key && !eventSystems(M, ev).some(function (s) { return s.key === key; })) return [];
+    var P = byEventItemPlays(M, ev), mine = {}, L = P.items.filter(function (it) { return P.on(it).indexOf(key) >= 0 || (ev.boardKey === key && !it.picked); });
+    L.forEach(function (it) { if (!it.rule) mine[norm(it.label)] = 1; });
+    return L.filter(function (it) { return !it.rule || !mine[norm(it.label)]; });
+  }
   /** Publish one board's list (P1–P7). o: { localOf, nowMs, listSequence, drive(driveId) → { size, md5, sha256, mime, name, path (under
    * PiRaiders, '/'-separated) } or { why } (left out: elsewhere, a shortcut, a Google file, a name twice in its folder, trashed…),
    * colours: { size, md5, sha256, version, drivePath } (the colours.json just written), versions: { <fileKey>: { version, md5, size } } (what
@@ -2451,8 +2466,8 @@
    * kind, name, fileName }], the stills and videos with no button yet; absent when nothing was listed), holds (Q-056: [{ fileKey, version, kind,
    * name, eventKeys }], each listed file the courier holds while one of its games is on; absent when nothing was listed) }. */
   function courierBoardList(M, boardKey, o) {
-    var bd = M.boardByKey && M.boardByKey[boardKey], left = [], versions = {}, nowMs = +o.nowMs, localOf = o.localOf;
-    if (!bd || bd.kind !== 'Board') return { list: null, why: 'not a board', left: left, versions: Object.assign({}, o.versions || {}) };
+    var bd = M.boardByKey && M.boardByKey[boardKey], left = [], versions = {}, nowMs = +o.nowMs, localOf = o.localOf, own1 = boardOwnList(bd);  // own1: a Switcher's or Replay's own list (docs/engine/courier/machine-list.md)
+    if (!bd || (bd.kind !== 'Board' && !own1)) return { list: null, why: 'not a board', left: left, versions: Object.assign({}, o.versions || {}) };
     var name = str(bd.name);
     if (!courierNameOk(name)) return { list: null, why: 'the board’s name', left: left, versions: Object.assign({}, o.versions || {}) };
     var today = str(localOf(nowMs)).slice(0, 10), until = addDays(today, COURIER_LIMITS.days);
@@ -2464,13 +2479,13 @@
     var list = { contractVersion: COURIER_LIST, boardKey: bd.key, boardName: name, schoolYear: str(M.year), listSequence: +o.listSequence,
       publishedAt: engineInstantAt(nowMs, localOf), windows: [], files: [] };
     if (!bd.active) return { list: list, why: '', left: left, versions: Object.assign({}, o.versions || {}) };  // S-h: its last list, nothing in it
-    var onBoard = (M.boardButtons || []).filter(function (b) { return b.board === bd.key; }), buttons = onBoard.filter(function (b) { return b.active; });
+    var onBoard = own1 ? [] : (M.boardButtons || []).filter(function (b) { return b.board === bd.key; }), buttons = onBoard.filter(function (b) { return b.active; });
     var fitsHere = function (ev) { return seasonButtonsFor(M, ev).filter(function (b) { return b.board === bd.key; }); };
     // Q-073 part 8: the Daktronics systems that read this list (on); no Daktronics row serving it at all, on or off (an older setup): its own
     // games' media, as before (dakAny). Only turned-off rows serve it: its own games, by what he dragged (review fix 2); no rule reaches it.
     var dak = courierDakKeys(M, bd.key), dakAny = dak.length > 0 || courierDakAny(M, bd.key), rules = dak.length ? byEventRuleList(M) : [];
     var evs = (M.events || []).concat(M.boardEvents || []).filter(function (ev) {
-      return !ev.old && !ev.cancelled && isDate(ev.date) && ev.date >= today && ev.date <= until && (courierEventHere(M, bd.key, dak, ev) || fitsHere(ev).length);
+      return !ev.old && !ev.cancelled && isDate(ev.date) && ev.date >= today && ev.date <= until && (own1 ? courierMachineItems(M, bd.key, ev).length : courierEventHere(M, bd.key, dak, ev) || fitsHere(ev).length);
     });
     var wins = [], winOf = {}, evOf = {};
     evs.forEach(function (ev) { var w = courierWindow(ev, localOf); if (w) { wins.push(w); evOf[ev.key] = ev; } });
@@ -2508,7 +2523,23 @@
       return same[0] || null;
     };
     var ruleCand = {}, clashNamed = {};  // Q-073 part 8: a group rule's media is one entry for every game it reaches, by rule; a name clash named once
-    wins.forEach(function (w) {
+    var driveOf = {}; if (own1) (M.db['Event Files'] || []).forEach(function (r) { driveOf[str(r['File Key'])] = byEventRowFile(r).driveId; });
+    if (own1) wins.forEach(function (w) {
+      var ev = evOf[w.eventKey]; if (ended(ev.key)) return;
+      courierMachineItems(M, bd.key, ev).forEach(function (it) {
+        it.keys.forEach(function (key, i) {
+          var c = ruleCand[key]; if (c === false) return;
+          if (c) { if (c.eventKeys.indexOf(ev.key) < 0) c.eventKeys.push(ev.key); return; }
+          var id = driveOf[key], m = meta(key, id), kind = m ? kindOf(m) : ''; if (m && !kind) left.push({ fileKey: key, why: 'not a picture or a video' });
+          if (!kind) { ruleCand[key] = false; return; }
+          var n = it.keys.length > 1 ? ' ' + (i + 1) : '';  // several pictures on one piece: each its own file, numbered in their order
+          c = ruleCand[key] = { fileKey: key, kind: kind, tags: kind === 'picture' ? ['still'] : [], button: null, suggest: courierFileSafe(it.label, COURIER_LIMITS.suggest - n.length) + n + courierExt(m.mime, m.name),
+            label: it.label + n, meta: m, eventKeys: [ev.key], order: winOf[ev.key], driveId: id };
+          cand.push(c);
+        });
+      });
+    });
+    else wins.forEach(function (w) {
       var ev = evOf[w.eventKey], here = courierDakHere(M, bd.key, dak, ev);
       // Q-073 part 1: no pick → its venue's board. Part 8 bug-check: a game here only for a season button brings none of its own media
       if (eventPlaysOn(M, ev) !== bd.key && !here.length) return;
@@ -2567,7 +2598,7 @@
       var first = list2[0];
       list2.forEach(function (c) {
         if (c === first || (c.driveId === first.driveId && !c.season && !first.season)) chosen.push(c);
-        else left.push({ fileKey: c.fileKey, why: c.season ? 'an event’s own file plays on its Daktronics button first' : 'another event’s file plays on that Daktronics button first' });
+        else left.push({ fileKey: c.fileKey, why: c.season ? 'an event’s own file plays on its Daktronics button first' : own1 ? 'another game’s file has this name and goes first' : 'another event’s file plays on that Daktronics button first' });
       });
     });
     var files = [], labelOf = {}, nameOf = {};
@@ -2579,7 +2610,7 @@
         drivePath: str(c.meta.path), size: +c.meta.size, md5: str(c.meta.md5), sha256: c.meta.sha256 || null, eventKeys: c.eventKeys, sendNow: sendNowOf(c.fileKey, v), _order: c.order });
     });
     // P5 (S2, S11): each school's main logo, a PNG, saved as <Shorthand>.png; the events whose home school or opponent it is.
-    courierLogoSchools(M, bd.key).forEach(function (s) {  // Q-083: every school's on a board the Engine serves
+    (own1 ? [] : courierLogoSchools(M, bd.key)).forEach(function (s) {  // Q-083: every school's on a board the Engine serves
       if (!s.logoId) return;
       var m = meta(s.key, s.logoId); if (!m) return;
       if (str(m.mime).toLowerCase() !== 'image/png' || !/\.png$/i.test(str(m.path))) { left.push({ fileKey: s.key, why: 'the logo isn’t a PNG' }); return; }
@@ -2589,7 +2620,7 @@
         drivePath: str(m.path), size: +m.size, md5: str(m.md5), sha256: m.sha256 || null, eventKeys: keys, sendNow: sendNowOf(s.key, v), _order: Infinity });
     });
     // S-a: the colours file, written before this list.
-    if (o.colours) files.push({ fileKey: bd.key + '-COLOURS', version: +o.colours.version, kind: 'data', tags: ['colours'], button: null, suggestedFileName: 'colours.json', teamCode: null,
+    if (o.colours && !own1) files.push({ fileKey: bd.key + '-COLOURS', version: +o.colours.version, kind: 'data', tags: ['colours'], button: null, suggestedFileName: 'colours.json', teamCode: null,
       drivePath: str(o.colours.drivePath), size: +o.colours.size, md5: str(o.colours.md5), sha256: o.colours.sha256 || null, eventKeys: wins.map(function (w) { return w.eventKey; }), sendNow: sendNowOf(bd.key + '-COLOURS', +o.colours.version), _order: Infinity });
     // P1: every entry checked before it is written; one that would fail is left out, never the whole list.
     files = files.filter(function (e) {
@@ -2605,7 +2636,7 @@
     files.slice(COURIER_LIMITS.files).forEach(function (e) { left.push({ fileKey: e.fileKey, why: 'over 2,000 files' }); });
     Object.keys(prevV).forEach(function (k) { if (!versions[k]) versions[k] = prevV[k]; });  // a file out of this list keeps its version, so its bytes coming back reuse it
     // Q-055 (decision N): each still or video in the list with no Daktronics button yet: the name to give the new button and the file it plays.
-    var fresh = list.files.filter(function (e) { return !e.button && (e.kind === 'video' || e.kind === 'picture') && engineHas(labelOf, e.fileKey); })
+    var fresh = own1 ? [] : list.files.filter(function (e) { return !e.button && (e.kind === 'video' || e.kind === 'picture') && engineHas(labelOf, e.fileKey); })
       .map(function (e) { return { fileKey: e.fileKey, version: e.version, kind: e.kind, name: labelOf[e.fileKey], fileName: e.suggestedFileName }; });
     // Q-056 (decision G): what the courier holds while a game is on (L12): each listed file with games, named as he knows it.
     var holds = list.files.filter(function (e) { return e.eventKeys.length; }).map(function (e) {

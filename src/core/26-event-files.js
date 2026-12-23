@@ -922,7 +922,8 @@
     return Object.keys(touched);
   }
   /* Q-073 part 3 (his Dec 3 names): a machine row is a playback system of one of four kinds. Daktronics Playback and NDI Playback Engine
-   * have a courier (Pair…, Serves); Switcher and Replay have none yet (loaded by hand). A Board row is a scoreboard: its key names its
+   * play a game's media unless he says otherwise (Serves); Switcher and Replay only what he puts on them. Every one can be paired with a courier
+   * (docs/engine/courier/machine-list.md); a Switcher or Replay not paired is loaded by hand. A Board row is a scoreboard: its key names its
    * courier list (To Boards/<key>), so it stays. The old "Playback machine" reads as Daktronics Playback (Core.upgradeDb converts it). */
   var MACHINE_KINDS = ['Daktronics Playback', 'NDI Playback Engine', 'Switcher', 'Replay'], COURIER_KINDS = ['Daktronics Playback', 'NDI Playback Engine'];
   var BOARD_KINDS = ['Board'].concat(MACHINE_KINDS), OLD_MACHINE_KIND = 'Playback machine';
@@ -930,7 +931,11 @@
   function boardKindOf(v) { var k = str(v); return k === OLD_MACHINE_KIND ? 'Daktronics Playback' : BOARD_KINDS.indexOf(k) >= 0 ? k : 'Board'; }
   /** Q-073 part 3: a row (or its kind) is a playback system (a machine), not a scoreboard. */
   function boardIsMachine(b) { return MACHINE_KINDS.indexOf(boardKindOf(b && typeof b === 'object' ? b.kind : b)) >= 0; }
-  /** Q-073 part 3: a playback system with a courier: it is paired and ticks the scoreboards it serves. */
+  /** A playback system with no scoreboard (a Switcher or Replay: the TriCaster, the 3Play): its courier reads a list of its own. */
+  function boardOwnList(b) { return boardIsMachine(b) && !boardHasCourier(b); }
+  /** The lists a machine's courier reads: the scoreboards its row Serves, or a Switcher's or Replay's own. → [keys]. */
+  function boardLists(M, key) { var b = M && M.boardByKey ? M.boardByKey[str(key)] : null; return b && boardOwnList(b) ? [b.key] : boardServes(M, key); }
+  /** Q-073 part 3: a playback system that plays by default and ticks the scoreboards it serves. */
   function boardHasCourier(b) { return COURIER_KINDS.indexOf(boardKindOf(b && typeof b === 'object' ? b.kind : b)) >= 0; }
   /** Q-073 part 3: an old Playback machine row's new kind: NDI Playback Engine when its paired machine runs the Engine (engineRows: those
    * rows' keys, from the server's pairings), else Daktronics Playback. */
@@ -2303,10 +2308,11 @@
   function playbackHealth(M, b, machines, now, err) {
     if (!b) return { state: 'off', line: '' };
     var m = (machines || []).filter(function (x) { return str(x.board) === b.key; })[0];
-    if (!boardHasCourier(b)) return m ? { state: 'warn', line: 'A machine is paired on this row: set its Kind in Settings' } : { state: 'off', line: 'No courier yet · load by hand' };  // bug-check: as the machine row warns
+    if (!boardIsMachine(b)) return { state: 'off', line: '' };
     if (!machines) return { state: 'wait', line: 'Reading…' };
     if (!m && str(err)) return { state: 'warn', line: 'Couldn’t read the machines' };  // bug-check: never "Not paired" by mistake (MACH.cell's rule)
-    if (!m || !m.paired) return { state: 'off', line: 'Not paired' };
+    if (!m || !m.paired) return { state: 'off', line: 'Not paired' + (boardOwnList(b) ? ' · load by hand' : '') };
+    if (m.engine && boardOwnList(b)) return { state: 'warn', line: 'The Engine is paired on this row: set its Kind in Settings' };
     var who = boardKindOf(b.kind) === 'NDI Playback Engine' ? 'Engine' : 'Courier';
     if (machineSilentRows([m], now).length) {
       var since = str(m.heard) || str(m.paired && m.paired.at);
@@ -2317,7 +2323,8 @@
     if (bad) return { state: 'bad', line: plural(bad, 'problem') + ': see Today' };
     var held = courierHeldRows(M, [m], now).length;
     if (held) return { state: 'warn', line: held + ' waiting until after the game' };
-    return { state: 'ok', line: who + ' online' };
+    var f = boardOwnList(b) ? m.files : null;
+    return { state: 'ok', line: who + ' online' + (f && f.of ? ' · ' + (f.have >= f.of ? 'every file copied' : f.have + ' of ' + plural(f.of, 'file') + ' copied') : '') };
   }
   /** Q-074: what dropping media on a game (sys '') or on one of its systems would do, for the card beside the pointer before he lets go:
    * { state: 'add'|'already'|'no', title, sub }. Already there: "Already here · nothing will change" (Q-073's rule: a repeat changes nothing). */
@@ -2331,16 +2338,16 @@
       sub: fmtDate(G.ev.date, { weekday: false }) + ' · ' + (system ? 'plays on ' + system.kind : K.kinds.length ? 'plays on ' + K.kinds.join(', ') : 'kept on the game, ' + K.none) };
   }
   /** A drop on a game's card (no system): the kinds of its playback systems that play it by default (a courier's, the screen's order), and,
-   * when none does, why ("not playing: drop it on the Switcher to load it by hand there" where a Switcher or Replay could, Q-156 part 6;
+   * when none does, why ("not playing: drop it on the Switcher to play it there" where a Switcher or Replay could, Q-156 part 6;
    * else "no playback system can play it"). G: byEventGame's. → { kinds, none }. */
   function byEventGameKinds(G, kind) {
     var uniq = function (l) { return l.filter(function (k, i, a) { return a.indexOf(k) === i; }).sort(function (a, b) { return PLAYBACK_ORDER.indexOf(a) - PLAYBACK_ORDER.indexOf(b); }); };
     var systems = G ? G.systems : [], kinds = uniq(systems.filter(function (s) { return s.courier && systemCanPlay(s.kind, kind); }).map(function (s) { return s.kind; }));
     var hand = uniq(systems.filter(function (s) { return !s.courier && systemCanPlay(s.kind, kind); }).map(function (s) { return s.kind; }));
-    return { kinds: kinds, hand: hand, none: hand.length ? 'not playing: drop it on the ' + hand.join(' or the ') + ' to load it by hand there' : 'no playback system can play it' };
+    return { kinds: kinds, hand: hand, none: hand.length ? 'not playing: drop it on the ' + hand.join(' or the ') + ' to play it there' : 'no playback system can play it' };
   }
   /** Q-156 (6): the toast after media is dropped on a game's card (byEventDrop with no system): "Hype is now on <game>." where a system
-   * plays it, else what the card said ("Hype is on <game>, not playing: drop it on the Switcher to load it by hand there."). */
+   * plays it, else what the card said ("Hype is on <game>, not playing: drop it on the Switcher to play it there."). */
   function byEventGameToast(M, evKey, media) {
     var G = byEventGame(M, evKey), K = byEventGameKinds(G, media && media.kind), name = G ? str(G.ev.name) : '', label = str(media && media.label);
     return K.kinds.length ? label + ' is now on ' + name + '.' : label + ' is on ' + name + ', ' + K.none + '.';
@@ -2908,7 +2915,7 @@
   function byEventSelKept(p, noun) {
     var none = (p.kept || 0) - (p.hand || 0), out = [];
     var lead = function (k) { return out.length || p.n ? k + ' kept' : 'Kept on ' + plural(k, noun); };
-    if (p.hand) out.push(lead(p.hand) + ', not playing: load it on the ' + (p.handKinds || []).join(' or the ') + ' by hand');
+    if (p.hand) out.push(lead(p.hand) + ', not playing: drop it on the ' + (p.handKinds || []).join(' or the ') + ' to play it there');
     if (none > 0) out.push(lead(none) + ', nothing there can play it');
     return out;
   }

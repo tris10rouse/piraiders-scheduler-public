@@ -33,6 +33,13 @@
   }
   function spsText(v, n) { return noLeadSym(fileText(v)).slice(0, n || 120).trim(); }
   /** One cell as it is compared and kept: the same words typed another way are not a change. */
+  /** Is one name the other with a slip corrected or an end added? */
+  function spsAlike(a, b) {
+    a = sponsorNameKey(a); b = sponsorNameKey(b); if (!a || !b) return false; if (a.indexOf(b) === 0 || b.indexOf(a) === 0) return true;
+    var row = [], i, j; for (j = 0; j <= b.length; j++) row[j] = j;
+    for (i = 1; i <= a.length; i++) { var d = row[0]; row[0] = i; for (j = 1; j <= b.length; j++) { var t = row[j]; row[j] = Math.min(t + 1, row[j - 1] + 1, d + (a[i - 1] === b[j - 1] ? 0 : 1)); d = t; } }
+    return row[b.length] * 3 <= Math.max(a.length, b.length);
+  }
   function spsClean(f, v) {
     var t = spsText(v, f === 'name' || f === 'sponsor' ? 80 : f === 'game' ? 400 : 120);
     if (f === 'e1' || f === 'e2') return t.toLowerCase();
@@ -115,9 +122,8 @@
       if (k && !claimed[k]) { claimed[k] = { r: r }; r.key = k; }
     });
     Object.keys(old).forEach(function (k) {  // a sponsor just made from a row whose name was corrected before the row got its App ID
-      if (!old[k].r || claimed[k] || !M.sponsorByKey[k]) return; var first = function (n) { return sponsorNameKey(n).slice(0, 4); };
-      var r = rows.filter(function (x) {  // rows can shift meanwhile, so it must also look like that sponsor: a name that starts the same, or one of its contacts
-        return !x.key && !str(x.v.id) && x.row === old[k].r && ((first(x.v.name) && first(x.v.name) === first(M.sponsorByKey[k].name)) || ['n1', 'e1', 'p1', 'n2', 'e2', 'p2'].some(function (f) { var v = spsClean(f, x.v[f]); return v && (old[k].f || {})[f] === spsMark(v); }));
+      if (!old[k].r || claimed[k] || !M.sponsorByKey[k]) return; var r = rows.filter(function (x) {  // rows can shift meanwhile, so it must also look like that sponsor: nearly the same name, or one of its contacts
+        return !x.key && str(x.v.id) === str(old[k].ri) && x.row === old[k].r && (spsAlike(x.v.name, M.sponsorByKey[k].name) || ['n1', 'e1', 'p1', 'n2', 'e2', 'p2'].some(function (f) { var v = spsClean(f, x.v[f]); return v && (old[k].f || {})[f] === spsMark(v); }));
       })[0];
       if (r) { claimed[k] = { r: r }; r.key = k; }
     });
@@ -126,10 +132,11 @@
     var slots = function (sp, rec, r) {  // which contact is in which place: the one the row names, else the one it was last time, else the next in an empty place
       var cs = sponsorContacts(M, sp).filter(function (c) { return c.active && !student(c.name, c.email); }), at = function (f, i) { return r ? spsClean(f + (i + 1), r.v[f + (i + 1)]) : ''; };
       var pick = [null, null], was = [0, 1].map(function (i) { var k = str((rec.c || [])[i]); return cs.filter(function (c) { return c.key === k; })[0] || null; });
-      var says = function (c, i) { return (at('n', i) && norm(at('n', i)) === norm(c.name)) || (at('e', i) && at('e', i) === c.email.toLowerCase()); };
+      var another = function (c, i) { return !!at('n', i) && norm(at('n', i)) !== norm(c.name) && sponsorContacts(M, sp).some(function (o) { return o !== c && norm(at('n', i)) === norm(o.name) && !student(o.name, o.email); }); };  // the row names someone else of theirs, on the list or off it
+      var says = function (c, i) { return (at('n', i) && norm(at('n', i)) === norm(c.name)) || (at('e', i) && at('e', i) === c.email.toLowerCase() && !another(c, i)); };
       [0, 1].forEach(function (i) { if (was[i] && pick.indexOf(was[i]) < 0 && says(was[i], i)) pick[i] = was[i]; });
       [0, 1].forEach(function (i) { if (!pick[i]) pick[i] = cs.filter(function (c) { return pick.indexOf(c) < 0 && says(c, i); })[0] || null; });
-      [0, 1].forEach(function (i) { if (!pick[i] && was[i] && pick.indexOf(was[i]) < 0) pick[i] = was[i]; });
+      [0, 1].forEach(function (i) { if (!pick[i] && was[i] && pick.indexOf(was[i]) < 0 && !another(was[i], i)) pick[i] = was[i]; });
       cs.forEach(function (c) { if (pick.indexOf(c) >= 0) return; var i = [0, 1].filter(function (n) { return !pick[n] && !at('n', n) && !at('e', n) && !at('p', n); })[0]; if (i !== undefined) pick[i] = c; });
       return pick;
     };
@@ -152,7 +159,11 @@
     var one = function (sp, r) {
       var had = !!(old[sp.key] && old[sp.key].f), rec = old[sp.key] ? JSON.parse(JSON.stringify(old[sp.key])) : {}, cs = slots(sp, rec, r && !blank(r.v, SPS_COLS.sponsors) ? r : null), app = appOf(sp, cs), notes = [], take = {}, hold = {}; rec.f = rec.f || {};
       if (old[sp.key] && old[sp.key].c) { var was = Object.assign({}, rec.f); cs.forEach(function (c, i) {  // a contact in another place brings what was agreed about it
-        if (!c) { if (rec.c[i] && cs[1 - i] && cs[1 - i].key === rec.c[i]) ['n', 'e', 'p'].forEach(function (x) { rec.f[x + (i + 1)] = spsMark(''); }); return; }  // moved away: its place is free
+        if (!c) {  // moved away, or the row names someone else of theirs: its place is free. Someone coming back keeps their own email and phone unless those were typed too
+          var typed = r ? spsClean('n' + (i + 1), r.v['n' + (i + 1)]) : '', back = typed && sponsorContacts(M, sp).some(function (o) { return !o.active && norm(o.name) === norm(typed); });
+          if (rec.c[i] && r) ['n', 'e', 'p'].forEach(function (x) { var f = x + (i + 1); if (!back || !(f in was) || was[f] !== spsMark(spsClean(f, r.v[f]))) rec.f[f] = spsMark(''); });
+          return;
+        }
         if (c.key === str(rec.c[i])) return; ['n', 'e', 'p'].forEach(function (x) { if (c.key === str(rec.c[1 - i])) rec.f[x + (i + 1)] = was[x + (2 - i)]; else if (rec.c[i]) delete rec.f[x + (i + 1)]; });
       }); }
       var sheet = {}; F.forEach(function (f) { sheet[f] = r ? spsClean(f, r.v[f]) : ''; });
@@ -171,7 +182,7 @@
         if (take.kind !== undefined && SPONSOR_KINDS.map(sponsorKindText).indexOf(take.kind) < 0) delete take.kind;
         if (take.active !== undefined && SPS_ANSWERS.indexOf(take.active) < 0) delete take.active;
         [1, 2].forEach(function (n) {  // in both places at once (half-way through a move): one contact, not two
-          var o = cs[2 - n], nm = take['n' + n], em = take['e' + n]; if (cs[n - 1] || !o || !((nm && norm(nm) === norm(o.name)) || (em && em === o.email.toLowerCase()))) return;
+          var o = cs[2 - n], nm = take['n' + n], em = take['e' + n]; if (!(n === 2 && nm && norm(nm) === norm(sheet.n1)) && (!o || !(nm ? norm(nm) === norm(o.name) : !cs[n - 1] && !sheet['n' + n] && em && em === o.email.toLowerCase()))) return;  // people can share an email, so a name decides
           ['n', 'e', 'p'].forEach(function (x) { delete take[x + n]; hold[x + n] = 1; }); notes.push('The same contact is listed twice. Clear one of them.');
         });
         [1, 2].forEach(function (n) {
@@ -198,7 +209,7 @@
       if (!lost) rec.l = str(r.v.link).length > 1500 ? str(r.v.link).slice(0, 1500).replace(/\S*$/, '') : str(r.v.link);
       say[sp.key] = notes.concat((inp.say || {})[sp.key] || []); out.recs[sp.key] = rec;
       byKey[sp.key] = { sp: sp, r: r, got: got, hold: hold, rec: rec, lost: lost, name: got.name, active: got.active === 'Yes', on: [] };
-      delete rec.r; delete rec.gr;
+      delete rec.r; delete rec.ri; delete rec.gr;
       out.links[sp.key] = sponsorSheetLinks(lost ? rec.l : str(r.v.link).slice(0, 5000), lost ? [] : r.links);
     };
     (M.sponsors || []).forEach(function (sp) { one(sp, claimed[sp.key] ? claimed[sp.key].r : null); });
@@ -217,7 +228,7 @@
       if (note) { write('sponsors', r.row, diff(r, { note: note, id: '', media: '', years: '' })); return; }
       var row = sponsorRow(M, { key: inp.keys.Sponsors(), name: v.name, kind: SPONSOR_KINDS.filter(function (k) { return sponsorKindText(k) === v.kind; })[0], now: now }); row.Active = v.active !== 'No';
       put('Sponsors', row); names[norm(row.Name)] = row['Sponsor Key']; total++; out.counts.fresh++;
-      var tk = took(row['Sponsor Key']); tk.r = r.row; tk.c = ['', '']; F.forEach(function (f) { tk.f[f] = spsMark(v[f]); });  // the next look finds it and fills in the rest of the row
+      var tk = took(row['Sponsor Key']); tk.r = r.row; tk.ri = str(r.v.id); tk.c = ['', '']; F.forEach(function (f) { tk.f[f] = spsMark(v[f]); });  // the next look finds it and fills in the rest of the row
       [1, 2].forEach(function (n) {
         var x = { n: v['n' + n], e: v['e' + n], p: v['p' + n] }; if (!x.n && !x.e && !x.p) return;
         if (student(x.n, x.e)) { ['n', 'e', 'p'].forEach(function (f) { delete tk.f[f + n]; }); return; }  // the next look tells the app
@@ -265,7 +276,7 @@
       write('games', r ? r.row : 0, diff(r, { sponsor: B.name, game: g.label, plays: plays, note: wait || (rec.gn || {})[ev] || (g.off ? 'That game is cancelled.' : plays === 'Yes' ? on : 'Not on this game.'), id: k + '|' + ev }), false, k);
     };
     // a row that still says what it was comes before one that was changed to say the same
-    gRows.slice().sort(function (a, b) { var w = function (r) { return r.p.was && r.p.was.sp === r.p.sp && r.p.was.ev === r.p.ev ? 0 : 1; }; return w(a) - w(b) || a.row - b.row; }).forEach(function (r) {
+    gRows.slice().sort(function (a, b) { var w = function (r) { return r.p.was && r.p.was.sp === r.p.sp && r.p.was.ev === r.p.ev && !r.p.bad ? 0 : 1; }; return w(a) - w(b) || a.row - b.row; }).forEach(function (r) {
       var p = r.p, id = p.sp + '|' + p.ev, wiped = blank(r.v, SPS_COLS.games);
       if (p.was && (!byKey[p.was.sp] || !gByKey[p.was.ev]) && (wiped || !p.sp || !p.ev)) { write('games', r.row, {}, true); return; }  // last year's game, or a sponsor or game the app no longer has
       if (!p.sp || !p.ev || !byKey[p.sp]) {
@@ -274,6 +285,7 @@
       if (p.bad) {  // typed over with something unknown: left as typed, and it still counts as what it was
         var o = p.was, oid = o.sp + '|' + o.ev, on = isOn(o.sp, o.ev);
         if (!seen[oid]) { seen[oid] = 1; covered[oid] = 1; if (on) byKey[o.sp].on.push(o.ev); write('games', r.row, diff(r, { note: p.bad + '. Until it is, this row is still ' + byKey[o.sp].name + ', ' + gByKey[o.ev].label + '.' }), false, o.sp); return; }
+        write('games', r.row, diff(r, { note: /name/.test(p.bad) ? 'That name isn’t on the Sponsors tab yet.' : 'Choose a football game from the list.', id: '' })); return;  // a copy of a row that is still there: a new pick, not finished
       }
       if (seen[id]) { if (wiped) write('games', r.row, {}, true); else write('games', r.row, diff(r, { note: 'Same as another row, so this one does nothing.', id: '' })); return; }
       if (wiped && !isOn(p.sp, p.ev)) { write('games', r.row, {}, true); return; }
@@ -326,7 +338,7 @@
   }
   /** What a run took from the sheet, into the record once the app has saved it (sponsorSheetPlan's took). */
   function sponsorSheetTook(rec, t) {
-    rec = rec || {}; rec.f = Object.assign(rec.f || {}, t.f); if (t.c) rec.c = t.c; if (t.r) rec.r = t.r;
+    rec = rec || {}; rec.f = Object.assign(rec.f || {}, t.f); if (t.c) rec.c = t.c; if (t.r) { rec.r = t.r; rec.ri = t.ri; }
     rec.g = rec.g || {}; Object.keys(t.g).forEach(function (ev) { if (t.g[ev]) rec.g[ev] = t.g[ev]; else delete rec.g[ev]; });
     if (Object.keys(t.gr).length) rec.gr = Object.assign(rec.gr || {}, t.gr);
     return rec;

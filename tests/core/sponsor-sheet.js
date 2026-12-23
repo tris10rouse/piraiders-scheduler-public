@@ -214,6 +214,25 @@ T('sponsor sheet: something unknown typed over a pick is left as typed, says so 
   assert.deepEqual(w.on('SN0001'), ['EV0901']); assert.equal(w.rows('games').length, 1); assert.equal(w.rows('games')[0].sponsor, 'Mapel'); assert.match(w.rows('games')[0].note, /isn’t on the Sponsors tab.*still Maple Dental/); w.still();
   w.type('games', g, { sponsor:'Maple Dental' }); w.edited(); assert.equal(w.rows('games')[0].note, 'On this game.'); w.still();
 });
+T('sponsor sheet: a copied game row waits until its own sponsor and game are known', () => {
+  const w = start(), g = w.add('games', { sponsor:'Maple Dental', game:w.game('EV0901') }); w.edited(); const rows = w.tabOf('games').rows;
+  rows.push(rows[g - 1].slice()); w.type('games', rows.length, { sponsor:'Elm Co', game:w.game('EV0902') }); w.edited(); assert.deepEqual(w.on('SN0001'), ['EV0901']); assert.match(w.of('games', { sponsor:'Elm' }).note, /isn’t on the Sponsors tab/); w.still();
+  rows.push(rows[g - 1].slice()); w.type('games', rows.length, { sponsor:'North Robotics Club', game:'Nope' }); w.edited(); assert.deepEqual(w.on('SN0002'), []); assert.match(w.of('games', { sponsor:'North' }).note, /Choose a football game/); w.still();
+  const e = w.add('sponsors', { name:'Elm Co', kind:'Sponsored' }); w.edited(); w.edited(); assert.ok(w.row('Sponsors', w.rows('sponsors').find(r => r.row === e).id)); assert.deepEqual(w.on('SN0001'), ['EV0901']); assert.equal(w.of('games', { sponsor:'Elm' }).game, w.game('EV0902')); w.still();
+});
+T('sponsor sheet: two contacts can share an email, and one copied over the other renames nobody', () => {
+  const w = start(), row = w.of('sponsors', { name:'Maple' }).row, n = w.read('Contacts').length; w.type('sponsors', row, { n2:'Nia Fake', e2:'mara@maple.example.invalid', p2:'555-0144' }); w.edited();
+  assert.equal(w.read('Contacts').length, n + 1); assert.doesNotMatch(w.of('sponsors', { name:'Maple' }).note, /twice/); w.still();
+  w.type('sponsors', row, { n1:'Nia Fake', p1:'555-0144' }); w.edited(); w.type('sponsors', row, { n2:'', e2:'', p2:'' }); w.edited(); assert.equal(w.row('Contacts', 'CT0901').Name, 'Mara Fake'); assert.equal(w.read('Contacts').length, n + 1); w.still();
+  w.type('sponsors', row, { n1:'Kit Fake', e1:'kit@maple.example.invalid', p1:'', n2:'Kit Fake', e2:'kit@maple.example.invalid', p2:'' }); w.edited(); assert.equal(w.read('Contacts').filter(c => c.Name === 'Kit Fake').length, 1); w.still();
+  const x = start({ more:db => db.Contacts.push({ ...CON('CT0902', 'Nia Fake', 'nia@maple.example.invalid', 'Maple Dental'), Active:false }) }); x.type('sponsors', x.of('sponsors', { name:'Maple' }).row, { n1:'Nia Fake' }); x.edited();
+  assert.deepEqual(['CT0901', 'CT0902'].map(k => [x.row('Contacts', k).Name, x.row('Contacts', k).Email]), [['Mara Fake', 'mara@maple.example.invalid'], ['Nia Fake', 'nia@maple.example.invalid']]); assert.equal(x.row('Contacts', 'CT0902').Active, true); assert.equal(x.of('sponsors', { name:'Maple' }).e1, 'nia@maple.example.invalid'); x.still();
+});
+T('sponsor sheet: a slip at the start of a new name, corrected during the run, is still one sponsor', () => {
+  const w = start(), n = w.read('Sponsors').length, b = w.add('sponsors', { name:'Brich Books', kind:'Sponsored' }); w.during(() => w.type('sponsors', b, { name:'Birch Books' })); assert.deepEqual(w.read('Sponsors').slice(n).map(s => s.Name), ['Birch Books']); w.still();
+  const t = w.tabOf('sponsors').rows; t.push(t[w.of('sponsors', { name:'Maple' }).row - 1].slice()); const c = t.length; w.type('sponsors', c, { name:'Aple Farm', n1:'', e1:'', p1:'' }); w.during(() => w.type('sponsors', c, { name:'Apple Farm' }));
+  assert.deepEqual(w.read('Sponsors').slice(n).map(s => s.Name), ['Birch Books', 'Apple Farm']); assert.equal(w.row('Sponsors', 'SN0001').Name, 'Maple Dental'); w.still();
+});
 T('sponsor sheet: a file refused for its sharing is picked up once it is shared', () => {
   const w = start(), f = w.file('Late.png', w.root, { owner:ORG + '.else', mime:'image/png', text:'late' }), n = () => (C.sponsorAdIndex(w.model()).SN0002 || []).length; w.items[w.settings()['Sponsor Sheet ID']].viewers = [ORG];
   w.type('sponsors', w.of('sponsors', { name:'Robotics' }).row, { link:link(f) }); w.edited(); assert.equal(n(), 0); f.access = 'ANYONE_WITH_LINK'; w.hourly(); assert.equal(n(), 1); assert.doesNotMatch(w.of('sponsors', { name:'Robotics' }).note, /can’t use/); w.still();

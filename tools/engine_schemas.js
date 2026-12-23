@@ -12,9 +12,10 @@ const KINDS = ['selection', 'current', 'feed', 'catalog', 'report', 'catalog-2',
 // Q-038: the courier's contract (docs/engine/courier/, a mirror of the courier repository's docs/contract/): board lists and reports version 2.
 const COURIER_DIR = path.join(__dirname, '..', 'docs', 'engine', 'courier');
 const COURIER_KINDS = ['board-list', 'report-2', 'colours', 'report-3'];  // Q-057: report-3 (contract 1.1, button_check)
-// Graphics (docs/engine/GRAPHICS_1.md): written here, copied by the Engine byte for byte.
+// Graphics (docs/engine/GRAPHICS_1.md, and GRAPHICS_2.md's one lineup schema): written here, copied by the Engine byte for byte.
 const GRAPHICS_DIR = path.join(__dirname, '..', 'docs', 'engine', 'graphics-1');
 const GRAPHICS_KINDS = ['graphics-lineup', 'graphics-current', 'graphics-catalog', 'engine-capabilities-1', 'graphics-package'];
+const GRAPHICS_2_DIR = path.join(__dirname, '..', 'docs', 'engine', 'graphics-2');
 
 function realDate(y, m, d) { const t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d; }
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -54,6 +55,7 @@ function load() {
   KINDS.forEach(k => ajv.addSchema(noContains(require(path.join(DIR, k + '.schema.json')))));
   COURIER_KINDS.forEach(k => ajv.addSchema(noContains(require(path.join(COURIER_DIR, k + '.schema.json')))));
   GRAPHICS_KINDS.forEach(k => ajv.addSchema(noContains(require(path.join(GRAPHICS_DIR, k + '.schema.json')))));
+  ajv.addSchema(noContains(require(path.join(GRAPHICS_2_DIR, 'graphics-lineup-2.schema.json'))));
   return ajv;
 }
 /** Schema messages for one document of kind selection, current, feed, catalog or report; [] when it fits. */

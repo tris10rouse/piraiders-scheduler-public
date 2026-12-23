@@ -1027,7 +1027,7 @@ const Act = {};
 const HOME_TABS = [['home', 'Today'], ['hm-students', 'Roster'], ['hm-contacts', 'Contacts'], ['hm-settings', 'General settings'], ['x-notes', 'Scratch pad'], ['x-charts', 'Charts and numbers'], ['x-training', 'Training'], ['x-season', 'Season in review'], ['x-themes', 'Themes']];  // R-164 part 1: Themes; R-165: Extras' screens are Home's inside (like People's), lit as Extras  // 2.48.0 (R-44, 1385); 2.85.0 (R-118 slice 2, 2244): the first tab is Today
 /* 2.84.0 (R-118 slice 1, decision 2188): Export split into Tell people and Files; Hours report went to Hours, New hire forms to Hiring › Offers (EXPORT_TO). */
 /* 2.85.0 (R-118 slice 2, 2186): the four Overviews are gone; Today has their Needs you, each workspace's first tab its strip (NEEDS). */
-const SCHED_TABS = [['schedule', 'Schedule'], ['availability', 'Availability'], ['events', 'Events'], ['people', 'Skills'], ['tell', 'Tell people'], ['files', 'Files'], ['e-sponsors', 'Sponsors'], ['e-schools', 'Schools'], ['e-library', 'Library'], ['e-byevent', 'Media Router'], ['e-hype', 'Hype videos'], ['trips', 'Field trips'], ['game', 'Game day'], ['setup', 'Crews settings']];  // 2.88.0 (R-118 slice 5, 2289): People is Skills
+const SCHED_TABS = [['schedule', 'Schedule'], ['availability', 'Availability'], ['events', 'Events'], ['people', 'Skills'], ['tell', 'Tell people'], ['files', 'Files'], ['e-sponsors', 'Sponsors'], ['e-schools', 'Schools'], ['e-standings', 'Standings'], ['e-library', 'Library'], ['e-byevent', 'Media Router'], ['e-hype', 'Hype videos'], ['trips', 'Field trips'], ['game', 'Game day'], ['setup', 'Crews settings']];  // 2.88.0 (R-118 slice 5, 2289): People is Skills
 /* 2.91.0 (R-118 slice 8, 2326): Events is its own button (EVT_TABS: Events and Sponsors, 2328) and Hours is a Crews tab (2331). Like Settings and
  * People (2.88.0), the screens keep their inside names and their workspace (Events' are the Crews workspace's, Hours' the hours one's), so
  * Independent's games, Hours' year and every link, bookmark and Back step are unchanged; UI.face says which button is lit. */
@@ -1040,7 +1040,7 @@ const EVT_VIEWS = [['grid', 'Grid'], ['list', 'List'], ['cal', 'Calendar'], ['at
  * UI.face says which is lit. Old links, the weekly email, To-do rows, Back and bookmarks land on them (MOVED.settle). */
 /* R-158 part 1 (decisions 3068, 3069): one Library place, Media · Board · Schools · Sponsors; the screens keep their inside names
  * (e-library, board, e-schools, e-sponsors), so every old link, To-do row, bookmark and Back step lands on its tab unchanged. */
-const LIB_TABS = [['e-library', 'Media'], ['e-schools', 'Schools']];  // Q-150: By event is the Media Organizer's  // Q-073 part 5: By event  // Q-039 (D): Engine is Settings › General › Event feed's place now  // Q-049: Hype videos (a Library tab since Q-024) is its own place
+const LIB_TABS = [['e-library', 'Media'], ['e-schools', 'Schools'], ['e-standings', 'Standings']];  // Q-150: By event is the Media Organizer's  // Q-073 part 5: By event  // Q-039 (D): Engine is Settings › General › Event feed's place now  // Q-049: Hype videos (a Library tab since Q-024) is its own place
 const TRIPS_TABS = [['trips', 'Field trips']];
 /* Q-049 (his words, Dec 2): Hype videos is a place of its own, right after the Library; the screen keeps its inside name (e-hype), so every old
  * link, To-do row, Needs you button, bookmark and Back step lands on it unchanged. The videos themselves still land in their sport's set. */

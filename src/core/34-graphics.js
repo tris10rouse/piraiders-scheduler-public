@@ -1,4 +1,4 @@
-/* PiRaiders Core, part 34: OGraf graphics for the Broadcast Engine (docs/engine/GRAPHICS_1.md, frozen). One piece of the Core module: tools/build.js glues src/core/NN-*.js in name order into dist/core.js and Core.gs (see src/core/README.md). */
+/* PiRaiders Core, part 34: OGraf graphics for the Broadcast Engine (docs/engine/GRAPHICS_1.md, and GRAPHICS_2.md for a standings table; both frozen). One piece of the Core module: tools/build.js glues src/core/NN-*.js in name order into dist/core.js and Core.gs (see src/core/README.md). */
   /* A graphic is one <id>.ograf.zip from PiRaiders Imports. Each is one Settings row, 'Engine Graphic: <id>', whose Value is JSON:
    * { v: 1, id, version, name, needs: [words], facts: [names of 4.1 the package has], fields: [{ n, k, l, d, o }] (the names he may type in,
    *   in the package's order: textfield, textarea or dropdown, its label, its designed value, a dropdown's [{ v, t }]),
@@ -10,7 +10,7 @@
     'sport', 'date', 'time', 'venue', 'eventName', 'sponsorName'];
   var GRAPHIC_KEPT = ['standings', 'standingsTitle', 'standingsDate', 'logoFolder'], GRAPHIC_PEOPLE_RE = /player|student|athlete|person|jersey|roster|photo/i;
   var GRAPHIC_NEEDS = ['schools', 'game', 'standings', 'person'], GRAPHIC_TYPED_MAX = 16, GRAPHIC_TEXT_MAX = 500, GRAPHIC_ITEMS = 50;
-  var GRAPHIC_CONTRACT = 'piraiders-graphics/1';
+  var GRAPHIC_CONTRACT = 'piraiders-graphics/1', GRAPHIC_CONTRACT_2 = 'piraiders-graphics/2';
   function graphicOwn(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
   /** May he type in a field of this name (4.2)? Never a game fact, a person's field, standings or the logo folder. */
   function graphicNameOk(n) { return /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(n) && GRAPHIC_FACTS.indexOf(n) < 0 && GRAPHIC_KEPT.indexOf(n) < 0 && !GRAPHIC_PEOPLE_RE.test(n); }
@@ -159,11 +159,12 @@
     var on = g.on.filter(function (p) { return p && p.k !== k; }); if (place) on.push(place);
     return Object.assign({}, g, { on: on });
   }
-  /** Can a system play graphics (section 8)? machines: [{ board, graphics: what its signed file says, or null }], the paired ones only. */
-  function graphicAble(system, needs, machines) {
+  /** Can a system play graphics (section 8)? machines: [{ board, graphics: what its signed file says, or null }], the paired ones only.
+   * contract: the version it must read as well as 1. */
+  function graphicAble(system, needs, machines, contract) {
     var L = (machines || []).filter(function (m) { return str(m.board) === str(system); });
     return L.length > 0 && L.every(function (m) {
-      var x = m.graphics; return !!x && x.contracts.indexOf(GRAPHIC_CONTRACT) >= 0 && x.packages.indexOf(1) >= 0 && (needs || []).every(function (w) { return x.needs.indexOf(w) >= 0; });
+      var x = m.graphics; return !!x && x.contracts.indexOf(GRAPHIC_CONTRACT) >= 0 && (!contract || x.contracts.indexOf(contract) >= 0) && x.packages.indexOf(1) >= 0 && (needs || []).every(function (w) { return x.needs.indexOf(w) >= 0; });
     });
   }
   var GRAPHIC_WORDS = { MISSING_FILE: 'The app can’t open its file in Drive any more. Put the .ograf.zip back in PiRaiders Imports.', not_a_package: 'It isn’t a graphic package the app can read. Export it again.',
@@ -318,7 +319,7 @@
     return out;
   }
   /** Every lineup of the school year, before any package is copied. o: { localOf, machines (graphicAble's), last: { <lineupId>: the graphics it had when
-   * last published } }. → { schoolYear, lineups: [{ lineupId, lineupTuple, event, system, items: [{ itemKey, output, name, problem, g, fields, typed }] }],
+   * last published } }. → { schoolYear, lineups: [{ lineupId, lineupTuple, version (1, or 2 when a graphic on it takes the standings), event, system, items: [{ itemKey, output, name, problem, g, fields, typed }] }],
    * held: { <lineupId>: 1 } (its playback PC stopped saying it can: nothing new is published and what is there stays) }. */
   function graphicLineups(M, o) {
     var list = graphicList(M), out = { schoolYear: M.year, lineups: [], held: {} }, last = o.last || {}, now = str(M.now).slice(0, 16), names = {};
@@ -332,15 +333,18 @@
         if (!graphicAble(key, [], o.machines)) { out.held[id] = 1; return; }
         at = at.filter(function (x) { if (graphicAble(key, x.g.needs, o.machines)) return true; if (had.indexOf(x.g.id) >= 0) out.held[id] = 1; return false; });
         if (out.held[id]) return;
+        var two = at.some(function (x) { return !x.g.problem && x.g.needs.indexOf('standings') >= 0; }) && graphicAble(key, [], o.machines, GRAPHIC_CONTRACT_2), table = two ? standingsFields(M, ev) : null;
         var items = at.map(function (x) {
           var g = x.g, base = { itemKey: 'gr:' + g.id, output: x.place.output, g: g, problem: g.problem ? { code: g.problem.code, detail: g.problem.detail } : null, fields: {}, typed: {} };
           var student = graphicStudent(M, g.name); if (base.problem) { base.name = student ? '' : g.name; return base; }
           if (student) return null;  // its name matches a student added since: it can't be sent
           var keep = {}; g.fields.forEach(function (f) { if (graphicOwn(x.place.typed, f.n)) { var t = {}; t[f.n] = x.place.typed[f.n]; if (!graphicTyped(M, g, t).why) keep[f.n] = t[f.n]; } });
-          base.name = g.name; base.fields = graphicFacts(M, ev, g, x.place); base.typed = graphicTyped(M, g, keep).typed; return base;
+          base.name = g.name; base.fields = graphicFacts(M, ev, g, x.place); base.typed = graphicTyped(M, g, keep).typed;
+          if (table && g.needs.indexOf('standings') >= 0) Object.assign(base.fields, table);
+          return base;
         }).filter(Boolean);
         if (!items.length) return;
-        out.lineups.push({ lineupId: id, lineupTuple: tuple, items: items, system: { systemKey: key, displayName: str(names[key]).slice(0, 200) },
+        out.lineups.push({ lineupId: id, lineupTuple: tuple, version: two && items.some(function (x) { return x.g.needs.indexOf('standings') >= 0; }) ? 2 : 1, items: items, system: { systemKey: key, displayName: str(names[key]).slice(0, 200) },
           event: graphicEventOf(M, ev, o.localOf) });
       });
     });
@@ -357,7 +361,7 @@
   function graphicEventName(M, name) { return graphicStudent(M, name) ? '' : str(name).slice(0, 200).replace(/[\ud800-\udbff]$/, ''); }
   /** What a lineup was built from; the same token means nothing to publish. */
   function graphicToken(s) {
-    return engineSha256(engineJcs([s.lineupTuple, s.event, s.system, s.items.map(function (x) { var f = x.g.file; return [x.itemKey, x.output, x.name, x.problem, x.g.version, x.g.needs, [f.id, f.md5, f.size, f.mod, f.head, f.sha], x.fields, x.typed]; })]));
+    return engineSha256(engineJcs((s.version === 2 ? [2] : []).concat([s.lineupTuple, s.event, s.system, s.items.map(function (x) { var f = x.g.file; return [x.itemKey, x.output, x.name, x.problem, x.g.version, x.g.needs, [f.id, f.md5, f.size, f.mod, f.head, f.sha], x.fields, x.typed]; })])));
   }
   function graphicPlaybackFp(d) {
     var sha = {}; d.packages.forEach(function (p) { sha[p.packageKey] = p.sha256; });
@@ -374,7 +378,7 @@
     });
     if (items.length > GRAPHIC_ITEMS) over('items', items.length, GRAPHIC_ITEMS); else if (bytes > GRAPHIC_LIMITS.total) over('total_bytes', bytes, GRAPHIC_LIMITS.total);
     var make = function () {
-      var d = { contractVersion: 'piraiders-graphics-lineup/1', feedId: ctx.feedId, epoch: ctx.epoch, lineupId: s.lineupId, lineupTuple: s.lineupTuple, generation: '', generationSequence: ctx.generationSequence, generatedAt: ctx.generatedAt,
+      var d = { contractVersion: 'piraiders-graphics-lineup/' + (s.version === 2 && !ctx.removed && items.length ? 2 : 1), feedId: ctx.feedId, epoch: ctx.epoch, lineupId: s.lineupId, lineupTuple: s.lineupTuple, generation: '', generationSequence: ctx.generationSequence, generatedAt: ctx.generatedAt,
         lineupState: ctx.removed ? 'removed' : probs.length || items.some(function (x) { return x.problem; }) ? 'incomplete' : items.length ? 'complete' : 'empty', problems: probs, schoolYear: s.lineupTuple[0], event: s.event, system: s.system,
         items: items, packages: packs, playbackFingerprint: '', metadataFingerprint: '' };
       d.playbackFingerprint = graphicPlaybackFp(d); d.metadataFingerprint = engineMetadataFp(d); d.generation = engineGeneration(ctx.epoch, ctx.generationSequence, d.metadataFingerprint);

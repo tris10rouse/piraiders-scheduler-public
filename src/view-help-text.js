@@ -180,6 +180,17 @@ Object.assign(HELP_TEXT, {
     main: 'Add programs… lists every sport with a home game this year that isn’t on the list, and lets you type any other program.',
     next: 'Your To-do shows each program as its due range opens, until its final file is in.',
     btns: ['Add programs…', 'Hype videos'] },
+  'e-standings': { title: 'Standings', ws: 'Library',
+    for: 'The district table a standings graphic shows, worked out from the winners you tap.',
+    when: 'Once a season to pick the schools and add their games, then each week after the games. The To-do and one email say when a winner is missing.',
+    parts: [
+      ['Who won?', 'Tap the school that won. Tap it again to take it off. Look it up opens a search for that game on MaxPreps. Change… moves a game to another day, says it won’t be played, or removes it.'],
+      ['The table', 'District records first, then overall. It counts up to the last day with every winner in, so a half-entered week never shows. An arrow is how many places a school moved since the week before.'],
+      ['Schools that are level', 'Two schools go by the game between them. Otherwise they share a place (T4) until you set the order.'],
+      ['Records before district…', 'Each school’s wins and losses before its first district game. Typed once; overall counts on from there.'],
+      ['Add a week of games…', 'The day, then each game’s two schools. District games on your own schedule are offered by themselves.']
+    ],
+    btns: ['Add a week of games…', 'Change the season…'] },
   'e-schools': { title: 'Schools', ws: 'Library',
     for: 'Each school’s name, mascot, logo and Shorthand (its logo code on the Daktronics scoreboard), and the page the scoreboard operators hold at the stadium.',
     when: 'When a new schedule brings new opponents, and before a season starts, so every school on the board’s games is ready to print.',

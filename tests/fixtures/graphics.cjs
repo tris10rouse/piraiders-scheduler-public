@@ -61,9 +61,27 @@ const lineup = change => () => {
   return d;
 };
 const LINEUPS = { 'valid':lineup(), 'unlisted-field':lineup(x => { x.fields.stadiumName = 'Synthetic Stadium'; }), 'people-field':lineup(x => { x.typed.playerName = 'Sample Name'; }) };
-module.exports = { DIR, PACKAGES, LINEUPS, PNG, manifest, pack, zip, sha, text };
+/** Version 2 (docs/engine/GRAPHICS_2.md): one graphic that takes the standings, and its lineup with a table, without one, and three that are refused. */
+const DIR2 = path.join(__dirname, '../../docs/engine/graphics-2/fixtures');
+const area = title => text(title, { default:'1|AAA|Sample|9-9', v_spx:{ ftype:'textarea' } });
+const standingsManifest = () => manifest({ id:'synthetic-standings', name:'Standings', v_piraiders:{ ...manifest().v_piraiders, needs:['schools', 'standings'] },
+  schema:{ type:'object', properties:{ ...manifest().schema.properties, standings:area('Standings'), standingsTitle:text('Table title', { default:'SAMPLE' }), standingsDate:text('Table date', { default:'SAMPLE' }) } } });
+const PACKAGES2 = { 'standings':{ result:'ok', bytes:() => pack({ manifest:standingsManifest() }) } };
+const TABLE = { standings:'1|SYN|Synthetic High|3-0|6-1|2|#112233\n2|EXA|Example East|2-1|4-3|1|#445566\nT3|MAD|Made Up|0-2||3|\nT3||Sample Creek|0-2|1-6|4|#778899', standingsTitle:'District 1-X', standingsDate:'Through Friday, October 2' };
+const lineup2 = change => () => {
+  const C = require('../../src/core'), d = lineup()(), b = PACKAGES2.standings.bytes(), p = d.packages[0], x = d.items[0];
+  p.sha256 = sha(b); p.byteLength = p.sourceRevision.size = b.length; p.sourceRevision.md5 = crypto.createHash('md5').update(b).digest('hex'); p.deliveryPath = 'graphics/packages/' + p.sha256 + '.ograf.zip';
+  d.contractVersion = 'piraiders-graphics-lineup/2'; Object.assign(x, { graphicId:'synthetic-standings', displayName:'Standings', needs:['schools', 'standings'] }); Object.assign(x.fields, TABLE); if (change) change(x);
+  d.playbackFingerprint = C.graphicPlaybackFp(d); d.metadataFingerprint = C.engineMetadataFp(d); d.generation = C.engineGeneration(d.epoch, d.generationSequence, d.metadataFingerprint);
+  return d;
+};
+const LINEUPS2 = { 'standings':lineup2(), 'no-table':lineup2(x => { Object.keys(TABLE).forEach(k => delete x.fields[k]); }), 'half-table':lineup2(x => { delete x.fields.standingsDate; }), 'not-asked':lineup2(x => { x.needs = ['schools']; }), 'bad-line':lineup2(x => { x.fields.standings += '\n5|BAD|No Record'; }) };
+module.exports = { DIR2, PACKAGES2, LINEUPS2, standingsManifest, DIR, PACKAGES, LINEUPS, PNG, manifest, pack, zip, sha, text };
 if (require.main === module && process.argv.includes('--write')) {
   fs.mkdirSync(DIR, { recursive:true });
   for (const [n, x] of Object.entries(PACKAGES)) fs.writeFileSync(path.join(DIR, n + '.ograf.zip'), x.bytes());
+  fs.mkdirSync(DIR2, { recursive:true });
+  for (const [n, x] of Object.entries(PACKAGES2)) fs.writeFileSync(path.join(DIR2, n + '.ograf.zip'), x.bytes());
+  for (const [n, d] of Object.entries(LINEUPS2)) fs.writeFileSync(path.join(DIR2, n + '.lineup.json'), JSON.stringify(d(), null, 2) + '\n');
   for (const [n, d] of Object.entries(LINEUPS)) fs.writeFileSync(path.join(DIR, n + '.lineup.json'), JSON.stringify(d(), null, 2) + '\n');
 }

@@ -1,3 +1,7 @@
+## [2.286.0] – 2026-12-23
+
+**For you:** Sponsors has Shared sheet…: it makes a Google Sheet you can share with whoever organizes the year's sponsors. One tab lists every sponsor you've worked with, their contacts and a Google Drive link to their media; new ones go in the next empty row. The other tab picks which football games each one plays at. An edit on the sheet reaches the app in about a minute, and what you save in the app reaches the sheet. Linked pictures, videos and PDFs are copied into the sponsor's folder and never moved. A deleted row comes back, and if you both change the same thing yours is kept. It is off until you make the sheet, and it needs no new Google permission.
+
 ## [2.285.0] – 2026-12-23
 
 **For you:** On football games, a video or graphic you drop in the Media Router now counts in the run of show: it plays on the row with its name and prints under Media to load. A row that only says Sponsor ad takes the game's ads in turn. Media you drop on Football as a whole also shows on the Game day page, the To-do, the weekly email and the media email, with one Loaded tick for every game. A football picture you add from now on plays on Daktronics; it goes to the NDI Playback Engine only when you put it there, or for a scoreboard no Daktronics loads. Pictures already on games play where they did.

@@ -269,6 +269,7 @@
       var m = /^Equipment Form ID: (\d{4}-\d{4})$/.exec(k); if (m) add(S[k], 'file', 'Equipment form', m[1]);
       m = /^Signup Sheet ID: (\d{4}-\d{4})$/.exec(k); if (m) add(S[k], 'file', 'Independent filming sign-up sheet', m[1]);
     });
+    add(S[SPS_KEYS.id], 'file', 'Shared sponsor sheet', '');
     (db['School Years'] || []).forEach(function (y) { add(driveFileId(y['Archive URL']), 'file', 'Archive copy of the workbook', y['School Year']); });
     return out;
   }
@@ -526,6 +527,7 @@
       var m = /^Equipment Form ID: (\d{4}-\d{4})$/.exec(k); if (m) add(S[k], { kind: 'equipment-form', year: m[1], what: 'the equipment form' });
       m = /^Signup Sheet ID: (\d{4}-\d{4})$/.exec(k); if (m) add(S[k], { kind: 'signups', year: m[1], what: 'the sign-up sheet' });
     });
+    add(S[SPS_KEYS.id], { kind: 'sponsors', what: 'the shared sponsor sheet' });
     add(S['Gear Report Form ID'], { kind: 'inventory-form', what: 'the QR report form' });
     add(driveFolderId(S['Hiring PCF Folder']), { kind: 'pcf', year: active, what: 'the PCF folder' });
     (db['School Years'] || []).forEach(function (y) { if (/^\d{4}-\d{4}$/.test(str(y['School Year']))) add(driveFileId(y['Archive URL']), { kind: 'archive', year: str(y['School Year']), what: 'the workbook’s ' + str(y['School Year']) + ' archive copy' }); });

@@ -73,3 +73,19 @@ test('the server writes a TriCaster’s list only once it is paired, and takes r
   w.gas.feedBoardsRun_(); assert.equal(json().listSequence, 2, 'once');
   assert.equal(w.errors.length, 0, w.errors.join('\n'));
 });
+test('each piece on the TriCaster has a player, picked per game or per group, and its list says which', () => {
+  const kinds = { mime:'video/mp4', name:'x.mp4' }, vid = more => ({ Name:'clip.mp4', ...more });
+  const db = sheet([['EF0001', 'EV9701', 'Intro', { ...plays('BD0012', 'BD0013'), ...vid() }], ['EF0002', 'EV9701', 'Wall', plays('BD0012')], ['EF0003', '', 'Logo', { Data:JSON.stringify({ 'piraiders.group':{ sport:'Football' }, 'piraiders.plays':['BD0012'] }) }]]);
+  const id = db['Event Files'][0]['Drive ID'], mime = drive({ [id]:kinds }), M = d => C.buildModel(d, { year:YEAR, now:'2026-10-09T10:00' }), item = (d, ev, label) => C.byEventGame(M(d), ev).items.find(x => x.label === label);
+  const tags = d => Object.fromEntries(list(d, 'BD0012', { drive:mime }).list.files.map(f => [f.suggestedFileName, f.tags.join()]));
+  assert.deepEqual(tags(db), { 'Intro.mp4':'ddr1', 'Wall.png':'still,gfx1', 'Logo.png':'still,gfx1' });
+  assert.deepEqual(item(db, 'EV9701', 'Intro').outputs, { BD0012:'ddr1' }, 'the 3Play has no players');
+  assert.deepEqual(list(db, 'BD0013', { drive:mime }).list.files[0].tags, []);
+  const save = plan => { assert.equal(plan.ok, true); plan.patch.forEach(p => { db['Event Files'].find(r => r['File Key'] === p.key).Data = p.Data; }); };
+  save(C.byEventOutput(M(db), 'EV9701', item(db, 'EV9701', 'Intro').key, 'BD0012', 'ddr2')); save(C.byEventOutput(M(db), 'EV9701', item(db, 'EV9701', 'Wall').key, 'BD0012', 'gfx2'));
+  save(C.byEventRuleOutput(M(db), C.byEventRules(M(db))[0].id, 'BD0012', 'ddr1'));
+  assert.deepEqual(tags(db), { 'Intro.mp4':'ddr2', 'Wall.png':'still,gfx2', 'Logo.png':'still,ddr1' }); assert.equal(C.byEventRules(M(db))[0].outputs.BD0012, 'ddr1');
+  save(C.byEventOutput(M(db), 'EV9701', item(db, 'EV9701', 'Wall').key, 'BD0012', 'gfx1')); assert.equal(tags(db)['Wall.png'], 'still,gfx1');
+  for (const bad of [1, 'ddr3', 'sound', '', null]) assert.equal(C.byEventOutput(M(db), 'EV9701', item(db, 'EV9701', 'Wall').key, 'BD0012', bad).ok, false);
+  const own = C.byEventOutput(M(db), 'EV9701', item(db, 'EV9701', 'Logo').key, 'BD0012', 'gfx2'); assert.equal(own.own, true); assert.deepEqual(JSON.parse(own.add[0].data)['piraiders.outputs'], { BD0012:'gfx2' });
+});

@@ -12,10 +12,12 @@
 const OUTS = {
   pick(x, sys, sysName, ev) {
     const n = x.outputs && x.outputs[sys]; if (!n) return '';
-    if (App.readOnly()) return '<span>Output ' + n + '</span>';
+    if (App.readOnly()) return '<span>' + esc(C.mediaOutName(n)) + '</span>';
+    const list = C.mediaOutChoices(App.M.boardByKey[sys]), pl = typeof n === 'string';  // a TriCaster's players
     const key = ev ? x.key : x.id;
-    return '<select class="sel sm out-pick" data-change="mediaOutput" data-event="' + esc(ev) + '" data-key="' + esc(key) + '" data-sys="' + esc(sys) + '" aria-label="' + esc('Output for ' + x.label + ' on ' + sysName) + '" title="' + esc('Which output of ' + sysName + ' it plays on' + (ev && x.rule ? ', at this game only' : '')) + '" data-fid="' + esc('out-' + (ev || 'rule') + '-' + sys + '-' + (ev ? C.norm(x.label) : key)) + '">' +
-      C.MEDIA_OUTPUTS.map(v => '<option value="' + v + '"' + (v === n ? ' selected' : '') + '>Output ' + v + '</option>').join('') + '</select>';
+    return '<select class="sel sm out-pick" data-change="mediaOutput" data-event="' + esc(ev) + '" data-key="' + esc(key) + '" data-sys="' + esc(sys) + '" aria-label="' + esc((pl ? 'Player for ' : 'Output for ') + x.label + ' on ' + sysName) + '" title="' + esc('Which ' + (pl ? 'player' : 'output') + ' of ' + sysName + ' it plays on' + (ev && x.rule ? ', at this game only' : '')) + '" data-fid="' + esc('out-' + (ev || 'rule') + '-' + sys + '-' + (ev ? C.norm(x.label) : key)) + '">' +
+      list.map(v => '<option value="' + v + '"' + (v === n ? ' selected' : '') + '>' + esc(C.mediaOutName(v)) + '</option>').join('') + '</select>' +
+      (pl && x.kind === 'video' && /^gfx/.test(n) ? '<span class="muted" data-gfx-video>Check that this plays: a GFX player may only show pictures and titles.</span>' : '');
   },
   /** One quiet line while something here is on Output 2 or 3 and a paired Engine can't read outputs yet. sys: '' for any system. */
   note(items, sys) {
@@ -523,12 +525,12 @@ Object.assign(Act, {
     UI.toast((x ? x.label : 'It') + ' is off ' + name + '.' + (plan.adOff ? ' It’s off the game’s run of show and its sponsor’s games too.' : left ? ' It stays on the game, not playing.' : ''), '', 6000, { label: 'Undo', run: () => Store.undoStep() });
     const z = $('[data-byev-sys="' + cssv(sys) + '"] .byev-dz'); if (z) z.focus();
   },
-  /** Q-108: a piece's output on an NDI Playback Engine: for one game, or for every game a group's media reaches (no data-event). */
+  /** Q-108: a piece's output on an NDI Playback Engine, or its player on a TriCaster: for one game, or for every game a group's media reaches (no data-event). */
   mediaOutput(el) {
-    const d = el.dataset, n = +el.value, plan = d.event ? C.byEventOutput(App.M, d.event, d.key, d.sys, n) : C.byEventRuleOutput(App.M, d.key, d.sys, n);
+    const d = el.dataset, n = el.value, where = C.mediaOutName(n), plan = d.event ? C.byEventOutput(App.M, d.event, d.key, d.sys, n) : C.byEventRuleOutput(App.M, d.key, d.sys, n);
     if (!plan.ok) { UI.toast(plan.msg, 'err'); UI.render(); return; }
-    BYEV.save('Output ' + n + ': ' + plan.label, plan, d.event || ''); UI.render();
-    UI.toast(plan.label + ' plays on Output ' + n + (plan.own ? ' at this game only.' : plan.group ? ' at every ' + plan.group.name + ' game it reaches.' : '.'), '', 6000, { label: 'Undo', run: () => Store.undoStep() });
+    BYEV.save(where + ': ' + plan.label, plan, d.event || ''); UI.render();
+    UI.toast(plan.label + ' plays on ' + where + (plan.own ? ' at this game only.' : plan.group ? ' at every ' + plan.group.name + ' game it reaches.' : '.'), '', 6000, { label: 'Undo', run: () => Store.undoStep() });
   },
   /** Q-073 part 6: stop a group's rule: off every game it reached; a game's own copy stays. */
   byevStop(el) {

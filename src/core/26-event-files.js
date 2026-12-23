@@ -1191,15 +1191,27 @@
   /* ---- Q-108 (docs/engine/EVENT_CATALOG_3.md): which of an NDI Playback Engine's three outputs a piece of media plays on. Kept per system in the
    * row's Data under MEDIA_OUTPUTS_KEY ({ <system key>: 2 or 3 }); nothing kept is Output 1, so media from before plays where it did. */
   var MEDIA_OUTPUTS_KEY = 'piraiders.outputs', MEDIA_OUTPUTS = [1, 2, 3];
+  /* A Switcher (the TriCaster) has players instead, kept in the same place as a word ({ <system key>: 'gfx1' }). Nothing kept: a video is on
+   * DDR 1, anything else on GFX 1. Its courier adds the media there (docs/engine/courier/machine-list.md, O7). */
+  var MEDIA_PLAYERS = ['ddr1', 'ddr2', 'gfx1', 'gfx2'], MEDIA_PLAYER_NAMES = { ddr1: 'DDR 1', ddr2: 'DDR 2', gfx1: 'GFX 1', gfx2: 'GFX 2' };
+  /** What a piece can play on at a system: an Engine's outputs, a Switcher's players, or [] (nothing to pick). */
+  function mediaOutChoices(b) { var k = b ? boardKindOf(b.kind) : ''; return k === ENGINE_SYSTEM_KIND ? MEDIA_OUTPUTS : k === 'Switcher' ? MEDIA_PLAYERS : []; }
+  function mediaOutName(v) { return MEDIA_PLAYER_NAMES[v] || 'Output ' + v; }
+  function mediaPlayerDefault(kind) { return kind === 'video' ? 'ddr1' : 'gfx1'; }
+  /** The player a piece is on at a Switcher: the first one kept on its rows, else its kind's. */
+  function mediaPlayer(files, sys, kind) {
+    var L = (files || []).map(function (f) { return MEDIA_PLAYERS.indexOf(mediaOutputsKept(f.row && f.row.Data)[str(sys)]); }).filter(function (i) { return i >= 0; });
+    return L.length ? MEDIA_PLAYERS[Math.min.apply(null, L)] : mediaPlayerDefault(kind);
+  }
   function mediaOutputsKept(data) {
     var v = boardDataObj(data)[MEDIA_OUTPUTS_KEY], out = Object.create(null); if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
-    Object.keys(v).forEach(function (k) { if (MEDIA_OUTPUTS.indexOf(v[k]) >= 0) out[k] = v[k]; });
+    Object.keys(v).forEach(function (k) { if (MEDIA_OUTPUTS.indexOf(v[k]) >= 0 || MEDIA_PLAYERS.indexOf(v[k]) >= 0) out[k] = v[k]; });
     return out;
   }
   /** The output one button (files: its rows) plays on at a system. Of two numbers kept under one button the lowest wins; a row that keeps none
    * (a picture added later) goes with the others. */
   function mediaOutput(files, sys) {
-    var L = (files || []).map(function (f) { return mediaOutputsKept(f.row && f.row.Data)[str(sys)]; }).filter(Boolean);
+    var L = (files || []).map(function (f) { return mediaOutputsKept(f.row && f.row.Data)[str(sys)]; }).filter(function (n) { return MEDIA_OUTPUTS.indexOf(n) >= 0; });
     return L.length ? Math.min.apply(null, L) : 1;
   }
   /** A row's Data with its output on one system (every other key kept). Output 1 keeps nothing. */
@@ -1209,9 +1221,9 @@
     if (Object.keys(v).length) o[MEDIA_OUTPUTS_KEY] = Object.assign({}, v); else delete o[MEDIA_OUTPUTS_KEY];
     return Object.keys(o).length ? JSON.stringify(o) : '';
   }
-  /** { <NDI Playback Engine system>: 1, 2 or 3 } of the systems a piece plays on (keys: mediaPlaysOn's). */
-  function mediaOutputsOn(M, files, keys) {
-    var out = {}; (keys || []).forEach(function (k) { var s = M.boardByKey ? M.boardByKey[k] : null; if (s && boardKindOf(s.kind) === ENGINE_SYSTEM_KIND) out[k] = mediaOutput(files, k); });
+  /** { <NDI Playback Engine system>: 1, 2 or 3, <Switcher>: its player } of the systems a piece plays on (keys: mediaPlaysOn's). */
+  function mediaOutputsOn(M, files, keys, kind) {
+    var out = {}; (keys || []).forEach(function (k) { var s = M.boardByKey ? M.boardByKey[k] : null; var c = mediaOutChoices(s); if (c.length) out[k] = c === MEDIA_PLAYERS ? mediaPlayer(files, k, kind) : mediaOutput(files, k); });
     return out;
   }
   /** Football (his rule, 2026-12-21): a picture plays on Daktronics first, on an NDI engine only for a scoreboard no Daktronics loads. The default
@@ -1330,7 +1342,7 @@
   /** One piece of media on one game, for the screen: { key (its button's key), label, kind, on (system keys), picked, keys (its rows) }. */
   function byEventItem(M, ev, b) {
     var p = mediaPlaysOn(M, ev, b);
-    return { key: b.key, id: byEventMediaId(b), ids: byEventIds(b), label: str(b.label), kind: p.kind, on: p.keys, outputs: mediaOutputsOn(M, b.files, p.keys), picked: p.picked, keys: b.keys.slice(), n: b.files.length };
+    return { key: b.key, id: byEventMediaId(b), ids: byEventIds(b), label: str(b.label), kind: p.kind, on: p.keys, outputs: mediaOutputsOn(M, b.files, p.keys, p.kind), picked: p.picked, keys: b.keys.slice(), n: b.files.length };
   }
   /** The games By event shows: this school year's games and events (crew, independent filming and Unstaffed; not cancelled, never a JV, away
    * or neutral-site game) at a place with playback systems, by date. o.past: include games before today. → [{ key, date, name, past, sport,
@@ -1614,12 +1626,12 @@
     var rowOf = function (k) { return (M.db['Event Files'] || []).filter(function (r) { return str(r['File Key']) === k; })[0]; };
     return { ok: true, msg: '', patch: byEventPlaysPatch(rowOf, here.keys, here.on.filter(function (k) { return k !== str(sys); })) };
   }
-  /** Q-108: a piece on a game plays on Output n (1, 2 or 3) of an NDI Playback Engine. A group rule's media becomes this game's own copy, as − does;
+  /** Q-108: a piece on a game plays on Output n (1, 2 or 3) of an NDI Playback Engine, or on a Switcher's player n ('ddr1'…). A group rule's media becomes this game's own copy, as − does;
    * the rule and its other games keep theirs (byEventRuleOutput changes those). → { ok, msg, add, patch, label, own (it made the copy) }. */
   function byEventOutput(M, evKey, itemKey, sys, n) {
     var G = byEventGame(M, evKey), here = G ? G.items.filter(function (x) { return x.key === str(itemKey); })[0] : null, out = { ok: false, msg: '', add: [], patch: [], label: here ? here.label : '' };
-    n = +n;
-    if (!here || !Object.prototype.hasOwnProperty.call(here.outputs, str(sys)) || MEDIA_OUTPUTS.indexOf(n) < 0) { out.msg = 'It isn’t on that playback system.'; return out; }
+    n = mediaOutPick(M, sys, n);
+    if (!here || !Object.prototype.hasOwnProperty.call(here.outputs, str(sys)) || n === null) { out.msg = 'It isn’t on that playback system.'; return out; }
     if (here.outputs[str(sys)] === n) { out.ok = true; return out; }
     if (here.rule) {
       byEventRuleOwn(G, here, null, out); out.own = out.ok;
@@ -1629,6 +1641,8 @@
     out.ok = true; out.patch = byEventOutputPatch(M, here.keys, sys, n);
     return out;
   }
+  /** A pick as the page sends it → the system's own choice, or null. */
+  function mediaOutPick(M, sys, n) { var c = mediaOutChoices(M.boardByKey ? M.boardByKey[str(sys)] : null), i = c.map(String).indexOf(String(n)); return i < 0 ? null : c[i]; }
   function byEventOutputPatch(M, keys, sys, n) {
     return (M.db['Event Files'] || []).filter(function (r) { return keys.indexOf(str(r['File Key'])) >= 0; })
       .map(function (r) { return { key: str(r['File Key']), Data: mediaOutputData(r.Data, sys, n), was: str(r.Data) }; })
@@ -1636,9 +1650,9 @@
   }
   /** Q-108: a group rule plays on Output n of an NDI Playback Engine, at every game it reaches. → { ok, msg, patch, label, group }. */
   function byEventRuleOutput(M, id, sys, n) {
-    var x = byEventRuleList(M).filter(function (r) { return r.id === str(id); })[0], b = M.boardByKey ? M.boardByKey[str(sys)] : null; n = +n;
-    if (!x || !b || boardKindOf(b.kind) !== ENGINE_SYSTEM_KIND || MEDIA_OUTPUTS.indexOf(n) < 0) return { ok: false, msg: 'That rule isn’t there any more.', patch: [] };
-    return { ok: true, msg: '', patch: byEventOutputPatch(M, x.rows.map(function (r) { return str(r['File Key']); }), sys, n), label: x.label, group: x.group };
+    var x = byEventRuleList(M).filter(function (r) { return r.id === str(id); })[0], v = mediaOutPick(M, sys, n);
+    if (!x || v === null) return { ok: false, msg: 'That rule isn’t there any more.', patch: [] };
+    return { ok: true, msg: '', patch: byEventOutputPatch(M, x.rows.map(function (r) { return str(r['File Key']); }), sys, v), label: x.label, group: x.group };
   }
   /** A copied row for a drop: eventFileRow's copy plus its picture details and Data (the Engine's lineage, and the systems). */
   function byEventNewRow(o) {

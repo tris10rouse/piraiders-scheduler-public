@@ -2529,13 +2529,14 @@
     if (own1) wins.forEach(function (w) {
       var ev = evOf[w.eventKey]; if (ended(ev.key)) return;
       courierMachineItems(M, bd.key, ev).forEach(function (it) {
+        var player = bd.kind === 'Switcher' ? it.outputs[bd.key] || mediaPlayerDefault(it.kind) : '';  // O7: the TriCaster's player
         it.keys.slice().sort(function (a, b) { return fileOf[a].name.localeCompare(fileOf[b].name, 'en', { numeric: true }) || (a < b ? -1 : 1); }).forEach(function (key, i) {
           var c = ruleCand[key]; if (c === false) return;
           if (c) { if (c.eventKeys.indexOf(ev.key) < 0) c.eventKeys.push(ev.key); return; }
           var id = fileOf[key].driveId, m = meta(key, id), kind = m ? kindOf(m) : ''; if (m && !kind) left.push({ fileKey: key, why: 'not a picture or a video' });
           if (!kind) { ruleCand[key] = false; return; }
           var n = it.keys.length > 1 ? ' ' + (i + 1) : '';  // several pictures on one piece: each its own file, numbered in their order
-          c = ruleCand[key] = { fileKey: key, kind: kind, tags: kind === 'picture' ? ['still'] : [], button: null, suggest: courierFileSafe(it.label, COURIER_LIMITS.suggest - n.length) + n + courierExt(m.mime, m.name),
+          c = ruleCand[key] = { fileKey: key, kind: kind, tags: (kind === 'picture' ? ['still'] : []).concat(player || []), button: null, suggest: courierFileSafe(it.label, COURIER_LIMITS.suggest - n.length) + n + courierExt(m.mime, m.name),
             label: it.label + n, piece: it.key, name: norm(it.label), meta: m, eventKeys: [ev.key], order: winOf[ev.key], driveId: id };
           cand.push(c);
         });

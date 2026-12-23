@@ -187,14 +187,19 @@ function hiringRefreshChoices_(db, year) {
 }
 
 /* ================================================================ reading the forms */
-/** Read the application, reference and interview forms into Applicants, References and bookings. */
+/** Read the application, reference and interview forms into Applicants, References and bookings.
+ * Google is asked for the answers before the lock is taken: with a season of applications that takes long enough to refuse your saves. */
 function apiHiringSync(year) {
-  var base = dbRead_(['Settings', 'Forms']), S = Core.settingsMap(base);
+  var base = dbRead_(['Settings', 'Forms', 'Applicants']), S = Core.settingsMap(base);
   year = year || S['Active School Year'];
   var out = { applications: 0, updated: 0, refs: 0, unmatched: 0, replies: 0, repliesUnmatched: 0, bookings: [], failed: [] }, read = {};
+  var marks = hiringMarks_(), noLink = {};
+  (base.Applicants || []).forEach(function (a) { if (a['Response ID'] && !a['Response Edit URL']) noLink[a['Response ID']] = 1; });
+  var hold = { application: function (r) { return hiringHeld_(r, !hiringSeen_(marks, 'PR_HA_', r), noLink[r.getId()]); }, offer: function (r) { return hiringHeld_(r, !hiringSeen_(marks, 'PR_HO_', r)); },
+    reference: function (r) { return hiringHeld_(r, true); }, interview: function (r) { return r; } };
   ['application', 'reference', 'interview', 'offer'].forEach(function (kind) {
     var rec = hiringForm_(base, year, kind); if (!rec) return;
-    try { read[kind] = FormApp.openById(rec['Form ID']).getResponses(); }
+    try { read[kind] = FormApp.openById(rec['Form ID']).getResponses().map(hold[kind]); }
     catch (e) { out.failed.push(HIRING_GROUPS[kind] + ' (' + String(e && e.message || e).slice(0, 80) + ')'); }
   });
   var lock = dbLock_(), db;
@@ -208,7 +213,8 @@ function apiHiringSync(year) {
     // B-21: the read marks go in before the lock is let go (after the write: a failed write is read again), so a run that waited for the lock sees them.
     if (out.seen) out.unmarked = !hiringMarkRead_(out.seen);
   } finally { lock.releaseLock(); }
-  if (read.interview) read.interview.forEach(function (r) { var b = hiringProcessBooking_(r, year); if (b && (b.status === 'booked' || b.status === 'moved')) out.bookings.push(b); });
+  // the ones already booked are known from one read of the marks, so only new or changed answers open the Sheet
+  if (read.interview) read.interview.filter(function (r) { return !(Number(marks['PR_HB_' + r.getId()]) >= r.getTimestamp().getTime()); }).forEach(function (r) { var b = hiringProcessBooking_(r, year); if (b && (b.status === 'booked' || b.status === 'moved')) out.bookings.push(b); });
   db = dbReadAll_();
   var parts = [];
   var fresh = out.applications - (out.setAside || 0);  // 2.29.0 QA: a set-aside application isn't counted twice
@@ -233,6 +239,30 @@ function hiringMarkRead_(seen) {
   }
   return false;
 }
+/** Which answers were read before, all at once: { 'PR_HA_<response id>': when }. */
+function hiringMarks_() { return PropertiesService.getScriptProperties().getProperties(); }
+function hiringStamp_(resp) { return hiringWall_(resp.getTimestamp()).slice(0, 19); }
+function hiringSeen_(marks, prefix, resp) { var at = marks[prefix + resp.getId()]; return !!at && at >= hiringStamp_(resp); }
+/** One form response with what the merge needs already fetched, so nothing is asked of Google inside the lock. answers false (this version was
+ * read before): its answers are fetched only if the merge wants them after all. link: fetch its edit link though the answers aren't wanted. */
+function hiringHeld_(resp, answers, link) {
+  var id = resp.getId(), ts = resp.getTimestamp(), email = null, items = null, edit = null;
+  var held = {
+    getId: function () { return id; }, getTimestamp: function () { return ts; },
+    getRespondentEmail: function () { if (email === null) email = String(resp.getRespondentEmail() || ''); return email; },
+    getItemResponses: function () {
+      if (!items) items = resp.getItemResponses().map(function (ir) {
+        var title = ir.getItem().getTitle(), v = ir.getResponse();
+        return { getItem: function () { return { getTitle: function () { return title; } }; }, getResponse: function () { return v; } };
+      });
+      return items;
+    },
+    getEditResponseUrl: function () { if (edit === null) { try { edit = String(resp.getEditResponseUrl() || ''); } catch (e) { edit = ''; /* edits off */ } } return edit; }
+  };
+  if (answers) { held.getRespondentEmail(); held.getItemResponses(); }
+  if (answers || link) held.getEditResponseUrl();
+  return held;
+}
 function plural_(n, w, many) { return n + ' ' + (n === 1 ? w : many || w + 's'); }
 function hiringAnswers_(resp, spec) {
   var byTitle = {}, other = [];
@@ -254,28 +284,29 @@ function hiringMergeApplications_(db, year, responses, out, touched) {
   var schoolByName = {}; (db.Campuses || []).forEach(function (c) { schoolByName[Core.norm(c['Campus Name'])] = c.School; });
   db.Applicants = db.Applicants || []; db.References = db.References || [];
   var byResp = {}; db.Applicants.forEach(function (a) { if (a['Response ID']) byResp[a['Response ID']] = a; });
-  var now = hiringNow_();
+  var now = hiringNow_(), marks = hiringMarks_();  // read inside the lock, so a run that waited for it sees what the other one marked
   responses.forEach(function (r) {
-    var id = r.getId(), ans = hiringAnswers_(r, spec), at = hiringWall_(r.getTimestamp()).slice(0, 19);
+    var id = r.getId(), at = hiringStamp_(r);
     var cur = byResp[id];
+    // Already read this version? Remembered per response, so an edit made in the app can't hide a newer form answer.
+    var seenKey = 'PR_HA_' + id, seenAt = marks[seenKey];
+    // 2.105.1 (B-04): an application set aside as "Already on the crew" that you brought back to Applied was never checked (no references, no queue):
+    // check it now, as a new one would be, without waiting for the student to edit the form.
+    var broughtBack = cur && cur.Stage === 'Applied' && (cur['Ref 1 Name'] || cur['Ref 1 Email'] || cur['Ref 2 Name'] || cur['Ref 2 Email']) &&
+      !db.References.some(function (x) { return x['Applicant Key'] === cur['Applicant Key']; });
+    if (cur && seenAt && seenAt >= at && !broughtBack) {  // this version, or an older copy read after a newer one
+      var link = cur['Response Edit URL'] ? '' : r.getEditResponseUrl();
+      if (link) { cur['Response Edit URL'] = link; touched.Applicants = 1; }  // only fill in a missing edit link
+      return;
+    }
+    var ans = hiringAnswers_(r, spec);
     var fields = { 'School Email': String(r.getRespondentEmail() || '').toLowerCase().trim() };
     ['First Name', 'Last Name', 'Personal Email', 'Has Work Experience', 'Work Experience', 'Activities', 'Availability', 'Transportation', 'Film Classes', 'Video Experience', 'Software', 'Fast Paced', 'Motivation', 'Portfolio',
       'Ref 1 Name', 'Ref 1 Relationship', 'Ref 1 Email', 'Ref 2 Name', 'Ref 2 Relationship', 'Ref 2 Email'].forEach(function (k) { if (k in ans) fields[k] = /Email/.test(k) ? ans[k].toLowerCase() : ans[k]; });
     if ('School' in ans) fields.School = schoolByName[Core.norm(ans.School)] || ans.School;
     if ('Graduation Year' in ans) fields['Graduation Year'] = Number(ans['Graduation Year']) || ans['Graduation Year'];
     fields['Other Answers'] = ans._other;
-    var edit = ''; try { edit = r.getEditResponseUrl() || ''; } catch (e) { /* edits off */ }
-    // Already read this version? Remembered per response, so an edit made in the app can't hide a newer form answer.
-    var seenKey = 'PR_HA_' + id;
-    var seenAt = PropertiesService.getScriptProperties().getProperty(seenKey);
-    // 2.105.1 (B-04): an application set aside as "Already on the crew" that you brought back to Applied was never checked (no references, no queue):
-    // check it now, as a new one would be, without waiting for the student to edit the form.
-    var broughtBack = cur && cur.Stage === 'Applied' && (cur['Ref 1 Name'] || cur['Ref 1 Email'] || cur['Ref 2 Name'] || cur['Ref 2 Email']) &&
-      !db.References.some(function (x) { return x['Applicant Key'] === cur['Applicant Key']; });
-    if (cur && seenAt && seenAt >= at && !broughtBack) {  // this version, or an older copy read after a newer one
-      if (!cur['Response Edit URL'] && edit) { cur['Response Edit URL'] = edit; touched.Applicants = 1; }  // only fill in a missing edit link
-      return;
-    }
+    var edit = r.getEditResponseUrl();
     out.seen = out.seen || {}; out.seen[seenKey] = at;
     if (!cur) {
       var key = hiringNextKey_(db, 'Applicants');
@@ -353,11 +384,11 @@ function hiringMergeOffers_(db, year, responses, out, touched) {
   var byEmail = {};
   (db.Applicants || []).forEach(function (a) { if (a['School Year'] === year && a['School Email']) byEmail[String(a['School Email']).toLowerCase().trim()] = a; });
   var byTitle = {}; Core.OFFER_FORM.forEach(function (q) { if (q.title) byTitle[q.title] = q.key; });
-  var props = PropertiesService.getScriptProperties(), now = hiringNow_();
+  var marks = hiringMarks_(), now = hiringNow_();
   responses.forEach(function (resp) {
-    var email = String(resp.getRespondentEmail() || '').toLowerCase().trim(), a = byEmail[email];
-    var at = hiringWall_(resp.getTimestamp()).slice(0, 19), seenKey = 'PR_HO_' + resp.getId(), seenAt = props.getProperty(seenKey);
+    var at = hiringStamp_(resp), seenKey = 'PR_HO_' + resp.getId(), seenAt = marks[seenKey];
     if (seenAt && seenAt >= at) return;  // this version (or a newer one) is already in
+    var email = String(resp.getRespondentEmail() || '').toLowerCase().trim(), a = byEmail[email];
     // Only someone you offered a place (or who already answered) counts; anyone else is read again later.
     if (!a || ['Offer', 'Accepted', 'Declined', 'On roster'].indexOf(a.Stage) < 0) { out.repliesUnmatched++; return; }
     var o = {}; resp.getItemResponses().forEach(function (ir) { var k = byTitle[ir.getItem().getTitle()]; if (k) o[k] = String(ir.getResponse() === null ? '' : ir.getResponse()).trim(); });

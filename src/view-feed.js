@@ -253,16 +253,23 @@ const MACH = {
     // bug-check: an empty answer reads as no rows at all (never a redraw of its own: it wiped a message on the page)
     const rows = x => x ? C.machineSilentRows(x.machines || [], App.now()).map(r => r.id).concat(C.courierButtonTodo(App.M, x.machines || [], App.now().slice(0, 10), Store.work).map(r => r.id),
       C.courierHeldRows(App.M, x.machines || [], App.now()).map(r => r.id), C.engineHeldRows(App.M, x.engineHeld || [], App.now()).map(r => r.id), C.courierProblemRows(App.M, x.machines || [], App.now()).map(r => r.sub + r.id), C.engineServesNothingRows(App.M, x.machines || [], App.now()).map(r => r.sub + r.id), C.dakServesNothingRows(App.M, x.machines || [], App.now()).map(r => r.title + r.id)).join() : '', was = rows(App.tmp.machines);  // Q-056: a file waiting until after a game comes and goes too; Q-058: a courier failure, or its numbers changing
-    const first = !App.tmp.machines && !!$('.out-pick');  // Q-108: its quiet line waits for the first answer
+    const first = !App.tmp.machines && !!$('.out-pick, [data-mach-hand]');  // Q-108: its quiet line waits for the first answer
     App.tmp.machines = t; App.M.machines = t.machines || [];  // Q-055: the To-do's Daktronics buttons come and go with the answer
     const need = was !== rows(t); if (need && typeof NEEDS !== 'undefined') NEEDS._d = null;
     if (typeof LOGOS !== 'undefined') LOGOS.fill();
+    $$('[data-mach-hand]').forEach(e => { e.innerHTML = MACH.handTag(e.dataset.machHand); });
     if ((need || first || $('[data-bd-boards]') || $('[data-feed]') || $('[data-pbs-check]')) && !$('#overlay')) UI.render();  // Q-057: the Health check in the Media Router (Q-172)
   },
   /** The paired machines, or null while the first answer is on its way. */
   list() { MACH.look(); const t = App.tmp.machines; return t ? t.machines || [] : null; },
   /** A Switcher or Replay whose courier isn't paired: he loads it by hand. s: a system ({ key, kind }). */
-  byHand(s) { const m = C.boardOwnList(s) ? MACH.onRow(s.key) : null; return C.boardOwnList(s) && !(m && m.paired && !m.engine); },
+  byHand(s) {
+    if (!C.boardOwnList(s) || !MACH.list()) return false;  // not known yet: say nothing
+    const m = MACH.onRow(s.key); return m ? !m.paired || !!m.engine : !App.tmp.machines.error;
+  },
+  /** Its Load by hand tag, filled again when the machines are read. */
+  hand(s) { return C.boardOwnList(s) ? '<span data-mach-hand="' + esc(s.key) + '">' + MACH.handTag(s.key) + '</span>' : ''; },
+  handTag(key) { const b = App.M.boardByKey[key]; return b && MACH.byHand(b) ? MACH.BY_HAND : ''; },
   BY_HAND: '<span class="tag outline" title="Its courier isn’t paired yet: you load it by hand" data-pbs-byhand>Load by hand</span>',
   onRow(key) { return (MACH.list() || []).find(m => m.board === key) || null; },
   name(m) { const b = App.M.boardByKey[m.board]; return b && C.boardIsMachine(b) ? b.name : 'The machine of ' + m.email; },

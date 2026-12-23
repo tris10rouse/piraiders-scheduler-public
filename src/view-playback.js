@@ -261,7 +261,7 @@ const PBS = {
     const G = C.byEventGame(App.M, key); if (!G) return '';
     const ev = G.ev, ro = App.readOnly();
     const cols = G.systems.map(s => '<div class="byev-sys" data-pbs-col="' + esc(s.key) + '"><div class="byev-sh pbs-sh"><span class="pbs-shk"><span class="pbs-c sm" aria-hidden="true">' + icon(PBS.KIND_ICON[s.kind] || 'screen') + '</span><b>' + esc(s.kind) + '</b>' +
-      (MACH.byHand(s) ? MACH.BY_HAND : '') + '</span><span data-pbs-sysname>' + esc(s.name) + '</span></div>' +  // Q-150: Load by hand beside the kind, the name under it (as By event), so the Drop here boxes line up
+      MACH.hand(s) + '</span><span data-pbs-sysname>' + esc(s.name) + '</span></div>' +  // Q-150: Load by hand beside the kind, the name under it (as By event), so the Drop here boxes line up
       '<ul class="byev-fl">' + (s.media.map(x => PBS.item(x, ev.key, s.key, s.name)).join('') || '<li class="muted byev-none">Nothing here.</li>') + '</ul>' + OUTS.note(s.media, s.key) +
       (ro ? '' : PBS.zone('sys|' + ev.key + '|' + s.key, 'Drop here')) + '</div>').join('');
     const rest = G.resting.length ? '<div class="byev-rest" data-pbs-rest><h3 class="byev-h3">On this game, not playing</h3><p class="muted">Kept on the game. Drag one onto a playback system to play it.</p><ul class="byev-fl">' + G.resting.map(x => PBS.item(x, ev.key, '', '')).join('') + '</ul></div>' : '';

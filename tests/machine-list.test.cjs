@@ -32,6 +32,15 @@ test('several pictures are numbered files, a group’s media is one file for its
   assert.deepEqual(r.left, [{ fileKey:'EF0004', why:'another game’s file has this name and goes first' }]);
   assert.deepEqual(names(list(db, 'BD0012', { ms:Date.parse('2026-10-10T04:00:00Z') })).sort(), [['EF0004', 'Runout.png', 'EV9702'], ['EF0005', 'Logo.png', 'EV9702']], 'after the first game');
 });
+test('two games’ sets under one name are never mixed, sets are numbered as a person counts, and the narrower group keeps a name', () => {
+  const set = (ev, from, n, more) => Array.from({ length:n }, (_, i) => ['EF' + (from + i), ev, 'Seniors', { ...plays('BD0012'), Name:'Slide ' + (i + 1) + '.png', ...more }]);
+  const a = sheet([...set('EV9701', 1000, 2), ...set('EV9702', 2000, 3)]); assert.deepEqual(names(list(a)).map(x => x[0]), ['EF1000', 'EF1001']);
+  assert.deepEqual(names(list(a, 'BD0012', { ms:Date.parse('2026-10-10T04:00:00Z') })).map(x => x[0]), ['EF2000', 'EF2001', 'EF2002'], 'after the first game');
+  assert.deepEqual(names(list(sheet(set('EV9701', 1000, 11)))).find(x => x[0] === 'EF1010')[1], 'Seniors 11.png');
+  const same = sheet([...set('EV9701', 1000, 2), ...set('EV9702', 2000, 2)]); same['Event Files'].forEach(r => { r['Drive ID'] = 'DRV_' + r.Name[6]; }); assert.equal(names(list(same)).length, 4, 'the same files on both games');
+  const g = (key, group) => [key, '', 'Hype', { Data:JSON.stringify({ 'piraiders.group':group, 'piraiders.plays':['BD0012'] }) }];
+  assert.deepEqual(names(list(sheet([g('EF0001', { sport:'Football' }), g('EF0002', { sport:'Football', venue:'Test Stadium' })]))), [['EF0002', 'Hype.png', 'EV9701,EV9702']]);
+});
 test('a game set to play on the TriCaster sends it what is on no other system by choice; a file it can’t copy is named', () => {
   const pin = db => { db.Events.find(e => e['Event Key'] === 'EV9701').Board = 'BD0012'; };
   assert.deepEqual(names(list(sheet([['EF0001', 'EV9701', 'Intro'], ['EF0002', 'EV9701', 'Wall', plays('BD0010')]], { db:pin }))), [['EF0001', 'Intro.png', 'EV9701']]);
@@ -54,10 +63,13 @@ test('the server writes a TriCaster’s list only once it is paired, and takes r
   to.createFile('feed.json', JSON.stringify({ contractVersion:'piraiders-event-feed/1', feedId:'0f1e2d3c-4b5a-4968-a7b6-c5d4e3f2a1b0', epoch:1 }));
   [['Event Feed Folder ID', ex.id], [C.DRIVE_MAIN_KEY, pi.id]].forEach(([k, v]) => { const b = w.row('Settings', k) || null; w.save({ table:'Settings', key:k, before:b, after:{ Setting:k, Notes:'', ...b, Value:v } }); });
   const lists = () => Object.values(w.items).filter(x => x.kind === 'file' && x.name === 'list.json').map(x => w.where(x).split(' › ').pop()).sort();
-  assert.ok(w.gas.feedBoardsRun_(), 'the feed is on'); assert.deepEqual(lists(), ['BD0001'], 'not paired: as before');
+  assert.equal(w.gas.feedBoardsRun_(0, 'BD0012').boards, 0); assert.ok(w.gas.feedBoardsRun_(), 'the feed is on'); assert.deepEqual(lists(), ['BD0001'], 'not paired: as before');
   assert.throws(() => w.gas.apiMachinePair({ board:'BD0001' }), /not a scoreboard/);
   const r = clone(w.gas.apiMachinePair({ board:'BD0012' })); assert.equal(r.keyId, 'k1'); assert.deepEqual(lists(), ['BD0001', 'BD0012'], 'there at once, for the courier’s Setup'); assert.ok(!Object.values(w.items).some(x => x.name === 'colours.json' && /BD0012/.test(w.where(x))));
   const me = r.machines.find(m => m.board === 'BD0012'); assert.deepEqual([me.files.have, me.newButtons], [0, []]); assert.equal(me.upd.product, 'courier');
   const serves = w.gas.feedServesFn_({ id:PC, board:'BD0012' }, src.Boards); assert.deepEqual([clone(serves(PC)), clone(serves('other'))], [['BD0012'], []]);
+  const json = () => JSON.parse(Object.values(w.items).find(x => x.name === 'list.json' && /BD0012/.test(w.where(x))).text), b = w.row('Boards', 'BD0012'), first = json(); assert.equal(first.listSequence, 1);
+  w.save({ table:'Boards', key:'BD0012', before:b, after:{ ...b, Kind:'Daktronics Playback' } }); w.gas.feedBoardsRun_(); assert.deepEqual([json().windows, json().files, json().listSequence], [[], [], 2], 'its Kind changed: a last, empty list');
+  w.gas.feedBoardsRun_(); assert.equal(json().listSequence, 2, 'once');
   assert.equal(w.errors.length, 0, w.errors.join('\n'));
 });

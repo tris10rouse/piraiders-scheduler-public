@@ -219,7 +219,7 @@ const BYEV = {
     const G = C.byEventGame(App.M, key); if (!G) return '';
     const ev = G.ev, ro = App.readOnly();
     const cols = G.systems.map(s => '<div class="byev-sys" data-byev-sys="' + esc(s.key) + '"><div class="byev-sh"><span class="pbs-shk"><b>' + esc(s.kind) + '</b>' +
-      (MACH.byHand(s) ? MACH.BY_HAND : '') + '</span><span>' + esc(s.name) + '</span></div>' +
+      MACH.hand(s) + '</span><span>' + esc(s.name) + '</span></div>' +
       '<ul class="byev-fl">' + (s.media.map(x => BYEV.item(x, ev.key, s.key, s.name)).join('') || '<li class="muted byev-none">Nothing here.</li>') + '</ul>' + OUTS.note(s.media, s.key) +
       (ro ? '' : BYEV.zone('sys|' + ev.key + '|' + s.key, 'Drop here')) + '</div>').join('');
     const rest = G.resting.length ? '<div class="byev-rest" data-byev-rest><h3 class="byev-h3">On this game, not playing</h3><p class="muted">Kept on the game. Drag one onto a playback system to play it.</p><ul class="byev-fl">' + G.resting.map(x => BYEV.item(x, ev.key, '', '')).join('') + '</ul></div>' : '';
@@ -267,7 +267,7 @@ const BYEV = {
     if (keys.length === 1) return BYEV.game(keys[0]);
     if (!keys.length) return '<section class="panel byev-pba" data-byev-pba aria-label="Playback systems"><div class="panel-b stack" style="gap:8px"><h2 class="ds-h2">Playback systems</h2><p class="muted" data-byev-pbanone>Select games to see their playback systems here.</p></div></section>';
     const ro = App.readOnly(), n = keys.length, S = C.byEventSelSystems(App.M, keys);
-    const cols = S.map(c => '<div class="byev-sys" data-byev-selsys="' + esc(c.key) + '"><div class="byev-sh"><span class="pbs-shk"><b>' + esc(c.kind) + '</b>' + (MACH.byHand(c) ? MACH.BY_HAND : '') + '</span><span>' + esc(c.name) + '</span>' +
+    const cols = S.map(c => '<div class="byev-sys" data-byev-selsys="' + esc(c.key) + '"><div class="byev-sh"><span class="pbs-shk"><b>' + esc(c.kind) + '</b>' + MACH.hand(c) + '</span><span>' + esc(c.name) + '</span>' +
       '<span data-byev-colof>' + esc(c.games.length === n ? 'On every selected game' : 'On ' + c.games.length + ' of ' + n + ' selected games') + '</span></div>' +
       '<ul class="byev-fl">' + (c.media.map(m => '<li class="byev-f" draggable="' + !ro + '" data-byev-media="' + esc(m.id) + '"><span class="ef-look fk-board" role="img" aria-label="' + esc(BYEV.word(m)) + '">' + icon(BYEV.ico(m), 'ico-sm') + '</span>' +
         '<span class="byev-fn"><b' + MEDIAGO.attr(m.id) + '>' + esc(m.label) + '</b><span>' + esc(BYEV.word(m)) + '</span></span>' +

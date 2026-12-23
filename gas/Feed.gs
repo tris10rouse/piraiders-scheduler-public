@@ -901,7 +901,7 @@ function apiMachinePair(p) {
     feedSet_(FEED_PCS_, { list: pcs.filter(function (q) { return String(q.board || '') !== key; }).concat([{ id: id, email: email, leafId: leaf.getId(), at: at, made: made, board: key, same: same, mode: 'B', keyN: 1 }]) });
   });
   // a Switcher's or Replay's own list is there before its courier's Setup looks for it (the feed off or busy: the next timed run writes it)
-  if (Core.boardOwnList(row.Kind)) try { feedBoardsRun_(); } catch (e) { console.warn('Its first list waits for the next run: ' + e.message); }
+  if (Core.boardOwnList(row.Kind)) try { feedBoardsRun_(0, key); } catch (e) { console.warn('Its first list waits for the next run: ' + e.message); }
   return { secret: s.text, keyId: 'k1', id: id, made: made, folder: FEED_FROM_ + ' › ' + id, url: leaf.getUrl(), email: email, same: same, kept: false, machines: machinesStatus_(S, F) };
 }
 function feedFromFolder_(F) {
@@ -1261,8 +1261,8 @@ function feedBoardsHypeOutside_(S, year, rootId) {
   try { var p = feedBoardsPath_(DriveApp.getFolderById(id), rootId, {}); return !!p.why && !/same name/.test(p.why); } catch (e) { return false; }
 }
 /** One pass over every board (Boards rows of Kind Board): build each list, and write it (colours.json first) when it changed, when the day
- * changed, or when Drive has no list.json. → { written, boards } or null (the feed is off, no PiRaiders folder, or the lease is busy). */
-function feedBoardsRun_(nowMs) {
+ * changed, or when Drive has no list.json. only: just this row's (pairing it). → { written, boards } or null (the feed is off, no PiRaiders folder, or the lease is busy). */
+function feedBoardsRun_(nowMs, only) {
   var db = dbReadAll_(), S = Core.settingsMap(db);
   if (!Core.feedOn(S) || !feedService_()) return null;
   var F = feedFolders_(S), root = F ? driveMainFolder_(S) : null; if (!F || !root) return null;
@@ -1277,8 +1277,10 @@ function feedBoardsRun_(nowMs) {
     st.hypeOutside = feedBoardsHypeOutside_(S, year, rootId);
     var presses = feedGet_(FEED_P_HOLDS_) || {}, stale = [];
     var keys = feedKeys_(), pairedOn = {}; feedPcs_().forEach(function (q) { if (q.board && keys[q.id]) pairedOn[String(q.board)] = 1; });
-    M.boards.filter(function (bd) { return bd.kind === 'Board' || (Core.boardOwnList(bd) && pairedOn[bd.key]); }).forEach(function (bd) {  // a Switcher's or Replay's own list: only once it is paired
-      var b = st.boards[bd.key] || {};
+    M.boards.filter(function (bd) { return bd.kind === 'Board' || (Core.boardIsMachine(bd) && (pairedOn[bd.key] && Core.boardOwnList(bd) || (st.boards[bd.key] || {}).seq)); }).forEach(function (bd) {  // a Switcher's or Replay's own list: only once it is paired
+      if (only && bd.key !== only) return;
+      var b = st.boards[bd.key] || {}, last = bd.kind !== 'Board' && !(Core.boardOwnList(bd) && pairedOn[bd.key]);  // last: its Kind changed since, so its own list ends empty
+      if (last && b.off) return;
       if (!bd.active && (b.off || !b.seq)) return;  // S-h: a board turned off gets its last list once (only if it ever had one)
       feedRenew_(run); out.boards++;
       var dir = feedBoardsChild_(top, bd.key, true), have = feedBoardsFileIn_(dir, 'list.json'), haveC = feedBoardsFileIn_(dir, 'colours.json');
@@ -1293,12 +1295,12 @@ function feedBoardsRun_(nowMs) {
       if (b.colours) seenC.push({ version: +b.colours.version, md5: b.colours.md5 });
       seenC.forEach(function (x) { if (x.md5 === cmd5 && +x.version > cver) cver = +x.version; });
       if (!cver) cver = seenC.reduce(function (m, x) { return Math.max(m, +x.version || 0); }, 0) + 1;
-      var cpath = feedBoardsPath_(dir, rootId, {}), colours = Core.boardOwnList(bd) || cpath.why || Core.courierColoursShape(cdoc) ? null :
+      var cpath = feedBoardsPath_(dir, rootId, {}), colours = Core.boardIsMachine(bd) || cpath.why || Core.courierColoursShape(cdoc) ? null :
         { size: cbytes.length, md5: cmd5, sha256: Core.engineSha256(cbytes), version: cver, drivePath: cpath.path + '/' + 'colours.json' };
       // Q-056 (decision G): his Send now presses ride on the version he pressed them for, until that game ends (courierBoardList checks both).
       var mine = presses[bd.key] || {}, sends = {};
       Object.keys(mine).forEach(function (k) { if (mine[k] && mine[k].send === true) sends[k] = mine[k]; });
-      var r = Core.courierBoardList(M, bd.key, { localOf: feedLocalOf_, nowMs: nowMs, listSequence: 1, drive: drive, colours: colours, versions: b.versions || {}, journal: journal, sendNow: sends });
+      var r = Core.courierBoardList(M, bd.key, { localOf: feedLocalOf_, nowMs: nowMs, listSequence: 1, drive: drive, colours: colours, versions: b.versions || {}, journal: journal, sendNow: sends, last: last });
       if (!r.list) { b.why = r.why; st.boards[bd.key] = b; return; }
       var kept = Core.courierHoldKeep(mine, r.versions, nowMs);
       Object.keys(mine).forEach(function (k) { if (!kept[k]) stale.push([bd.key, k, mine[k] && mine[k].at]); });  // a newer version or the game's end clears it
@@ -1316,7 +1318,7 @@ function feedBoardsRun_(nowMs) {
         var text = Core.engineJson(list);
         if (have) have.setContent(text); else dir.createFile('list.json', text, 'application/json');
         b = { seq: seq, bare: bare, day: today, at: nowLocal.slice(0, 16), files: list.files.length, versions: r.versions, journal: Core.engineJournalAdd(journal, list), colours: colours ? { md5: cmd5, version: cver } : b.colours || null,
-          left: r.left, off: !bd.active, why: '', fresh: r.fresh || [],  // Q-055 (decision N): its stills and videos with no button yet
+          left: r.left, off: !bd.active || last, why: '', fresh: r.fresh || [],  // Q-055 (decision N): its stills and videos with no button yet
           holds: r.holds || [], windows: r.list.windows,  // Q-056 (decision G): what its courier holds while a game is on
           names: r.names || {},  // Q-058: his names for each listed file (Needs you's courier failures)
           logos: list.files.filter(function (e) { return e.kind === 'logo'; }).map(function (e) { return e.fileKey; }) };  // Q-057 (decision J): the Health check's logos n of n

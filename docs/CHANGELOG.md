@@ -1,3 +1,7 @@
+## [2.288.0] – 2026-12-23
+
+**For you:** Media on the TriCaster now has a choice of DDR 1, DDR 2, GFX 1 or GFX 2, in the Media Router on each game and on a group’s media. A video starts on DDR 1 and a picture on GFX 1. The courier on the TriCaster adds each piece to that player once you switch it on there.
+
 ## [2.287.0] – 2026-12-23
 
 **For you:** The TriCaster and the 3Play can each get their own courier. Pair one on its row in Settings › General › Playback Systems, and the pictures and videos you put on it in the Media Router are copied to it for the coming week, held during games like the Daktronics files. The Media Router shows how many files it has copied. Until a machine is paired nothing changes: it still says Load by hand.

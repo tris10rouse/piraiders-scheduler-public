@@ -105,3 +105,12 @@ test('the TriCaster’s default players are settings: media on the default follo
   pick('Runout', 'default'); assert.equal(tags().Runout, 'ddr2'); assert.deepEqual(JSON.parse(db['Event Files'][1].Data), { 'piraiders.plays':['BD0012'] });
   set(C.mediaPlayerSetting('video', 'BD0012'), 'nonsense'); assert.equal(tags().Intro, 'ddr1');
 });
+test('another player for a group’s media on one game keeps it on its systems there, and the other games as they were', () => {
+  for (const [kept, on, v, want] of [[undefined, ['BD0012'], 'gfx2', 'gfx2'], [undefined, ['BD0012'], 'gfx1', 'gfx1'], ['gfx2', ['BD0012'], 'default', 'gfx1'], [undefined, ['BD0010', 'BD0012'], 'ddr2', 'ddr2']]) {
+    const db = sheet([['EF0001', '', 'Logo', { Data:JSON.stringify({ 'piraiders.group':{ sport:'Football' }, 'piraiders.plays':on, ...(kept ? { 'piraiders.outputs':{ BD0012:kept } } : {}) }) }]]), M = () => C.buildModel(db, { year:YEAR, now:'2026-10-09T10:00' }), item = () => C.byEventGame(M(), 'EV9701').items.find(x => x.label === 'Logo');
+    const plan = C.byEventOutput(M(), 'EV9701', item().key, 'BD0012', v); assert.equal(plan.own, true);
+    plan.add.forEach((a, i) => db['Event Files'].push(C.byEventNewRow({ key:'EF900' + i, year:YEAR, event:'EV9701', kind:'Board', name:a.from.Name, link:a.from.Link, driveId:a.from['Drive ID'], now:'2026-10-09T10:00', from:a.from, data:a.data })));
+    assert.deepEqual([item().on, item().outputs, !!item().rule], [on, { BD0012:want }, false]);
+    assert.deepEqual(list(db).list.files.map(f => [f.eventKeys.join(), f.tags.at(-1)]).sort(), [['EV9701', want], ['EV9702', kept || 'gfx1']]);
+  }
+});

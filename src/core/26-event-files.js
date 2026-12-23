@@ -1646,7 +1646,7 @@
     if (!here || !Object.prototype.hasOwnProperty.call(here.outputs, str(sys)) || n === null) { out.msg = 'It isn’t on that playback system.'; return out; }
     if (here.outputs[str(sys)] === n && !here.auto[str(sys)]) { out.ok = true; return out; }  // on the default, the same player picked by hand is kept
     if (here.rule) {
-      byEventRuleOwn(G, here, null, out); out.own = out.ok;
+      byEventRuleOwn(G, here, here.picked ? here.on : null, out); out.own = out.ok;  // put on systems by hand: the copy stays on them (a Switcher is never a default one)
       out.add.forEach(function (a) { a.data = mediaOutputData(a.data, sys, n); });
       return out;
     }

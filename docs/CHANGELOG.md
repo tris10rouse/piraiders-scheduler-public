@@ -1,3 +1,7 @@
+## [2.290.2] – 2026-12-23
+
+**For you:** Reading the hiring forms no longer holds up your saves, which could fail with "Another save or sync is running" during hiring season. When you add a missing school email to the roster, that student's earlier availability answers now come in with the next form update instead of up to a day later.
+
 ## [2.290.1] – 2026-12-23
 
 **For you:** The app's hourly background work now shares its time. When one part is slow, such as looking through a big Drop Off folder, the monthly backup, automatic updates and email alerts get their turn in the next run instead of being skipped again.

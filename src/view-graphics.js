@@ -1,4 +1,4 @@
-/* PiRaiders Scheduler — Library › Media › Graphics…: OGraf graphics for the NDI Playback Engine (docs/engine/GRAPHICS_1.md). The server takes each
+/* PiRaiders Scheduler — Library › Media › Graphics…: OGraf graphics for the NDI Playback Engine (docs/engine/GRAPHICS_1.md and GRAPHICS_2.md). The server takes each
  * .ograf.zip in from PiRaiders Imports and checks it (gas/Graphics.gs); here he says where each one goes: games or a sport, the playback system, the
  * output and the words he types. The rules are Core's (graphicPlace); a graphic with no place is "not assigned" and on the To-do. */
 const GFX = {
@@ -19,6 +19,12 @@ const GFX = {
     if (!C.feedOn(App.M.settings)) return 'Nothing goes to the playback PC while the event feed is off (Settings › General › Playback Systems).';
     const L = MACH.list(); if (!L) return '';
     return C.graphicAble(system, needs, L.filter(m => m.paired)) ? '' : 'The playback PC for ' + GFX.sysName(system) + ' can’t play this graphic yet. You can assign it now: it goes there once the PC is up to date.';
+  },
+  /** Where a standings graphic gets its table, for the window that says where it goes. */
+  standings(system) {
+    const L = MACH.list(), S = C.standingsOf(App.M);
+    if (L && !C.graphicAble(system, [], L.filter(m => m.paired), C.GRAPHIC_CONTRACT_2)) return 'The playback PC for ' + GFX.sysName(system) + ' can’t take the standings from the app yet. Until it is up to date, someone types them there.';
+    return S && S.games.length ? 'It shows the table on Library › Standings, on ' + S.sport + ' games.' : 'There is no district table yet. Set it up on Library › Standings; until then this graphic is left out of its games.';
   },
   open() {
     const M = App.M, ro = App.readOnly(), s = App.tmp.gfx || {}, L = C.graphicList(M), look = s.look;
@@ -72,14 +78,14 @@ const GFX = {
       return '<label class="field">' + esc(f.l) + (f.k === 'dropdown' ? '<select class="sel"' + at + '><option value="">As designed</option>' + (f.o || []).map(o => '<option value="' + esc(o.v) + '"' + on(o.v, v) + '>' + esc(o.t) + '</option>').join('') + '</select>'
         : f.k === 'textarea' ? '<textarea class="inp" rows="2" maxlength="500"' + at + '>' + esc(v) + '</textarea>' + hint : '<input class="inp" maxlength="500" value="' + esc(v) + '"' + at + '>' + hint) + '</label>';
     }).join('');
-    const later = g.needs.filter(w => w === 'person' || w === 'standings').map(w => w === 'person' ? 'player' : 'standings'), not = d.system ? GFX.notYet(d.system, g.needs) : '';
+    const table = g.needs.indexOf('standings') >= 0 && d.system ? GFX.standings(d.system) : '', not = d.system ? GFX.notYet(d.system, g.needs) : '';
     UI.modal('<div class="modal-h"><div class="modal-t">Where does “' + esc(g.name) + '” go?</div><button class="icon-btn" data-act="gfxCancel" aria-label="Close">' + icon('x') + '</button></div>' +
       '<div class="modal-b stack" data-gfx-place><div class="grid-2"><label class="field">Playback system<select class="sel" data-gfx-f="system" data-change="gfxDraw" data-fid="gfx-system"' + bad('system') + '><option value="">Pick a playback system</option>' + C.graphicSystems(M).map(b => '<option value="' + esc(b.key) + '"' + on(b.key, d.system) + '>' + esc(b.name) + '</option>').join('') + '</select></label>' +
       '<label class="field">Output<select class="sel" data-gfx-f="output" data-fid="gfx-output"' + bad('output') + '>' + C.MEDIA_OUTPUTS.map(n => '<option value="' + n + '"' + on(n, +d.output) + '>Output ' + n + '</option>').join('') + '</select></label></div>' +
       (d.system ? '<div class="row" role="radiogroup" aria-label="Which games">' + pick('sport', 'Every game of a sport') + pick('games', 'Games you pick') + '</div>' : '') + where +
       (g.facts.indexOf('sponsorName') >= 0 ? '<label class="field">Sponsor<select class="sel" data-gfx-f="sponsor" data-fid="gfx-sponsor"' + bad('sponsor') + '><option value="">No sponsor</option>' + (M.sponsors || []).filter(s => s.active || s.key === d.sponsor).map(s => '<option value="' + esc(s.key) + '"' + on(s.key, d.sponsor) + '>' + esc(s.name) + '</option>').join('') + '</select></label>' : '') +
       (typed ? '<p class="muted" style="margin:0">School names, colors and the time fill in by themselves. A student’s name, number or photo doesn’t go here.</p>' + typed : '') +
-      (later.length ? '<div class="note">Its ' + later.join(' and ') + ' fields stay empty until someone types them at the playback PC.</div>' : '') + (not ? '<div class="note" data-gfx-notyet>' + esc(not) + '</div>' : '') +
+      (g.needs.indexOf('person') >= 0 ? '<div class="note">Its player fields stay empty until someone types them at the playback PC.</div>' : '') + (table ? '<div class="note" data-gfx-standings>' + esc(table) + '</div>' : '') + (not ? '<div class="note" data-gfx-notyet>' + esc(not) + '</div>' : '') +
       '</div>' +
       '<div class="modal-f"><div id="gfxWhy" class="warn-text grow" role="alert" data-gfx-why>' + esc(why || '') + '</div><button class="btn" data-act="gfxCancel" data-fid="gfx-cancel">' + (C.graphicOn(M, g).length ? 'Cancel' : 'Not now') + '</button><button class="btn primary" data-act="gfxSave" data-fid="gfx-save">Save</button></div>', { tag: 'gfxplace', sticky: true });
   },

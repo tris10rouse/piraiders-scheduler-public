@@ -75,6 +75,7 @@ Views.home = {
       case 'board': return UI.goTo(PBS.spec({ event: key }));  // Q-172: the Media Router  // 2.67.0 (R-88): the weekly email's On the board lines
       case 'hoursimport': return go('k-import', {});
       case 'gameday': return UI.goTo({ tab: 'game' });
+      case 'standings': return Act.stGo();  // the email about district winners to type in
       case 'inventory': if (key && C.invItems(M).some(it => it.key === key)) return INV.open(key); return go('home', {}, '[data-need-ws="inv"]||[data-needs-list]');  // 2.51.0 (R-71); 2.85.0: Inventory's rows on Today
       case 'gearcheck': return Act.invGearGo({ dataset: { event: key } });  // 2.72.0 (R-74 rung 8): the event's page, at its gear check
       case 'item': {  // 2.35.0 (R-37): a weekly email To-do line lands on the item itself, in its workspace's Overview (decision 578)
@@ -349,6 +350,7 @@ Object.assign(Act, {
       case 'hype': return Act.hypeOpen();  // Q-022: new videos in the Hype Videos folder
       case 'dakbtn': return Act.dakOpen({ dataset: { item: arg } });  // Q-055 (decision N): the new button's name and file name, to copy
       case 'graphic': { const g = GFX.one(arg); if (!g) return UI.toast('That graphic isn’t here any more.'); App.tmp.gfx = {}; GFX.open(); return C.graphicAssigned(M, g) ? undefined : GFX.place(arg); }  // a graphic on no game yet, or one with a problem
+      case 'standings': return Act.stGo();  // district winners to type in
       case 'btnmap': return Act.bmapOpen({ dataset: { board: arg } });  // Q-055 (decision M): a machine's button changes, with Undo
       case 'hypeproj': UI.goTo({ tab: 'e-hype', to: '[data-hp="' + cssv(arg) + '"]' }); return HYPEP.open(arg);  // Q-024: a program's window on Hype videos
       case 'hypekick': UI.goTo({ tab: 'e-hype', to: '[data-hp-wave]' }); return HYPEP.kickoff();  // Q-028: the kickoff wave's window

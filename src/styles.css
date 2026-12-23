@@ -3961,6 +3961,56 @@ tr.lib-lit > td:first-child { animation-name: lib-lit-edge; }
 .gfx-on { font-size: 14px; }
 .gfx-games { flex: none; border: 0; margin: 0; padding: 0; max-height: 220px; overflow: auto; display: grid; }
 .warn-text { color: var(--bad); font-size: 14px; }
+/* ---------- Library › Standings (view-standings.js): the winners to tap first, for a thumb; the table beside them, or under them on a phone. */
+.st-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.st-week { border-top: 1px solid var(--line-soft); }
+.st-week h3 { margin: 0; font-size: 16px; font-weight: 400; }
+.st-wk { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 16px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.st-wk .muted { margin-left: auto; font-size: 14px; }
+.st-wk:focus-visible { outline-offset: -2px; }
+.st-chev { color: var(--muted); flex: none; transition: transform var(--dur-2) var(--ease-out); }
+.st-wk[aria-expanded="true"] .st-chev { transform: rotate(90deg); }
+.st-games { list-style: none; margin: 0; padding: 0 16px 12px; display: grid; gap: 14px; }
+.st-game.quiet { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.st-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 8px; }
+.st-at { align-self: center; color: var(--muted); font-size: 14px; }
+.st-side { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.st-side span { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+.st-side i, .st-dot { flex: none; width: 12px; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--edge); }
+.st-dot { display: inline-block; margin-right: 8px; vertical-align: -1px; }
+.st-side.on { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+.st-side:disabled { cursor: default; }
+@media (hover: hover) { .st-side:not(.on):not(:disabled):hover { background: var(--surface-2); } }
+.st-foot { gap: 4px; margin-top: 2px; font-size: 14px; flex-wrap: nowrap; }
+.empty[data-st-empty] { max-width: 520px; margin: 0 auto; }
+.empty[data-st-empty] p { margin: 8px 0 16px; }
+.st-add { padding: 12px 16px 16px; border-top: 1px solid var(--line-soft); }
+.ds .st-tbl tbody th { font: inherit; font-size: 15px; line-height: 20px; font-weight: 600; text-align: left; text-transform: none; letter-spacing: 0; white-space: normal; overflow-wrap: anywhere; color: var(--ink); background: none; border-bottom: 1px solid var(--line-soft); }
+.st-tbl .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.st-tbl td.num:first-child { width: 48px; }
+.st-move { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.st-move.up { color: var(--ok); }
+.st-move.down { color: var(--bad); }
+.st-tie { gap: 8px; padding: 8px 16px; border-top: 1px solid var(--line-soft); font-size: 14px; flex-wrap: nowrap; }
+.st-notes { padding: 12px 16px 16px; display: grid; gap: 8px; font-size: 14px; }
+.st-notes p { margin: 0; }
+.st-teams, .st-res { border: 0; margin: 0; padding: 0; }
+.st-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); max-height: 320px; overflow: auto; flex: none; }
+.st-teams legend, .st-res legend { font-weight: 600; font-size: 14px; padding: 0 0 4px; }
+.st-res { display: grid; }
+.st-start, .st-pairs { display: grid; gap: 8px; }
+.st-start .inp { width: 88px; }
+.st-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 150px; gap: 8px; align-items: center; }
+.st-order { margin: 0; padding: 0 0 0 24px; }
+.st-order li > span { display: inline-block; width: calc(100% - 110px); vertical-align: middle; }
+.st-order li { padding: 4px 0; }
+@media (max-width: 900px) { .st-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) {
+  .st-foot .btn, .st-tie .btn, .st-add .btn, .st-order .btn, .st-game.quiet .btn { min-height: 44px; }
+  .st-add .btn { width: 100%; }
+  .st-pair { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); padding-bottom: 8px; border-bottom: 1px solid var(--line-soft); }
+  .st-pair input { grid-column: 1 / -1; }
+}
 /* ---------- Game day (view-game.js): one column for a phone in one hand. The dark top is the masthead carried on; under it each part is a plain
    band of rows 52 px tall, no boxes in boxes. Green is done, red is only ever "on now". */
 html.face-game .tabs { display: none; }

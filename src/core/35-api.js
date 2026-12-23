@@ -179,7 +179,9 @@ tintColor: tintColor, hexColor: hexColor, postCards: postCards, postCardsHtml: p
     ENGINE_UPD_PREFIX: ENGINE_UPD_PREFIX, engineUpdMode: engineUpdMode, engineUpdModeValue: engineUpdModeValue, engineVerCmp: engineVerCmp, engineUpdWords: engineUpdWords,  // Q-079: Engine updates, his switch and the row's words
     COURIER_UPD_PREFIX: COURIER_UPD_PREFIX, courierUpdMode: courierUpdMode,  // Q-095: courier updates, his switch
     GRAPHIC_KEY: GRAPHIC_KEY, GRAPHIC_ON_KEY: GRAPHIC_ON_KEY, graphicOnValue: graphicOnValue, graphicAssigned: graphicAssigned, graphicReaches: graphicReaches, graphicTrouble: graphicTrouble, graphicPlaysOn: graphicPlaysOn, graphicList: graphicList, graphicOn: graphicOn, graphicValue: graphicValue, graphicSystems: graphicSystems, graphicGames: graphicGames, graphicsAt: graphicsAt, graphicPlace: graphicPlace, graphicPut: graphicPut,  // OGraf graphics (docs/engine/GRAPHICS_1.md)
-    graphicAble: graphicAble, graphicWordsOf: graphicWordsOf, graphicTodo: graphicTodo, graphicStudent: graphicStudent, graphicTextProblem: graphicTextProblem,
+    standingsOf: standingsOf, standingsRead: standingsRead, standingsValue: standingsValue, STANDINGS_KEY: STANDINGS_KEY, STANDINGS_TEAMS: STANDINGS_TEAMS, standingsRecord: standingsRecord, standingsMonday: standingsMonday, standingsGameWhy: standingsGameWhy, standingsNewId: standingsNewId, standingsFromEvents: standingsFromEvents,  // Library › Standings
+    standingsMissing: standingsMissing, standingsTable: standingsTable, standingsFields: standingsFields, standingsTodo: standingsTodo, standingsDay: standingsDay,
+    graphicAble: graphicAble, GRAPHIC_CONTRACT_2: GRAPHIC_CONTRACT_2, graphicWordsOf: graphicWordsOf, graphicTodo: graphicTodo, graphicStudent: graphicStudent, graphicTextProblem: graphicTextProblem,
     fromSerial: null, clockMin: null, clockRange: null, importOverview: null, importSummary: null
   };
   /*SERVER-ONLY*/

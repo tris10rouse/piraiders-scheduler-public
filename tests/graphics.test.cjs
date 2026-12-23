@@ -122,6 +122,21 @@ test('graphics: a field that isn’t on the closed list or names a person never 
     const b = clone(d); b.items[0][k] = v; assert.ok(S.check('graphics-lineup', b).length, JSON.stringify(v));
   }
 });
+test('graphics 2: the table goes out only to a playback PC that reads version 2, and nothing else changes', () => {
+  for (const [name, d] of Object.entries(F.LINEUPS2)) {
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(F.DIR2, name + '.lineup.json'), 'utf8')), d(), name + ': run node tests/fixtures/graphics.cjs --write');
+    assert.equal(S.check('graphics-lineup-2', d()).length > 0, !['standings', 'no-table'].includes(name), name); assert.ok(S.check('graphics-lineup', d()).length, 'version 1 refuses it');
+  }
+  for (const line of ['1|AAA|A|1-0|1-0|1|#abcdef', '1|con|A|1-0|||', '1|CON|A|1-0|||', '0|AAA|A|1-0|||', '1|AAA||1-0|||', '1|AAA|A\\\\b|1-0|||', '1|AAA|A|1-0||']) { const d = F.LINEUPS2.standings(); d.items[0].fields.standings = line + '\n2|BBB|B|0-1|||'; assert.ok(S.check('graphics-lineup-2', d).length, line); }
+  const type = require('./core/_shared.js').live.Events.find(e => e['Event Key'] === 'EV0014')['Event Type'], table = C.standingsValue({ v:1, sport:type, name:'District 1-X', teams:['SC1', 'SC2'], start:{}, ties:[], games:[{ i:'g1', d:'2026-10-02', h:'SC1', a:'SC2', w:'h' }] });
+  const two = { ...PLAYS, contracts:['piraiders-graphics/1', 'piraiders-graphics/2'] }, both = [{ board:'ENG', graphics:two }], g = row({ needs:['schools', 'standings'], on:[place()] }), plain = row({ id:'synthetic-other', name:'Other', on:[place()] });
+  const M = model([g, plain], db => { db.Settings.push({ Setting:C.STANDINGS_KEY + YEAR, Value:table, Notes:'' }); }), at = (m, machines) => C.graphicLineups(m, { localOf, machines }).lineups.find(s => s.lineupTuple[1] === 'EV0014');
+  const new2 = doc(at(M, both)); assert.deepEqual(S.check('graphics-lineup-2', new2), []); assert.equal(new2.items.find(x => x.graphicId === 'synthetic-matchup').fields.standings, '1|NEX|North Example|1-0||' + '|#1F3A93\n2||Hilltop Sample|0-1|||'); assert.equal(new2.items.find(x => x.graphicId === 'synthetic-other').fields.standings, undefined);
+  const mixed = doc(at(M, both.concat({ board:'ENG', graphics:PLAYS }))); assert.deepEqual(S.check('graphics-lineup', mixed), [], 'one PC of the system still on version 1'); assert.equal(mixed.items[0].fields.standings, undefined);
+  const none = doc(at(model([g]), both)); assert.deepEqual(S.check('graphics-lineup-2', none), []); assert.equal(none.items[0].fields.standings, undefined, 'no table yet');
+  const only = model([plain]); assert.equal(doc(at(only, both)).contractVersion, 'piraiders-graphics-lineup/1'); assert.equal(C.graphicToken(at(only, both)), C.graphicToken(at(only, [{ board:'ENG', graphics:PLAYS }])), 'nothing is published again without a standings graphic'); assert.notEqual(C.graphicToken(at(model([g]), both)), C.graphicToken(at(model([g]), [{ board:'ENG', graphics:PLAYS }])));
+  assert.deepEqual(S.check('graphics-lineup', doc(new2, { removed:true, generationSequence:2 })), [], 'a removed lineup is version 1');
+});
 test('graphics: what he types is checked in plain words, and a student’s name is refused', () => {
   const g = row(), M = model([g]), put = (typed, more) => C.graphicPlace(M, g, { ...place(), typed, ...more });
   assert.equal(put({ title:'SENIOR NIGHT', look:'dark', note:'  ' }).why, ''); eq(put({ title:'A', note:' ' }).place.typed, { title:'A' }, 'a blank one keeps the designed words');

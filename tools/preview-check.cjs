@@ -73,6 +73,19 @@ async function verify(browser, file) {
       Act.gfxOff({ dataset:{ id:g.id, k:GFX.one(g.id).on[0].k } }); out.push(says()); Store.undoStep(); await new Promise(r => setTimeout(r, 50)); out.push(says()); return out;
     }), [['2.0.0', 1, 1], ['2.0.0', 0, 0], ['2.0.0', 1, 1]]);
     await page.evaluate(() => { UI.closeModal(); Store.commit('check', tx => { ['Football'].forEach(k => tx.del('Event Types', k)); tx.del('Events', 'GFXGAME'); ['SBGFX', 'ENGGFX'].forEach(k => tx.del('Boards', k)); ['', ' Games'].forEach(k => tx.del('Settings', 'Engine Graphic' + k + ': sample-matchup')); }); });
+    // Library › Standings: set up a season, add a game, tap its winner from the To-do, and the table follows; Undo takes the winner back
+    await page.evaluate(() => {
+      Store.commit('check', tx => { ['North', 'South'].forEach(n => tx.put('Schools', C.schoolRow({ key:'ST' + n, school:'Check ' + n, mascot:'', code:'', primary:'', secondary:'' }))); tx.put('Event Types', { 'Event Type':'Football', 'Has Opponent':true, 'Staffing Mode':'Crew' }); });
+      UI.goTo({ tab:'e-standings' });
+    });
+    await page.click('[data-act="stSeason"]'); await page.selectOption('[data-st="sport"]', 'Football'); await page.fill('[data-st="name"]', 'District 1-X'); await page.click('[data-act="stSeasonGo"]'); assert.equal(await page.innerText('#stWhy'), 'Tick 2 to 20 schools.');
+    for (const n of ['North', 'South']) await page.check('[data-st-team="ST' + n + '"]'); await page.click('[data-act="stSeasonGo"]');
+    await page.click('[data-act="stAdd"]'); await page.fill('[data-st="d"]', await page.evaluate(() => C.addDays(App.now().slice(0, 10), -1))); await page.selectOption('[data-st-a="0"]', 'STNorth'); await page.selectOption('[data-st-h="0"]', 'STSouth'); await page.click('[data-act="stAddGo"]');
+    assert.equal(await page.innerText('[data-st-left]'), '1 winner missing'); assert.deepEqual(await page.evaluate(() => C.standingsTodo(App.M, App.now().slice(0, 10), App.M.db || {}).map(x => x.go)), ['standings']);
+    await page.evaluate(() => { UI.goTo({ tab:'home' }); Views.home.goPlace('standings'); }); await page.click('.st-side[data-w="a"]');
+    assert.deepEqual(await page.evaluate(() => [document.querySelector('[data-st-left]').textContent, ...[...document.querySelectorAll('[data-st-row]')].map(r => r.dataset.stRow + ' ' + r.children[2].textContent), document.querySelector('.st-side.on').getAttribute('aria-pressed')]), ['All in', 'STNorth 1-0', 'STSouth 0-1', 'true']);
+    await page.evaluate(() => { Store.undoStep(); }); assert.equal(await page.innerText('[data-st-left]'), '1 winner missing');
+    await page.evaluate(() => { Store.commit('check', tx => { tx.del('Settings', C.STANDINGS_KEY + App.M.year); tx.del('Event Types', 'Football'); ['STNorth', 'STSouth'].forEach(k => tx.del('Schools', k)); }); });
     // An edit shows at once; the top bar's count and the strip follow by themselves, and say what a fresh count says
     const crew = await page.evaluate(() => {
       UI.goTo({ tab:'schedule' }); const rows = App.M.assignments.filter(a => App.M.shiftByKey[a.shift].date > App.M.now.slice(0, 10)).slice(0, 6);
@@ -88,7 +101,7 @@ async function verify(browser, file) {
   } finally { await page.close(); }
 }
 // The main screens as you use them: each opens, an edit typed into it is kept, a failed save loses nothing, and a reload shows what was saved.
-const SCREENS = ['home', 'game', 'schedule', 'availability', 'events', 'people', 'tell', 'files', 'trips', 'e-library', 'e-schools', 'e-byevent', 'e-hype', 'e-sponsors', 'hm-students', 'hm-contacts',
+const SCREENS = ['home', 'game', 'schedule', 'availability', 'events', 'people', 'tell', 'files', 'trips', 'e-library', 'e-schools', 'e-standings', 'e-byevent', 'e-hype', 'e-sponsors', 'hm-students', 'hm-contacts',
   'i-games', 'i-signups', 'i-equipment', 'i-students', 'h-applicants', 'h-interviews', 'h-references', 'h-offers', 'h-season', 'k-checks', 'k-weeks', 'k-events', 'k-report', 'k-import', 'v-items', 'v-repairs',
   'x-notes', 'x-charts', 'x-training', 'x-themes', 'hm-settings', 'setup', 'i-setup', 'h-setup', 'k-setup', 'v-setup'];
 async function screens(browser, file) {

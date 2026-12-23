@@ -26,7 +26,8 @@
     ['update', 'An update didn’t install', 'an automatic update tried and failed', '', 0],
     ['room', 'Tomorrow’s interview has no room', 'a booked interview tomorrow whose room isn’t confirmed', 'hour', 15],
     ['district', 'The district calendar changed', 'the district calendar check found changed dates', '', 0],
-    ['board', 'Not loaded on the board', 'an event with board work that isn’t marked loaded yet', 'days', 1]  // 2.67.0 (R-88, 1872)
+    ['board', 'Not loaded on the board', 'an event with board work that isn’t marked loaded yet', 'days', 1],  // 2.67.0 (R-88, 1872)
+    ['standings', 'District winners to enter', 'the week’s district games are over and one still has no winner on Standings', 'hour', 9]
   ];
   /** Home › Settings › Email alerts: { on, off: {id: true}, n: {id: number}, quietFrom, quietTo }. Blank = all on, the defaults, 9 PM–6 AM. */
   function alertOptions(S) {
@@ -82,6 +83,7 @@
       if (/^TRIP-/.test(it)) { var ts = M.shiftByKey[x.key] || (M.eventByKey[x.key] ? { date: M.eventByKey[x.key].date } : null); if (ts && daysTo(ts.date) >= 0 && daysTo(ts.date) <= A.n.trip) add('trip', x.key, x.title, whenOf(daysTo(ts.date)), x); }
       if (/^FORMCHK-/.test(it)) add('crewform', it, x.title + (x.note ? ': ' + str(x.note).slice(0, 140) : ''), 'now', x);
       if (/^DIST-/.test(it)) add('district', it, x.title + (x.changes ? ': ' + x.changes : ''), 'now', x);  // R-174: the changes themselves, up to 3
+      if (/^STAND-/.test(it) && +str(M.now).slice(11, 13) >= A.n.standings) add('standings', it, x.title, 'now', x, 'standings');  // once a week, the morning after its last game
       if (/^BOARD-/.test(it) && ev && daysTo(ev.date) >= 0 && daysTo(ev.date) <= A.n.board) add('board', ev.key + ':' + ev.date, ev.name + ' isn’t loaded on the ' + (ev.boardKey && M.boardByKey[ev.boardKey] ? M.boardByKey[ev.boardKey].name : 'board') + (x.note ? ' (' + x.note + ')' : ''), whenOf(daysTo(ev.date)), x);  // 2.67.0 (R-88, 1872)
     });
     // 1615: a student taken off a shift you posted, the seat still open, N days before

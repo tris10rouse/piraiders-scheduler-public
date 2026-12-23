@@ -4,7 +4,7 @@ const files = [
   'vendor-qrcode.js', 'app-base.js', 'view-impw.js', 'view-lists.js', 'view-layout.js',
   'view-home.js', 'view-today.js', 'view-schedule.js', 'view-tune.js', 'view-cover.js',
   'view-availability.js', 'view-events.js', 'view-evpage.js', 'view-files.js', 'view-board.js',
-  'view-mimport.js', 'view-contacts.js', 'view-sponsors.js', 'view-schools.js', 'view-library.js', 'view-graphics.js',
+  'view-mimport.js', 'view-contacts.js', 'view-sponsors.js', 'view-schools.js', 'view-library.js', 'view-graphics.js', 'view-standings.js',
   'view-byevent.js', 'view-playback.js', 'view-game.js', 'view-hype.js', 'view-evgrid.js', 'view-evcal.js',
   'view-attgrid.js', 'view-evind.js', 'view-ind.js', 'view-export.js', 'view-matchup.js',
   'view-setup.js', 'view-backup.js', 'view-trips.js', 'view-tell.js', 'view-crewfiles.js',

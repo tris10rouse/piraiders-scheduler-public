@@ -1,2 +1,0 @@
-patch
-**For you:** When something fails part-way, less is lost. Next year’s training draft keeps the changes Claude already suggested if a later step fails or runs long. Undo in Tidy up the Drop Off says which clips Google wouldn’t move back. The overnight logo finder moves on when one school’s search fails. An imported file keeps working if the Sheet is busy when its copy is made after a game, and AV workbooks with many tabs import faster. Students’ names are also taken out of file names before they go to Claude for rundowns and ad copy.

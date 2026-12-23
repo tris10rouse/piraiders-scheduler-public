@@ -1,3 +1,7 @@
+## [2.290.4] – 2026-12-23
+
+**For you:** When something fails part-way, less is lost. Next year’s training draft keeps the changes Claude already suggested if a later step fails or runs long. Undo in Tidy up the Drop Off says which clips Google wouldn’t move back. The overnight logo finder moves on when one school’s search fails. An imported file keeps working if the Sheet is busy when its copy is made after a game, and AV workbooks with many tabs import faster. Students’ names are also taken out of file names before they go to Claude for rundowns and ad copy.
+
 ## [2.290.3] – 2026-12-23
 
 **For you:** The year-end archive now tells you when its folder is shared, and when the private details of applicants who weren't hired couldn't be cleared from the copy. Before, both were silent. An AV teacher's new-pickup or overdue-kit email that Google refuses is tried again the next hour instead of being lost. Footage folders and Tang Drop Off videos no longer end up doubled when another save is running at that moment.

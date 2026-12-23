@@ -137,18 +137,18 @@
   function empTag(emp, salt) { return 'E' + hashText('skyward|' + str(salt) + '|' + str(emp)).slice(0, 10); }
   function empMask(emp) { emp = str(emp); return emp ? '••' + emp.slice(-2) : ''; }
   function nameKey(s) { return str(s).normalize ? str(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '') : str(s).toLowerCase().replace(/[^a-z]/g, ''); }
-  function nameWords(s) { return (str(s).normalize ? str(s).normalize('NFD').replace(/[̀-ͯ]/g, '') : str(s)).toLowerCase().replace(/[^a-z\s-]/g, '').split(/[\s-]+/).filter(Boolean); }
+  function firstNameWords(s) { return (str(s).normalize ? str(s).normalize('NFD').replace(/[̀-ͯ]/g, '') : str(s)).toLowerCase().replace(/[^a-z\s-]/g, '').split(/[\s-]+/).filter(Boolean); }
   // 2.101.2 (B-02): a name suffix (Jr., Sr., II, III, IV) is not part of the last name
   var NAME_SUFFIX_RE = /^(jr|sr|ii|iii|iv)\.?$/i;
   function noSuffix(t) { return str(t).replace(/[\s,]+(jr|sr|ii|iii|iv)\.?\s*$/i, ''); }
   /** Which student a Skyward name is (779): last name (spaces, hyphens, accents ignored) and a first name (First Name, or the first word of the
    * Schedule name, or a 3-letter start of either). students: raw Students rows. Returns { student, how: 'name'|'last'|'', cands }. */
   function skywardNameMatch(students, name) {
-    var parts = str(name).split(','), last = nameKey(noSuffix(parts[0])), firsts = nameWords(parts.slice(1).join(' ')).filter(function (w) { return !NAME_SUFFIX_RE.test(w); });
+    var parts = str(name).split(','), last = nameKey(noSuffix(parts[0])), firsts = firstNameWords(parts.slice(1).join(' ')).filter(function (w) { return !NAME_SUFFIX_RE.test(w); });
     var live = students.filter(function (s) { return str(s.Status) !== 'Graduated'; });
     var byLast = live.filter(function (s) { return last && nameKey(noSuffix(s['Last Name'])) === last; });  // 2.101.2 (B-02): "Smith Jr., John" is Smith
     var firstOk = function (s) {
-      var mine = nameWords(s['First Name']).concat(nameWords(str(s['Scheduling Name']).split(/\s+/)[0]));
+      var mine = firstNameWords(s['First Name']).concat(firstNameWords(str(s['Scheduling Name']).split(/\s+/)[0]));
       return mine.some(function (w) { return firsts.some(function (f) { return f === w || (w.length >= 3 && f.indexOf(w) === 0) || (f.length >= 3 && w.indexOf(f) === 0); }); });
     };
     var both = byLast.filter(firstOk);
@@ -193,7 +193,7 @@
       if (x.prev) clears.push({ key: x.prev, emp: '', skyName: '' });
       var st = students.filter(function (s) { return str(s['Student Key']) === x.student; })[0]; if (!st) return;
       var w = { key: x.student, emp: x.emp, skyName: x.name };
-      var first = nameWords(x.name.split(',').slice(1).join(' '))[0];
+      var first = firstNameWords(x.name.split(',').slice(1).join(' '))[0];
       if (!str(st['First Name']) && first) { var nice = str(x.name.split(',').slice(1).join(' ')).split(/\s+/)[0]; firstNames.push({ student: x.student, first: nice }); if (o.fillFirst !== false) w.first = nice; }
       studentsW.push(w);
       byEmp[x.emp].rows.forEach(function (r) {

@@ -151,7 +151,12 @@ function signupSyncNow_(opts) {
   var want = Core.signupSheetRows(M2, folderUrl);
   if (waiting) lines.push('Footage folders: ' + Core.plural(waiting, 'game') + ' still need' + (waiting === 1 ? 's' : '') + ' one; the next update makes ' + (waiting === 1 ? 'it' : 'them') + '.');
   if (Object.keys(evPatch).length) {
-    var lock2 = dbLock_();
+    // The folders are made, so wait longer for the lock; if it never frees, the new (empty) ones go to the trash and the next run makes them once.
+    var lock2 = dbLockAfterSend_(2, 60000);
+    if (!lock2) {
+      Object.keys(evPatch).forEach(function (k) { try { DriveApp.getFolderById(evPatch[k]).setTrashed(true); } catch (e) { console.warn('Footage folder: ' + e.message); } });
+      throw new Error('Another save or sync is running. The sign-ups were read; update the sign-up sheet again in a few minutes to write it.');
+    }
     try {
       var d2 = dbReadAll_();
       (d2.Events || []).forEach(function (r) { if (evPatch[r['Event Key']]) r['Footage Folder ID'] = evPatch[r['Event Key']]; });

@@ -40,7 +40,8 @@ function makeSheet(name, rows = [], maxRows = 40, maxCols = 26) {
     const x = { getValues:() => grid(v => v), getDisplayValues:() => grid(v => v === true ? 'TRUE' : v === false ? 'FALSE' : String(v)),
       setValues(vals) { if (vals.length !== nr || vals.some(v => v.length !== nc)) throw new Error('The data does not match the range.'); vals.forEach((row, i) => row.forEach((v, j) => sh.put(r + i, c + j, v))); return x; },
       setValue(v) { sh.put(r, c, v); return x; } };
-    for (const f of ['setFontWeight', 'setBackground', 'setFontColor', 'setNumberFormat', 'setNumberFormats', 'insertCheckboxes', 'setNote', 'setWrap', 'setVerticalAlignment']) x[f] = () => x;
+    for (const f of ['setFontWeights', 'setBackgrounds', 'setFontColors', 'setFontLines', 'setFontWeight', 'setBackground', 'setFontColor', 'setNumberFormat', 'setNumberFormats', 'insertCheckboxes', 'setNote', 'setWrap', 'setVerticalAlignment']) x[f] = () => x;
+    x.clearContent = () => { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) sh.put(r + i, c + j, ''); return x; };
     x.at = { r, c, nr, nc }; x.getA1Notation = () => 'R' + r + 'C' + c + ':R' + (r + nr - 1);
     x.setDataValidation = v => { sh.rules.push(Object.assign({ r, c, nr, nc }, v)); return x; };
     x.setRichTextValue = v => { sh.put(r, c, v.text, true); sh.rich[r + ',' + c] = v.links; return x; };
@@ -82,7 +83,12 @@ function world({ api = true, seed, drive = false } = {}) {
         createFile(a, text, mime) { return typeof a === 'string' ? item('file', a, x, { text, mime:mime || 'text/plain' }) : item('file', a.name, x, { text:String(a.data), mime:a.mime, bytes:a.bytes }); } });
     } else {
       Object.assign(x, { getMimeType:() => x.mime || 'text/plain', getSize:() => raw(x).length, setContent(t) { x.text = t; return x; }, getBlob:() => blobOf(raw(x), x.name),
-        makeCopy:(n, to) => { if (w.failCopy) w.failCopy(x); return item('file', n, to, { text:x.text, mime:x.mime, bytes:x.bytes }); } });
+        makeCopy:(n, to) => {
+          if (w.failCopy) w.failCopy(x);
+          const y = item('file', n, to, { text:x.text, mime:x.mime, bytes:x.bytes }), from = w.books[x.id];
+          if (from) (w.books[y.id] = makeBook(y.id, n)).sheets = from.sheets.map(s => makeSheet(s.name, s.rows, s.maxRows, s.maxCols));
+          return y;
+        } });
     }
     w.items[x.id] = x; return x;
   };

@@ -331,7 +331,7 @@ function pickupRun_() {
   return out;
 }
 /** The hourly part (triggerSync_): 1646 a late kit, once, to its school's AV teachers; 1647 (your Change) a pickup that came up after the
- * week's email, the same day. Each key is recorded before its email goes, so a failure part-way never sends anything twice. Never throws. */
+ * week's email, the same day. Each key is recorded before its email goes, so a run stopped part-way never sends anything twice. Never throws. */
 function pickupHourly_() {
   try {
     var S0 = Core.settingsMap(dbRead_(['Settings'])), o = Core.pickupOptions(S0);
@@ -343,11 +343,13 @@ function pickupHourly_() {
       MailApp.sendEmail(mail);
     };
     var room = function (list) { return MailApp.getRemainingDailyQuota() >= list.reduce(function (k, m) { return k + m.teachers.length + (o.copy ? b.me.to.length : 0); }, 0); };
+    // One Google refused went to nobody: its keys come off the record again, so the next hour tries it.
+    var again = function (prop, keys, mine, max) { var left = keys.filter(function (k) { return mine.indexOf(k) < 0; }); weeklySetProp_(prop, left.slice(-max)); return left; };
     if (o.late) {
       var L = Core.pickupLatePlan(b.M, weeklyProp_('PR_PICKUP_LATE') || [], { bad: b.bad });
       if (!L.send.length || room(L.send)) {
         weeklySetProp_('PR_PICKUP_LATE', L.keys.slice(-200));
-        L.send.forEach(function (m) { try { send(m); out.late += m.items.length; } catch (e) { console.warn('AV teachers’ overdue email: ' + e.message); } });
+        L.send.forEach(function (m) { try { send(m); out.late += m.items.length; } catch (e) { console.warn('AV teachers’ overdue email: ' + Core.noAddresses(e.message || String(e))); L.keys = again('PR_PICKUP_LATE', L.keys, m.items.map(function (x) { return x.key; }), 200); } });
         if (out.late) weeklySetProp_('PR_PICKUP_LATE_LAST', { at: dbNow_(), count: out.late });
       }
     }
@@ -355,7 +357,7 @@ function pickupHourly_() {
     var U = Core.pickupUpdatePlan(b.M, weeklyProp_('PR_PICKUP_TOLD') || [], { next: next, bad: b.bad });
     if (!U.send.length || room(U.send)) {
       weeklySetProp_('PR_PICKUP_TOLD', U.keys.slice(-300));
-      U.send.forEach(function (m) { try { send(m); out.update += m.rows.length; } catch (e) { console.warn('AV teachers’ update email: ' + e.message); } });
+      U.send.forEach(function (m) { try { send(m); out.update += m.rows.length; } catch (e) { console.warn('AV teachers’ update email: ' + Core.noAddresses(e.message || String(e))); U.keys = again('PR_PICKUP_TOLD', U.keys, m.rows.map(Core.pickupKey), 300); } });
       if (out.update) weeklySetProp_('PR_PICKUP_UPDATE_LAST', { at: dbNow_(), count: out.update });
     }
     return out;

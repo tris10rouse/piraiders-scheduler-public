@@ -513,7 +513,7 @@ Views.setup = {
         '<p class="muted" style="margin:0;font-size:14px">Warnings don’t block the rollover; they are reminders for the archive.</p>' + nav(!Store.pending.size, 'Next: archive');
     } else if (ro.step === 1) {
       body = '<p style="margin:0">Make a read-only copy of the whole workbook for ' + esc(M.year) + ' before anything changes. This is your backup and permanent record.</p>' +
-        (ro.archive ? '<div class="note ok">' + icon('check') + ' ' + esc(ro.archiveUrl ? 'Archive copy saved.' : ro.archive) + (ro.archiveUrl && /^https:/.test(ro.archiveUrl) ? ' <a href="' + esc(ro.archiveUrl) + '" target="_blank" rel="noopener">Open it</a>' : '') + '</div>' :
+        (ro.archive ? '<div class="note ' + (ro.archiveWarn ? 'warn' : 'ok') + '">' + icon(ro.archiveWarn ? 'warn' : 'check') + ' ' + esc(ro.archiveWarn || (ro.archiveUrl ? 'Archive copy saved.' : ro.archive)) + (ro.archiveUrl && /^https:/.test(ro.archiveUrl) ? ' <a href="' + esc(ro.archiveUrl) + '" target="_blank" rel="noopener">Open it</a>' : '') + '</div>' :
           ro.archiving ? '<div class="ro-progress" role="progressbar" aria-busy="true" aria-label="Making the archive copy"><div class="ro-bar"><i></i></div><div class="row" style="gap:8px"><span class="spin" aria-hidden="true"></span><span>Making the archive copy of the whole workbook… This usually takes 20 seconds to a minute. Keep this page open.</span><span class="muted tnum" id="roElapsed">' + Math.round((Date.now() - ro.archiving) / 1000) + ' s</span></div></div>' :
           '<button class="btn primary" data-act="roArchive">' + icon('archive') + 'Make archive copy</button>') +
         '<label class="check"><input type="checkbox" data-change="roSkipArchive"' + (ro.skipArchive ? ' checked' : '') + '>Skip (I already made a copy with File › Make a copy)</label>' + nav(!!(ro.archive || ro.skipArchive));
@@ -1869,7 +1869,7 @@ if (k === 'Every') v = Math.max(1, Math.min(4, Number(v) || 1));
     ro.archiving = Date.now(); UI.render();
     // Apps Script can't report progress part-way, so the bar keeps moving and a clock shows it's still working.
     const tick = setInterval(() => { const el = $('#roElapsed'); if (el && App.ui.ro && App.ui.ro.archiving) el.textContent = Math.round((Date.now() - App.ui.ro.archiving) / 1000) + ' s'; }, 1000);
-    try { const r = await Api.archiveYear(App.viewYear); if (App.ui.ro) { App.ui.ro.archive = r.url ? 'Archive saved: ' + r.url : r.message; App.ui.ro.archiveUrl = r.url || ''; } UI.toast('Archive copy done.'); }
+    try { const r = await Api.archiveYear(App.viewYear); if (App.ui.ro) { App.ui.ro.archive = r.url ? 'Archive saved: ' + r.url : r.message; App.ui.ro.archiveUrl = r.url || ''; App.ui.ro.archiveWarn = r.warning ? r.message : ''; } UI.toast('Archive copy done.'); }
     catch (e) { UI.toast('Couldn’t archive: ' + e.message, 'err', 8000); }
     finally { clearInterval(tick); if (App.ui.ro) App.ui.ro.archiving = 0; UI.render(); }
   },

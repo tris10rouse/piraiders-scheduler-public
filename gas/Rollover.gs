@@ -19,10 +19,11 @@ function apiArchiveYear(year) {
   var copy = file.makeCopy((S['Program Name'] || 'PiRaiders') + ' ' + year + ' archive (' + stamp + ')', folder);
   // Copying a workbook also copies any Google Form linked to it. Those copies would quietly accept
   // answers nobody reads, so stop and trash them (the real forms are untouched).
-  var trashed = 0, ours = {};
+  var trashed = 0, ours = {}, kept = false;
   (dbRead_(['Forms']).Forms || []).forEach(function (f) { ours[f['Form ID']] = 1; });
+  var arch = null;
   try {
-    var arch = SpreadsheetApp.openById(copy.getId());
+    arch = SpreadsheetApp.openById(copy.getId());
     arch.getSheets().forEach(function (sh) {
       var url = ''; try { url = sh.getFormUrl() || ''; } catch (e) { url = ''; }
       if (!url) return;
@@ -34,10 +35,11 @@ function apiArchiveYear(year) {
       } catch (e) { /* leave it; the setup guide says to check Drive */ }
     });
     // The archive keeps no private details of applicants who weren't hired (decision 182), like the live workbook after the rollover.
-    archiveClearApplicants_(arch, year);
+    // Its own try, and said when it fails: nothing else tells you the details are still in there.
+    try { archiveClearApplicants_(arch, year); } catch (e) { kept = true; console.warn('Archive: applicants’ private details were not cleared: ' + e.message); }
     // Mark every tab as a protected snapshot so nobody edits the archive by accident.
     arch.getSheets().forEach(function (sh) { var p = sh.protect().setDescription('Archive copy of ' + year + '. Edit the live workbook instead.'); p.setWarningOnly(true); });
-  } catch (e) { /* protection is a courtesy */ }
+  } catch (e) { if (!arch) kept = true; /* protection is a courtesy */ }
   var lock = dbLock_();
   try {
     var all = dbRead_(['Settings', 'School Years']);
@@ -47,7 +49,8 @@ function apiArchiveYear(year) {
   } finally { lock.releaseLock(); }
   // 2.25.1 bug-check: the archive holds every student's private details, like Export data: say so when its folder is shared.
   var shared = false; try { shared = backupsShared_(folder); } catch (e) { shared = false; }
-  return { url: copy.getUrl(), message: 'Archive saved: ' + copy.getName() + (trashed ? ' (' + trashed + ' copied form' + (trashed > 1 ? 's' : '') + ' trashed)' : '') + (shared ? '. Its folder is shared: the copy holds students’ phones, personal emails and IDs, so move it somewhere only you can open.' : ''), warning: shared };
+  return { url: copy.getUrl(), message: 'Archive saved: ' + copy.getName() + (trashed ? ' (' + trashed + ' copied form' + (trashed > 1 ? 's' : '') + ' trashed)' : '') + (shared ? '. Its folder is shared: the copy holds students’ phones, personal emails and IDs, so move it somewhere only you can open.' : '') +
+    (kept ? '. The private details of applicants who weren’t hired couldn’t be cleared from the copy: open it and empty Personal Email, Phone, District Student ID and Response Edit URL for them on its Applicants tab.' : ''), warning: shared || kept };
 }
 
 function apiRollover(p) {
@@ -338,7 +341,12 @@ function hypeDropRun_(o) {
   var inv = hypeInvoiceLook_(drop, S, M, seen, o.picks || {}, now);  // Q-030 part 4: Tang Drop Off › Invoices
   var allWait = plan.wait.concat(inv.wait), why = [failed.length ? Core.plural(failed.length, 'video') + ' couldn’t be copied' : '', inv.failed.length ? Core.plural(inv.failed.length, 'invoice') + ' couldn’t be copied' : ''].filter(Boolean).join('; ');
   var waitVal = allWait.length ? JSON.stringify(allWait) : '', lastVal = JSON.stringify({ at: now, filed: done.length, waiting: allWait.length, footage: footN, invoices: inv.done.length, why: why });
-  var lock = dbLock_(), wrote = false;
+  // The copies are made, so wait longer for the lock; if it never frees, they go to the trash and the next hour files each video once.
+  var lock = dbLockAfterSend_(2, 60000), wrote = false;
+  if (!lock) {
+    done.concat(inv.done).forEach(function (x) { try { DriveApp.getFileById(x.id).setTrashed(true); } catch (e) { console.warn('Tang Drop Off: a copy that wasn’t recorded stayed (' + Core.noAddresses(e.message) + ')'); } });
+    throw new Error('Another save or sync is running, so nothing was filed from Tang Drop Off. The app tries again next hour.');
+  }
   try {
     var d = dbReadAll_(), S2 = Core.settingsMap(d), put = function (list) { var map = {}; list.forEach(function (r) { map[r['Project Key']] = r; }); d['Hype Videos'] = (d['Hype Videos'] || []).map(function (r) { return map[r['Project Key']] || r; }); };
     var rows = Core.hypeDropApply(d, year, done, now).rows; put(rows);

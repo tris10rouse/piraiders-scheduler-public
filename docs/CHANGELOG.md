@@ -1,3 +1,7 @@
+## [2.291.0] – 2026-12-23
+
+**For you:** Library has a Standings page. Once a season you pick the schools in your district and add their games. Each week you tap who won, on your phone or your computer, and the app works out the table, with ties, overall records and who moved. A graphic with standings fields now shows that table by itself, as soon as the playback PC has its newest version. After each week’s games, while a winner is still missing, you get one To-do and one email the next morning. Both open the page at the first game to fill in.
+
 ## [2.290.4] – 2026-12-23
 
 **For you:** When something fails part-way, less is lost. Next year’s training draft keeps the changes Claude already suggested if a later step fails or runs long. Undo in Tidy up the Drop Off says which clips Google wouldn’t move back. The overnight logo finder moves on when one school’s search fails. An imported file keeps working if the Sheet is busy when its copy is made after a game, and AV workbooks with many tabs import faster. Students’ names are also taken out of file names before they go to Claude for rundowns and ad copy.

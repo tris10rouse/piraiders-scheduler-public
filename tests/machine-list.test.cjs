@@ -89,3 +89,7 @@ test('each piece on the TriCaster has a player, picked per game or per group, an
   for (const bad of [1, 'ddr3', 'sound', '', null]) assert.equal(C.byEventOutput(M(db), 'EV9701', item(db, 'EV9701', 'Wall').key, 'BD0012', bad).ok, false);
   const own = C.byEventOutput(M(db), 'EV9701', item(db, 'EV9701', 'Logo').key, 'BD0012', 'gfx2'); assert.equal(own.own, true); assert.deepEqual(JSON.parse(own.add[0].data)['piraiders.outputs'], { BD0012:'gfx2' });
 });
+test('a TriCaster’s list has the times of every game at its venue, and a video with a plain name is on DDR 1', () => {
+  const db = sheet([['EF0001', 'EV9702', 'Intro', { ...plays('BD0012'), Name:'Intro final' }]]), r = list(db, 'BD0012', { drive:drive({ [sheet([['EF0001', 'EV9702', 'Intro']])['Event Files'][0]['Drive ID']]:{ mime:'video/mp4', name:'Intro final' } }) });
+  assert.deepEqual(r.list.windows.map(w => w.eventKey), ['EV9701', 'EV9702'], 'tonight’s game has nothing on the TriCaster'); assert.deepEqual(r.list.files.map(f => [f.kind, f.tags.join(), f.eventKeys.join()]), [['video', 'ddr1', 'EV9702']]);
+});

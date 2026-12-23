@@ -674,30 +674,11 @@ function menuTriggerOff_(quiet) {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'triggerSync_') ScriptApp.deleteTrigger(t); });
   if (quiet !== true) SpreadsheetApp.getActiveSpreadsheet().toast('Hourly sync is off.', 'PiRaiders', 6);
 }
+/** The hourly run (gas/Hourly.gs has its jobs). */
 function triggerSync_() {
-  var t0 = Date.now();  // B-16: Next game counts this run's time from here
+  var started = Date.now();
   ensureTabs_();
-  try { var r = apiSyncForms(''); if (r.failed) console.warn('Hourly sync: ' + r.message); } catch (e) { console.warn('Hourly sync: ' + e.message); }  // 2.25.1 bug-check: a busy lock never skips the other jobs
-  try { calendarAutoCheck_(); } catch (e) { console.warn('Calendar links: ' + e.message); }  // 2.13.0: once a week (Settings › Independent)
-  try { districtAutoCheck_(); } catch (e) { console.warn('District calendar: ' + e.message); }  // 2.50.0 (R-70): as often as the calendar links
-  try { signupAutoSync_(); } catch (e) { console.warn('Sign-up sheet: ' + e.message); }  // 2.14.0: every hour, once the sheet exists
-  try { equipAutoSync_(); } catch (e) { console.warn('Equipment form: ' + e.message); }  // 2.15.0: every hour, once the form exists
-  try { dropAutoLook_(); } catch (e) { console.warn('Drop-offs: ' + e.message); }  // R-155 part 1 (3172): every hour, once the Drop Off folder is set
-  try { dropShareAuto_(); } catch (e) { console.warn('Drop Off sharing: ' + e.message); }  // R-182 (3918): once a day, only the Drop Off the app made
-  try { highlightAutoLook_(); } catch (e) { console.warn('Highlights: ' + e.message); }  // R-161 part 1a (3766): every hour, once PiRaiders › <year> › Highlights exists
-  try { invReportAutoSync_(); } catch (e) { console.warn('Report form: ' + e.message); }  // 2.71.0 (R-74 rung 7): every hour, once the form exists
-  try { hypeFormAutoSync_(); } catch (e) { console.warn('Hype coach form: ' + e.message); }  // Q-028 part 2: every hour, once this year's coach form exists
-  try { hypeDropAuto_(); } catch (e) { console.warn('Tang Drop Off: ' + Core.noAddresses(e.message)); }  // Q-029 part 3: every hour, once Tang Drop Off is set
-  try { crewCheckAuto_(); } catch (e) { console.warn('Crew form check: ' + e.message); }  // 2.33.0 (R-42): once a day
-  try { mediaImportSwap_(); } catch (e) { console.warn('Imported shortcuts: ' + e.message); }  // 2.64.0 (R-87, 1802): once a day, a finished game's shortcut becomes a copy
-  try { nextGameAuto_(t0); } catch (e) { console.warn('Next game: ' + e.message); }  // 2.39.0 (R-35): each morning, and (2.39.1) the hour an event ends: the next game's run of show PDFs (Q-027 part 1a: no Next game copies, no TriCaster ticks)
-  try { rosPrintEmailRun_(); } catch (e) { console.warn('Run of show email: ' + e.message); }  // 2.81.0 (R-112, your Change on 1966): game day, from 6 AM, once per version
-  try { autoUpdateHourly_(); } catch (e) { console.warn('Updates: ' + e.message); }  // 2.52.0 (1533): a newer zip installs itself while the app isn't in use
-  try { checkinAuto_(); } catch (e) { console.warn('Check-in summary: ' + e.message); }  // 2.80.0 (R-107, 2047): last month's, once, when you switched it on
-  try { logoFindAuto_(); } catch (e) { console.warn('Logo finder: ' + e.message); }  // R-172 (3128): once a night, up to 10 new schools
-  try { monthlyBackupAuto_(); } catch (e) { console.warn('Monthly backup: ' + e.message); }  // Q-026: the 1st of each month, 1 to 5 AM
-  try { alertsRun_(); } catch (e) { console.warn('Email alerts: ' + e.message); }
-  try { pickupHourly_(); } catch (e) { console.warn('AV teachers’ email: ' + e.message); }  // 2.58.0 (R-82): a late kit (1646) and a pickup that came up after the week's email (1647), to that school's AV teachers  // 2.57.0 (R-83): what can't wait for the weekly email (last, so it sees this run's checks)
+  hourlyRun_('PR_HOURLY', HOURLY_JOBS, started);
 }
 function menuHealth_() {
   ensureTabs_();

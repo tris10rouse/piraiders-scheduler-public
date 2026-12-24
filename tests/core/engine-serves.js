@@ -51,27 +51,27 @@ T('Q-096 review: a scoreboard row that isn’t in use doesn’t count: Core’s 
   assert.deepEqual(C.boardScoreboardsInUse(model(db)).map(b => b.key), ['BD0001']);
 });
 
-T('Q-096 review: the page decides the catalog version as the server does (every paired Engine machine on version 2): Engine A reads it, Engine B is paired but never heard, so A is sent nothing and the line names B', () => {
+T('A new computer, paired but never heard from, takes nothing from the others: the server and the page keep version 2 and no line asks for anything; once heard on an old Engine it holds the list back and the line names it', () => {
   const A = '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d01', B = '3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e02';
   const db = hisDb(); db.Boards.push(C.boardRow({ key: 'BD0012', name: 'Arena NDI', kind: 'NDI Playback Engine', venue: 'Test Arena' }));
   const M = model(db);
   const L = [{ id: A, board: 'BD0009', engine: true, catalog2: true, paired: { keyId: 'k1' }, name: 'Stadium NDI' },
     { id: B, board: 'BD0012', engine: false, catalog2: false, paired: { keyId: 'k2' }, name: 'Arena NDI' }];
-  const plan = C.engineCatalogPlan(M, L.map(m => ({ id: m.id, board: m.board })), { [A]: [C.ENGINE_CATALOG_2] });
-  assert.equal(plan.version, 1);
-  const r = C.engineSelections(M, { localOf, plan, boards: C.engineServedBoards(M, L) });
-  assert.ok(!r.events.some(e => e.selections.length), 'the version 1 catalog is empty');
-  const rows = C.engineServesNothingRows(M, L, NOW);
-  assert.deepEqual(rows.map(x => [x.id, x.machine, x.blocked, x.title]), [['engine-update:' + B, B, [A], 'Arena NDI hasn’t been heard from yet']]);
-  assert.match(rows[0].sub, /Stadium NDI is sent nothing/); assert.match(rows[0].sub, /Start the Engine on Arena NDI/);
+  const planOf = fresh => C.engineCatalogPlan(M, L.map(m => ({ id: m.id, board: m.board, fresh: fresh.includes(m.id) })), { [A]: [C.ENGINE_CATALOG_2] });
+  assert.equal(planOf([B]).version, 2); assert.equal(C.enginePagePlan(M, L).version, 2);
+  assert.deepEqual(planOf([B]).systems.map(x => x.installationIds), [[A], [B]], 'B is in the plan already, for its first start');
+  assert.ok(C.engineSelections(M, { localOf, plan: planOf([B]), boards: C.engineServedBoards(M, L) }).events.some(e => e.selections.length), 'A keeps its games');
+  assert.deepEqual(C.engineServesNothingRows(M, L, NOW), []); assert.equal(C.playbackHealth(M, M.boardByKey.BD0009, L, NOW).state, 'ok');
+  assert.equal(planOf([A, B]).version, 1, 'nobody heard yet: every paired one counts'); assert.equal(planOf([]).version, 1, 'heard, on an old Engine');
+  L[1].said = true; assert.equal(C.enginePagePlan(M, L).version, 1, 'its signed file was read: it counts, heartbeat or not');
+  assert.deepEqual(C.engineServesNothingRows(M, L, NOW).map(x => x.title), ['Update the Engine on Arena NDI']);
   L[1].engine = true;
   const up = C.engineServesNothingRows(M, L, NOW);
   assert.ok(up.some(x => x.title === 'Update the Engine on Arena NDI'), up.map(x => x.title).join(' | '));
   assert.ok(!up.some(x => /Stadium NDI/.test(x.title)), 'A itself needs nothing');
+  assert.equal(C.playbackHealth(M, M.boardByKey.BD0009, L, NOW).state, 'bad');
   L[1].catalog2 = true;
   assert.deepEqual(C.engineServesNothingRows(M, L, NOW), []);
-  L[1].catalog2 = false; L[1].engine = false;
-  assert.equal(C.playbackHealth(M, M.boardByKey.BD0009, L, NOW).state, 'bad');
 });
 
 const A3 = '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d01', G3 = '4d5e6f7a-8b9c-4dae-9f01-3b4c5d6e7f03', B3 = '3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e02';
@@ -90,19 +90,12 @@ const three = bEngine => {
 };
 const orders = L => [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]].map(o => o.map(i => Object.assign({}, L[i])));
 
-T('Q-096 review 2: B never heard holds the new list back from A and G: one line names both, and Health is bad for each, in any order of machines', () => {
+T('Three computers, one never heard from: no line and no Health problem for the other two, in any order of machines', () => {
   const M = model(threeDb());
-  assert.equal(C.engineCatalogPlan(M, three().map(m => ({ id: m.id, board: m.board })), { [A3]: [C.ENGINE_CATALOG_2], [G3]: [C.ENGINE_CATALOG_2] }).version, 1, 'the premise: version 1, so A and G get nothing');
   orders(three()).forEach(L => {
-    const rows = C.engineServesNothingRows(M, L, NOW);
-    assert.deepEqual(rows.map(x => [x.id, x.machine, x.blocked, x.title]), [['engine-update:' + B3, B3, [A3, G3].sort(), 'Arena NDI hasn’t been heard from yet']], L.map(m => m.name).join());
-    assert.match(rows[0].sub, /The Engines on Gym NDI and Stadium NDI read the app’s new game list/);
-    assert.match(rows[0].sub, /so Gym NDI and Stadium NDI are sent nothing\./);
-    ['BD0009', 'BD0013'].forEach(k => assert.deepEqual(C.playbackHealth(M, M.boardByKey[k], L, NOW), { state: 'bad', line: '1 problem: see Today' }, k));
+    assert.deepEqual(C.engineServesNothingRows(M, L, NOW), [], L.map(m => m.name).join());
+    ['BD0009', 'BD0013'].forEach(k => assert.equal(C.playbackHealth(M, M.boardByKey[k], L, NOW).state, 'ok', k));
   });
-  const one = C.engineServesNothingRows(M, three().filter(m => m.id !== G3), NOW);
-  assert.deepEqual(one.map(x => [x.id, x.blocked]), [['engine-update:' + B3, [A3]]]);
-  assert.match(one[0].sub, /The Engine on Stadium NDI reads .*so Stadium NDI is sent nothing\./);
 });
 
 T('Q-096 review 2: B heard on the old Engine: its own “Update the Engine” line also carries A and G, and Health is bad for each, in any order of machines', () => {
@@ -186,16 +179,6 @@ T('Q-096 review 4: an Engine on a Daktronics Playback row with the old game list
   assert.deepEqual(rows.map(r => [r.id, r.board, r.title]), [['engine-serves:' + DAK, 'BD0010', 'Set the Kind of Stadium Daktronics to NDI Playback Engine']]);
   assert.match(rows[0].sub, /has Kind Daktronics Playback, so the Engine is sent nothing\./);
   assert.equal(C.playbackHealth(M, M.boardByKey.BD0010, L, NOW).state, 'bad');
-});
-
-T('Q-096 review 4: “<machine> hasn’t been heard from yet” gives one action (start the Engine), never a second one about the Kind', () => {
-  const A = '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d01', B = '3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e02';
-  const db = hisDb(); db.Boards.push(C.boardRow({ key: 'BD0012', name: 'Arena NDI', kind: 'NDI Playback Engine', venue: 'Test Arena' }));
-  const L = [{ id: A, board: 'BD0009', engine: true, catalog2: true, paired: { keyId: 'k1' }, name: 'Stadium NDI' },
-    { id: B, board: 'BD0012', engine: false, catalog2: false, paired: { keyId: 'k2' }, name: 'Arena NDI' }];
-  const r = C.engineServesNothingRows(model(db), L, NOW)[0];
-  assert.equal(r.title, 'Arena NDI hasn’t been heard from yet');
-  assert.match(r.sub, /Start the Engine on Arena NDI so it reports to the app\.$/); assert.doesNotMatch(r.sub, /Kind/);
 });
 
 T('Q-096 review 5: a scoreboard row ticked under Serves but not in use sends the Engine nothing, so it doesn’t stop the line (version 1: an old Engine asks for the update; Playback Systems says so too)', () => {

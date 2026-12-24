@@ -1888,8 +1888,8 @@
    * Q-096: only when that is true (EVENT_CATALOG_2.md section 4). Its row serves no scoreboard and no coming game or recurring media is on the
    * row itself, and either the catalog is version 2, its machine is in a systems entry (every game at its venue, Q-073) but its row belongs to
    * no venue (a machine in no systems entry keeps everything version 2 sends: never a line), or it is version 1 and that whole catalog is
-   * empty (every machine keeps all of it: what any Engine row serves reaches every machine). Q-096 review: version 1 because another Engine machine doesn't read version 2 (an old Engine, or one
-   * never heard from) names that machine, so a line always says why and what to do. */
+   * empty (every machine keeps all of it: what any Engine row serves reaches every machine). Q-096 review: version 1 because another Engine machine doesn't read version 2 (an old Engine)
+   * names that machine, so a line always says why and what to do. One never heard from holds nothing back and gets no line. */
   function engineServesNothingRows(M, machines, now) {
     var out = []; if (!M || M.readOnly) return out;
     var L = (machines || []).filter(Boolean), today = dayOf(now), boards = boardScoreboardsInUse(M).length, at = 'its row in Settings › General › Playback Systems';
@@ -1934,7 +1934,7 @@
       } else {
         // Q-096 review: it reads the new list, but another Engine machine doesn't, so the app still sends the old one: name that machine
         L.forEach(function (x) {
-          var xid = str(x.id); if (!inPlan[xid] || x.catalog2 || xid === str(m.id)) return;
+          var xid = str(x.id); if (!inPlan[xid] || !(x.engine || x.said) || x.catalog2 || xid === str(m.id)) return;  // one never heard from holds nothing back (engineCatalogPlan)
           var h = held[xid] || (held[xid] = { x: x, ms: [] }); if (!h.ms.some(function (y) { return str(y.id) === str(m.id); })) h.ms.push(m);
         });
       }
@@ -1954,8 +1954,7 @@
       }
       var why = (one ? 'The Engine on ' + names + ' reads' : 'The Engines on ' + names + ' read') + ' the app’s new game list, but the app sends that list only once every Engine machine reads it, so ' + them + ' sent nothing. ';
       var row = { id: 'engine-update:' + xid, ws: 'crew', level: 'bad', machine: xid, board: str(x.board), blocked: ids, due: today };
-      out.push(Object.assign(row, x.engine ? { title: 'Update the Engine on ' + xn, sub: why + 'Press Update now on ' + xn + '’s row in Settings › General › Playback Systems.' }
-        : { title: xn + ' hasn’t been heard from yet', sub: why + 'Start the Engine on ' + xn + ' so it reports to the app.' }));
+      out.push(Object.assign(row, { title: 'Update the Engine on ' + xn, sub: why + 'Press Update now on ' + xn + '’s row in Settings › General › Playback Systems.' }));
     });
     return out.sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
   }

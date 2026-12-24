@@ -988,11 +988,11 @@
     var all = function (v) { return eng.length > 0 && eng.every(function (id) { return (caps[id] || []).indexOf(v) >= 0; }); };
     return { version: all(ENGINE_CATALOG_3) ? 3 : all(ENGINE_CATALOG_2) ? 2 : 1, systems: systems };
   }
-  /** Q-108: the same plan on the page, from the machines apiMachines lists (paired; catalog2, catalog3: what its signed file says it reads). */
+  /** Q-108: the same plan on the page, from the machines apiMachines lists (paired; engine: heard from; said: its signed file was read; catalog2, catalog3: what that file says it reads). */
   function enginePagePlan(M, machines) {
     var caps = {}, L = (machines || []).filter(function (m) { return m && m.paired; });
     L.forEach(function (m) { caps[str(m.id)] = [].concat(m.catalog2 ? ENGINE_CATALOG_2 : [], m.catalog3 ? ENGINE_CATALOG_3 : []); });
-    return engineCatalogPlan(M, L.map(function (m) { return { id: str(m.id), board: str(m.board), fresh: !m.engine }; }), caps);
+    return engineCatalogPlan(M, L.map(function (m) { return { id: str(m.id), board: str(m.board), fresh: !m.engine && !m.said }; }), caps);
   }
   /* Q-096 review 3: moved from 34-engine.js unchanged, so the page reads the version 1 catalog's boards by the server's rule. */
   /** Q-069: the boards the Engine is sent. machines: [{ id, board (its Playback machine row's key, or ''), engine (it runs the Engine) }].

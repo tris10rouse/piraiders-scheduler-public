@@ -262,9 +262,11 @@ function feedEngineBoards_(M) { return Core.engineServedBoards(M, feedPairedMach
  * Script Properties (PR_FEED_CAPS { <installationId>: { keyId, catalogs, mod } }); only a file signed with the machine's current pairing counts. */
 var FEED_CAPS_ = 'PR_FEED_CAPS', FEED_CAPS_FILE_ = 'capabilities.json';
 function feedCatalogPlan_(M) {
-  var keys = feedKeys_(), pcs = feedPcs_().filter(function (x) { return x.mode === 'B' && keys[x.id]; }), got = feedGet_(FEED_CAPS_) || {}, caps = {}, heard = Core.engineHeardIds(feedRptRows_());
+  var keys = feedKeys_(), pcs = feedPcs_().filter(function (x) { return x.mode === 'B' && keys[x.id]; }), got = feedGet_(FEED_CAPS_) || {}, caps = {};
   pcs.forEach(function (x) { var c = got[x.id]; if (c && c.keyId === keys[x.id].keyId) caps[x.id] = c.catalogs || []; });
-  return Core.engineCatalogPlan(M, pcs.map(function (x) { return { id: x.id, board: String(x.board || ''), fresh: heard.indexOf(x.id) < 0 }; }), caps);  // fresh: paired, never heard from
+  // fresh: paired, never heard from (no heartbeat, no signed capabilities file). The read is strict: a failed one stops this publish, never changes the version.
+  var heard = pcs.every(function (x) { return caps[x.id]; }) ? [] : Core.engineHeardIds(feedRptRows_(true));
+  return Core.engineCatalogPlan(M, pcs.map(function (x) { return { id: x.id, board: String(x.board || ''), fresh: !caps[x.id] && heard.indexOf(x.id) < 0 }; }), caps);
 }
 /** Q-073 part 7: read one machine's capabilities file when it changed (checked against its pairing key; a file that fails is ignored). */
 function feedCapsRead_(leaf, pc, key) {
@@ -976,6 +978,7 @@ function machinesStatus_(S, F) {
     return { id: x.id, board: x.board, email: x.email, same: x.same, url: x.url, made: x.made, paired: k ? { keyId: k.keyId, at: k.at } : null, heard: f.heard || '', free: f.free === undefined ? null : f.free,
       older: !!k && !f.heard && older.some(function (o) { return o.last > String(k.at || ''); }),  // Q-071: its PC still reports to an earlier pairing's folder
       engine: !!k && engines.indexOf(x.id) >= 0,  // Q-069: it runs the Engine (Today › Needs you when its row serves nothing)
+      said: !!k && !!caps[x.id] && caps[x.id].keyId === k.keyId,  // its signed capabilities file was read, whatever it lists (feedCatalogPlan_'s fresh)
       catalog2: reads(x, k, Core.ENGINE_CATALOG_2),  // Q-096: it gets its venue's games
       catalog3: reads(x, k, Core.ENGINE_CATALOG_3),  // Q-108: its Outputs 2 and 3 work
       graphics: k && caps[x.id] && caps[x.id].keyId === k.keyId && caps[x.id].graphics || null,  // GRAPHICS_1.md section 8: it plays graphics

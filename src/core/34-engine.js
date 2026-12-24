@@ -1934,7 +1934,7 @@
       } else {
         // Q-096 review: it reads the new list, but another Engine machine doesn't, so the app still sends the old one: name that machine
         L.forEach(function (x) {
-          var xid = str(x.id); if (!inPlan[xid] || !x.engine || x.catalog2 || xid === str(m.id)) return;  // one never heard from holds nothing back (engineCatalogPlan)
+          var xid = str(x.id); if (!inPlan[xid] || !(x.engine || x.said) || x.catalog2 || xid === str(m.id)) return;  // one never heard from holds nothing back (engineCatalogPlan)
           var h = held[xid] || (held[xid] = { x: x, ms: [] }); if (!h.ms.some(function (y) { return str(y.id) === str(m.id); })) h.ms.push(m);
         });
       }

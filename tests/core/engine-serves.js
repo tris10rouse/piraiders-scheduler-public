@@ -63,6 +63,8 @@ T('A new computer, paired but never heard from, takes nothing from the others: t
   assert.ok(C.engineSelections(M, { localOf, plan: planOf([B]), boards: C.engineServedBoards(M, L) }).events.some(e => e.selections.length), 'A keeps its games');
   assert.deepEqual(C.engineServesNothingRows(M, L, NOW), []); assert.equal(C.playbackHealth(M, M.boardByKey.BD0009, L, NOW).state, 'ok');
   assert.equal(planOf([A, B]).version, 1, 'nobody heard yet: every paired one counts'); assert.equal(planOf([]).version, 1, 'heard, on an old Engine');
+  L[1].said = true; assert.equal(C.enginePagePlan(M, L).version, 1, 'its signed file was read: it counts, heartbeat or not');
+  assert.deepEqual(C.engineServesNothingRows(M, L, NOW).map(x => x.title), ['Update the Engine on Arena NDI']);
   L[1].engine = true;
   const up = C.engineServesNothingRows(M, L, NOW);
   assert.ok(up.some(x => x.title === 'Update the Engine on Arena NDI'), up.map(x => x.title).join(' | '));

@@ -1,3 +1,7 @@
+## [2.291.1] – 2026-12-24
+
+**For you:** Pairing a new playback computer no longer takes the games off the computers already set up. Until the new computer reports in for the first time, the others keep getting their games, graphics and outputs as before.
+
 ## [2.291.0] – 2026-12-23
 
 **For you:** Library has a Standings page. Once a season you pick the schools in your district and add their games. Each week you tap who won, on your phone or your computer, and the app works out the table, with ties, overall records and who moved. A graphic with standings fields now shows that table by itself, as soon as the playback PC has its newest version. After each week’s games, while a winner is still missing, you get one To-do and one email the next morning. Both open the page at the first game to fill in.

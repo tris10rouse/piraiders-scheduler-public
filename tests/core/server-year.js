@@ -20,7 +20,7 @@ T('field trip file: one line per student with the real ID and legal name, and th
   assert.deepEqual(rows.map(r => [r.StudentID, r.FirstName, r.LastName].join(' ')).sort(), w.read('Students').filter(s => s['District Student ID']).map(s => [s['District Student ID'], s['First Name'], s['Last Name']].join(' ')).sort());
   for (const r of rows) { assert.equal(r.EventDate, '2026-10-28'); assert.equal(r.CampusID, '001'); assert.equal(r.StudentCount, '2'); assert.equal(r.Address, '1 Sample Way'); assert.ok(r.ReleaseTime < r.ReturnTime); }
   assert.equal(w.row('Field Trips', KEY).Status, 'Exported');
-  const { csv, ...rest } = out; assert.ok(!/00990/.test(JSON.stringify([rest, w.read('Change Log')])), 'IDs are only in the file');
+  const { csv, ...rest } = out; const said = JSON.stringify([rest, w.read('Change Log')]); rows.forEach(r => assert.ok(!said.includes(r.StudentID), 'IDs are only in the file'));  // the whole ID: a log time can hold a part of one
 });
 T('field trip file: a missing or shared student ID stops the whole file, and nothing is marked', () => {
   for (const [id, why] of [['', /No district student ID/], ['0099011', /same district student ID/]]) {

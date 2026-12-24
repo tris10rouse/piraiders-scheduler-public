@@ -262,9 +262,9 @@ function feedEngineBoards_(M) { return Core.engineServedBoards(M, feedPairedMach
  * Script Properties (PR_FEED_CAPS { <installationId>: { keyId, catalogs, mod } }); only a file signed with the machine's current pairing counts. */
 var FEED_CAPS_ = 'PR_FEED_CAPS', FEED_CAPS_FILE_ = 'capabilities.json';
 function feedCatalogPlan_(M) {
-  var keys = feedKeys_(), pcs = feedPcs_().filter(function (x) { return x.mode === 'B' && keys[x.id]; }), got = feedGet_(FEED_CAPS_) || {}, caps = {};
+  var keys = feedKeys_(), pcs = feedPcs_().filter(function (x) { return x.mode === 'B' && keys[x.id]; }), got = feedGet_(FEED_CAPS_) || {}, caps = {}, heard = Core.engineHeardIds(feedRptRows_());
   pcs.forEach(function (x) { var c = got[x.id]; if (c && c.keyId === keys[x.id].keyId) caps[x.id] = c.catalogs || []; });
-  return Core.engineCatalogPlan(M, pcs.map(function (x) { return { id: x.id, board: String(x.board || '') }; }), caps);
+  return Core.engineCatalogPlan(M, pcs.map(function (x) { return { id: x.id, board: String(x.board || ''), fresh: heard.indexOf(x.id) < 0 }; }), caps);  // fresh: paired, never heard from
 }
 /** Q-073 part 7: read one machine's capabilities file when it changed (checked against its pairing key; a file that fails is ignored). */
 function feedCapsRead_(leaf, pc, key) {

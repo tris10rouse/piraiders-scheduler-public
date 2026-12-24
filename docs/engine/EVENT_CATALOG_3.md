@@ -90,7 +90,7 @@ As version 2 section 5, one version higher:
 - **The Scheduler publishes version 3** once every paired Engine machine (the paired rows of Kind NDI Playback Engine)
   has a valid capabilities file whose `catalogs` includes `piraiders-event-catalog/3`. Otherwise it publishes version 2
   under version 2's rule, else version 1, exactly as today. A machine whose newer file drops version 3 moves the
-  Scheduler back on its next publish.
+  Scheduler back on its next publish. A machine never heard from doesn't count beside one that was, as for version 2.
 - **While the Scheduler publishes version 1 or 2**, media he put on Output 2 or Output 3 plays on Output 1. The
   Scheduler says so in one quiet line where he picks the output, until the PC reads version 3.
 - Nothing in this changeover needs a step from the owner.

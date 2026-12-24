@@ -141,7 +141,9 @@ no new media. To avoid that the Scheduler switches by what the machines say:
   Engine) has a valid capabilities file whose `catalogs` includes `piraiders-event-catalog/2`; until then it
   publishes version 1 exactly as today. A file that fails its `mac` is ignored. Should a machine's newer file drop
   version 2, the Scheduler goes back to version 1 on its next publish (the Engine keeps reading version 1 until a
-  version 3 retires it).
+  version 3 retires it). A machine paired but never heard from (no heartbeat read yet) doesn't
+  count while another paired Engine machine has been heard from: pairing a new PC changes nothing for the rest. Its first
+  heartbeat, sent when the code is typed, makes it count.
 - Nothing in this changeover needs a step from the owner.
 
 ## 6. What the Engine checks (built in Q-108)

@@ -211,6 +211,18 @@ function server(rows, o = {}) {
 }
 const PK = n => F.PACKAGES[n].bytes();
 
+test('server: a computer just paired and never heard from leaves the catalog at version 3; its first heartbeat from an old Engine moves it back', () => {
+  const NEW = '4d5e6f7a-8b9c-4dae-9f01-3b4c5d6e7f03', heard = (id, n) => ({ 'Message ID':'m' + n, 'Bytes SHA-256':String(n).repeat(64), Installation:id, Kind:'heartbeat', Result:'applied', Received:'2026-10-09T09:00:00', 'Observed At':'2026-10-09T09:00:00', 'Report Epoch':1, 'Report Sequence':n, Detail:'catalog 1' });
+  const planOf = (ids, reports) => {
+    const w = server([], { seed:db => { db['Engine Reports'] = reports; } }), pc = JSON.parse(w.props.PR_FEED_PCS).list[0];
+    w.props.PR_FEED_PCS = JSON.stringify({ list:ids.map(id => ({ ...pc, id })) }); w.props.PR_FEED_KEYS = JSON.stringify(Object.fromEntries(ids.map(id => [id, { keyId:'k1', hex:'07'.repeat(32) }])));
+    return w.gas.feedCatalogPlan_(model([])).version;
+  };
+  assert.equal(planOf([PC], [heard(PC, 1)]), 3);
+  assert.equal(planOf([PC, NEW], [heard(PC, 1)]), 3, 'paired only');
+  assert.equal(planOf([PC, NEW], [heard(PC, 1), heard(NEW, 2)]), 1, 'heard, and it reads no new list');
+});
+
 test('graphics server: a package comes in once, a new version takes its place, and a damaged one never does', () => {
   const w = server([]), f = w.drop('matchup.ograf.zip', PK('valid'), '2026-10-02T00:00:00.000Z'); w.file('notes.ograf.zip', w.imports, { mime:'application/vnd.google-apps.shortcut' }); w.file('matchup.ograf.zip', w.root, { bytes:PK('valid') });
   assert.deepEqual(w.look(), { folder:true, added:['synthetic-matchup'], changed:[], refused:[] });

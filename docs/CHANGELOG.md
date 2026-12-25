@@ -1,3 +1,7 @@
+## [2.293.0] – 2026-12-25
+
+**For you:** A Daktronics playback system now does everything on its own, with no display to add: To load, picture size, Fit to the display, the logos and their download, Library › Schools and hype videos all use its row. Its picture size is in Settings › General › Playback Systems.
+
 ## [2.292.1] – 2026-12-25
 
 **For you:** What people look at is now called a display everywhere in the app, in Help and in the emails; what feeds it is a playback system. Only the words changed. Your Sheet, your files and your settings stay as they are.

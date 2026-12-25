@@ -304,7 +304,7 @@ Object.assign(BOARD, {
         '<td>' + (s ? SCH.swatches(s, true) : '') + '</td><td>' + esc(games) + '</td><td>' + tick + '</td></tr>';
     };
     const lead = '<p class="bd-logos-lead" data-bd-logos-lead style="margin:0"><b>Logos (Allsport shows them from the code).</b> ' +
-      (L.left ? plural(L.left, 'logo') + ' to put in ' + esc(where) + '. ' : L.coming ? 'Every logo is in ' + esc(where) + '. ' : '') +
+      (bd.kind !== 'Board' ? '' : L.left ? plural(L.left, 'logo') + ' to put in ' + esc(where) + '. ' : L.coming ? 'Every logo is in ' + esc(where) + '. ' : '') +
       (bd.kind === 'Board' ? '' : 'Its courier copies them by itself once it is paired; the ticks are for loading by hand. ') + 'Nobody presses these: tick a school once its logo is in the folder under its code. One tick covers every game here this school year.</p>';
     const folder = L.folder || bd.kind !== 'Board' ? '' : '<div class="note" data-bd-logos-folder style="font-size:13px">Give this display’s logos folder its real name (Media › RTD, say): <button class="linkish" data-act="go" data-tab="hm-settings" data-ui-hm-set="playback" data-to="[data-fid=&quot;bd-set-' + esc(bd.key) + '-logos&quot;]">Settings › General › Playback Systems › Logos folder ›</button></div>';
     const tbl = '<div class="scroll-x"><table class="tbl bd-logo-tbl"><thead><tr><th aria-label="Logo"></th><th>School</th><th>Code</th><th>Colours</th><th>Games here</th><th>' + esc(L.folder || 'Logos folder') + '</th></tr></thead><tbody>' +

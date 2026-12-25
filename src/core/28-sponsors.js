@@ -1071,7 +1071,7 @@
   /** The scoreboard a game plays in front of: an active display row (boardIsDisplay) whose Venue is the game's venue (first by name), or null. */
   function schoolBoardOf(M, ev) {
     var own = ev && ev.boardKey && M && M.boardByKey ? M.boardByKey[ev.boardKey] : null;
-    if (own && own.active && boardIsDisplay(M, own)) return own;  // the game's own board (Board work on its page) first
+    if (own && own.active && boardShowsGame(M, own, ev)) return own;  // the game's own board (Board work on its page) first
     var v = norm(ev && ev.venue); if (!v) return null;
     return ((M && M.boards) || []).filter(function (b) { return b.active && b.venue && norm(b.venue) === v && boardIsDisplay(M, b); })[0] || null;
   }

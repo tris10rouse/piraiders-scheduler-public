@@ -253,3 +253,25 @@ test('hype videos go on the Daktronics itself: no display row is added', () => {
   const p = C.hypePlan(M, [{ item:{ id:'fake-hype', name:'Volleyball Hype.mp4' }, target:t[0] }], '2026-09-17T09:00');
   assert.deepEqual([p.boards, p.serves, p.puts.map(r => r['Board Key'])], [[], [], ['DAK']]);
 });
+
+test('a Daktronics picked on a game leaves it with a display row still in use at the game’s venue', () => {
+  for (const Venue of ['', 'Elsewhere']) {
+    const M = build({ boards:[board('SB','Board',{'Picture Size':'1920x1080'}), board('DAK','Daktronics Playback',{Venue})], events:[game('G1','2026-10-01',{Board:'DAK'})] });
+    assert.equal(C.schoolBoardOf(M, M.eventByKey.G1).key, 'SB'); assert.equal(C.boardFitPlace(M, M.eventByKey.G1).key, 'SB');
+  }
+});
+
+test('two gyms, each one school’s: a hype video finds its Daktronics by the home school', () => {
+  const at = (key, date, Venue, home) => game(key, date, { Venue, 'Home School':home });
+  const M = build({ boards:[board('A','Daktronics Playback',{Venue:'Gym A'}), board('B','Daktronics Playback',{Venue:'Gym B'})],
+    events:[at('G1','2026-10-01','Gym A','High'), at('G2','2026-10-08','Gym B','East')] });
+  const x = C.hypeFound(M, [{ id:'fake-hype', name:'WEHS Volleyball Hype.mp4', mime:'video/mp4' }])[0];
+  assert.equal(x.target && x.target.s.board.key, 'B', x.why);
+});
+
+test('the schools a Daktronics’ colours file names keep their order as games pass, so it isn’t written again', () => {
+  const at = now => { const M = build({ boards:[board('DAK','Daktronics Playback')], events:[game('G1','2026-09-20',{'Away School':'Sachse'}), game('G2','2026-10-08',{'Away School':'Garland'})] });
+    M.db.Schools = ['Garland','Sachse'].map((s, i) => ({ 'School Key':'SC' + i, School:s, Shorthand:s.slice(0,3).toUpperCase(), Active:true }));
+    const N = C.buildModel(M.db, { year:YEAR, now }); return C.courierSchools(N, N.boardByKey.DAK).map(s => s.code); };
+  assert.equal(at('2026-09-17T09:00').length, 2); assert.deepEqual(at('2026-09-25T09:00'), at('2026-09-17T09:00'));
+});

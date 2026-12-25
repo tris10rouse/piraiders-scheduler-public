@@ -947,6 +947,11 @@
     var v = norm(b.venue);
     return boardDakList(M, b) && !(v && M.boards.some(function (x) { return x.kind === 'Board' && x.active && norm(x.venue) === v; }));
   }
+  /** The display row picked on a game is what it plays on; a Daktronics picked there leaves the game with a Kind Board row in use at the game's venue. */
+  function boardShowsGame(M, b, ev) {
+    var v = norm(ev && ev.venue);
+    return boardIsDisplay(M, b) && (b.kind === 'Board' || !v || !M.boards.some(function (x) { return x.kind === 'Board' && x.active && norm(x.venue) === v; }));
+  }
   /** A row whose pictures are checked against a size: a Kind Board row or a Daktronics Playback; never an Engine, a Switcher or a Replay. */
   function boardTakesSize(b) { return !!b && ['Board', 'Daktronics Playback'].indexOf(b.kind) >= 0; }
   /** The Daktronics rows with a list of their own that an Engine's Serves still names: that key was its scoreboard's before the row became a
@@ -2323,7 +2328,7 @@
   function boardFitPlace(M, ev) {
     var own = ev && ev.boardKey && M && M.boardByKey ? M.boardByKey[ev.boardKey] : null;
     var at = own && !own.active ? schoolBoardOf(M, ev) : null; if (at) return at;  // one no longer in use: where it loads now
-    if (boardIsDisplay(M, own)) return own;
+    if (boardShowsGame(M, own, ev)) return own;
     if (own && !boardHasCourier(own)) return null;
     var served = own ? boardServes(M, own.key).map(function (k) { return M.boardByKey[k]; }).filter(function (b) { return b.active; }) : [];
     return served.filter(function (b) { return norm(b.venue) === norm(ev.venue); })[0] || served[0] || schoolBoardOf(M, ev);
@@ -3518,6 +3523,11 @@
   }
   /** A board's school side: its School, else its name or venue. */
   function hypeBoardSide(b) { return b ? hypeSide(b.school) || hypeSide(b.name) || hypeSide(b.venue) : ''; }
+  /** The one school whose home games these all are, or '': a Daktronics whose row and venue don't say a school. */
+  function hypeHomeSide(games) {
+    var sides = (games || []).map(function (ev) { return hypeSide(ev.home) || (norm(ev.home) === 'high' ? 'high' : ''); });
+    return sides.length && sides.every(function (x) { return x === sides[0]; }) ? sides[0] : '';
+  }
   /** A sport type without its Girls / Boys words, as typed: "Girls Basketball" → "Basketball" (the laptop's tab). */
   function hypeTab(sport) {
     var t = str(sport).replace(/\b(girls?|women'?s|womens|lady|ladies|boys?|men'?s|mens)\b/ig, ' ').replace(/\s+/g, ' ').trim();
@@ -3530,7 +3540,7 @@
     var out = [];
     B.all.concat(gyms ? hypeGymSports(M) : []).forEach(function (s) {
       if (!s.board || (!s.board.fresh && !boardIsDisplay(M, s.board))) return;
-      var g = hypeGender(s.sport), tab = hypeTab(s.sport), side = s.board.fresh ? s.side : hypeBoardSide(s.board);
+      var g = hypeGender(s.sport), tab = hypeTab(s.sport), side = s.board.fresh ? s.side : hypeBoardSide(s.board) || (s.board.kind === 'Board' ? '' : hypeHomeSide(s.games));
       var gs = g ? [g] : HYPE_GENDERED_RE.test(norm(tab)) ? ['Girls', 'Boys'] : [''];
       gs.forEach(function (gen) {
         var own = (M.boardButtons || []).filter(function (b) { return b.board === s.board.key && boardSetHas(b, s.board.key, s.sport) && b.types.length && /\bhype\b/i.test(b.label) && hypeGender(b.label) === gen && (hypeFollowsFootball(s.sport) || !hypeSpirit(b.label).length); });  // a Band or Cheer video in Football's set is never Football's own
@@ -3587,7 +3597,7 @@
       var v = str(ev.venue), vk = norm(v), sport = str(ev.type); if (!vk || !sport) return;
       var bd = boards[vk] = boards[vk] || { key: '', name: cleanText(v + ' display').slice(0, 60), kind: 'Board', venue: v, school: '', active: true, serves: [], fresh: true,
         daks: (M.boards || []).filter(function (b) { return b.active !== false && boardKindOf(b.kind) === 'Daktronics Playback' && systemVenues(M, b).indexOf(vk) >= 0; }) };
-      if (!bd.daks.length) return;  // no playback system there: nothing would play it
+      if (!bd.daks.length) return;  // no Daktronics there: nothing would play it
       if (bd.note === undefined) bd.note = 'new: adds ' + bd.name + ', played by its ' + joinAnd(bd.daks.map(function (d) { return d.name; }));
       var id = 'g:' + vk + ':' + norm(sport), s = by[id], side = hypeSide(ev.home) || (norm(ev.home) === 'high' ? 'high' : '');
       if (!s) { s = by[id] = { id: id, board: bd, sport: sport, side: side, games: [] }; order.push(s); }
@@ -3610,7 +3620,7 @@
       var w = norm(hypeTab(t.s.sport)); if (!w) return false;
       return (' ' + rd.words + ' ').indexOf(' ' + w + ' ') >= 0 || w.split(' ').every(function (p) { return (' ' + rd.words + ' ').indexOf(' ' + p + ' ') >= 0; });
     });
-    if (!sport.length) return wait('No home game of this sport at a playback system this year', 'pick another, or leave it out');
+    if (!sport.length) return wait('No home game of this sport at a Daktronics this year', 'pick another, or leave it out');
     var tab = hypeTab(sport[0].s.sport);
     if (rd.side) {  // a board whose school the app can't tell still takes a video when no board of that school fits
       var at = sport.filter(function (t) { return t.side === rd.side; }), open = sport.filter(function (t) { return !t.side; });

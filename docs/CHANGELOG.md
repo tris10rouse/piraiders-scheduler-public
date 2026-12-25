@@ -1,3 +1,7 @@
+## [2.292.1] – 2026-12-25
+
+**For you:** What people look at is now called a display everywhere in the app, in Help and in the emails; what feeds it is a playback system. Only the words changed. Your Sheet, your files and your settings stay as they are.
+
 ## [2.292.0] – 2026-12-25
 
 **For you:** Your playback systems are all you set up now. Each paired one gets its files directly: a Daktronics its games' media, logos and school colours, and an NDI Playback Engine every school's logo and the colours. There is no scoreboard to add and nothing to tick under Serves. Logos and colours reach a paired PC again without a scoreboard in the list. Give each system its Venue, so the app knows which games it plays.

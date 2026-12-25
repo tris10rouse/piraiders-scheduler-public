@@ -46,7 +46,7 @@
       var made = str(r.Notes).indexOf(ROS_MADE_NOTE) === 0;
       if (!f) {
         var name = str(r.Name) || str(r.Button) || (str(r['Drive ID']) ? '' : linkName(r.Link));
-        f = byId[id] = { kind: 'file', key: 'key:' + str(r['File Key']), label: (show && show.indexOf('ss:') === 0 && slideshowRowTitle(r, old)) || name, look: show ? 'Slideshow' : fileKind(r.Kind) === 'Board' ? 'Board' : fileLook({ kind: fileKind(r.Kind), name: name, row: r }).label, evs: [], more: [], every: !!fileRule(r), on: made && ev ? ev.key : '' };
+        f = byId[id] = { kind: 'file', key: 'key:' + str(r['File Key']), label: (show && show.indexOf('ss:') === 0 && slideshowRowTitle(r, old)) || name, look: show ? 'Slideshow' : fileKind(r.Kind) === 'Board' ? 'Display' : fileLook({ kind: fileKind(r.Kind), name: name, row: r }).label, evs: [], more: [], every: !!fileRule(r), on: made && ev ? ev.key : '' };
         order.push(f);
       }
       if (show === 'deck:' + str(r['Drive ID']) && str(r.Name)) f.label = str(r.Name);  // a deck is named by its own file, not its first slide
@@ -55,7 +55,7 @@
     });
     seasonMediaButtons(M).forEach(function (b) {
       var sf = seasonButtonFile(M, b), id = fileIdentity(sf.row); if (byId[id]) return;
-      order.push(byId[id] = { kind: 'file', key: byEventFileIds([sf])[0], label: b.label, look: 'Board', evs: [], more: [sf.name], every: true });
+      order.push(byId[id] = { kind: 'file', key: byEventFileIds([sf])[0], label: b.label, look: 'Display', evs: [], more: [sf.name], every: true });
     });
     return order.map(function (f) {
       var next = f.evs.filter(function (e) { return str(e.date) >= today && !e.cancelled; }).sort(function (a, b) { return str(a.date).localeCompare(str(b.date)); })[0], one = next || f.evs[f.evs.length - 1];

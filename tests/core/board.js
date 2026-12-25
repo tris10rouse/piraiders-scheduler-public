@@ -31,21 +31,21 @@ T('R-94: Picture Info keeps only the size and the type; a blank or broken cell i
 T('R-94: boardCheck: right size is ready; tall, wide, small, over 3×, a GIF, a PDF and a slide deck each say why in plain words', () => {
   const ok = C.boardCheck(BOARD, [file('Walk-on.png', info(1920, 1080))]);
   assert.deepStrictEqual([ok.on, ok.fix, ok.unknown, ok.reasons], [true, 0, 0, []]);
-  assert.deepStrictEqual(C.boardCheckTag(ok), { text: 'Ready for the board', level: 'ok' });
+  assert.deepStrictEqual(C.boardCheckTag(ok), { text: 'Ready for the display', level: 'ok' });
   assert.strictEqual(C.boardCheck(BOARD, [file('a.jpg', info(1930, 1080, 'image/jpeg'))]).fix, 0, 'within 2% of the shape is fine');
   const one = C.boardCheck(BOARD, [file('Phone.jpg', info(1080, 1920, 'image/jpeg'))]);
   assert.deepStrictEqual([one.fix, one.items[0].codes], [1, ['tall']]);
-  assert.strictEqual(one.reasons[0], 'Phone.jpg is tall (1080 × 1920): on this 1920 × 1080 board it shows with wide black sides.');
+  assert.strictEqual(one.reasons[0], 'Phone.jpg is tall (1080 × 1920): on this 1920 × 1080 display it shows with wide black sides.');
   assert.deepStrictEqual(C.boardCheckTag(one), { text: '1 to fix', level: 'warn' });
   const many = C.boardCheck(BOARD, [file('s1.png', info(1920, 1080)), file('s2.png', info(1440, 1080)), file('s3.png', info(3000, 1000)), file('s4.png', info(800, 450)), file('s5.png', info(7680, 4320)), file('s6.gif', info(1920, 1080, 'image/gif'))]);
   assert.deepStrictEqual(many.items.map(i => i.codes), [[], ['tall'], ['wide'], ['small'], ['big'], ['type']]);
   assert.strictEqual(many.fix, 5);
-  assert.ok(/^Picture 2 is narrower than the board \(1440 × 1080\): on this 1920 × 1080 board it shows with black sides\.$/.test(many.reasons[0]), many.reasons[0]);
-  assert.ok(/^Picture 3 is wider than the board \(3000 × 1000\).*black bars above and below\.$/.test(many.reasons[1]), many.reasons[1]);
+  assert.ok(/^Picture 2 is narrower than the display \(1440 × 1080\): on this 1920 × 1080 display it shows with black sides\.$/.test(many.reasons[0]), many.reasons[0]);
+  assert.ok(/^Picture 3 is wider than the display \(3000 × 1000\).*black bars above and below\.$/.test(many.reasons[1]), many.reasons[1]);
   assert.ok(/^Picture 4 is small \(800 × 450\): .*stretched 2\.4 times and looks blurry\.$/.test(many.reasons[2]), many.reasons[2]);
-  assert.ok(/^Picture 5 is very big \(7680 × 4320\): over 3 times this 1920 × 1080 board/.test(many.reasons[3]), many.reasons[3]);
-  assert.strictEqual(many.reasons[4], 'Picture 6 is a GIF picture: the board reads JPG, PNG, BMP or TIFF pictures.');
-  assert.strictEqual(C.boardCheck(BOARD, [file('Rules.pdf', C.picInfoValue({ mime: 'application/pdf' }))]).reasons[0], 'Rules.pdf is a PDF: the board reads JPG, PNG, BMP or TIFF pictures.');
+  assert.ok(/^Picture 5 is very big \(7680 × 4320\): over 3 times this 1920 × 1080 display/.test(many.reasons[3]), many.reasons[3]);
+  assert.strictEqual(many.reasons[4], 'Picture 6 is a GIF picture: the display reads JPG, PNG, BMP or TIFF pictures.');
+  assert.strictEqual(C.boardCheck(BOARD, [file('Rules.pdf', C.picInfoValue({ mime: 'application/pdf' }))]).reasons[0], 'Rules.pdf is a PDF: the display reads JPG, PNG, BMP or TIFF pictures.');
   assert.ok(/slide deck.*\; Slides to pictures… turns it into them\.$/.test(C.boardCheck(BOARD, [file('Sponsors.pptx', C.picInfoValue({ mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }))]).reasons[0]));
   assert.deepStrictEqual(C.boardCheck(BOARD, [file('2× is fine.png', info(3840, 2160))]).fix, 0, 'two or three times is fine (Daktronics: not over 2–3×)');
   assert.deepStrictEqual(C.boardCheck(BOARD, [file('Hype.mp4', info(1920, 1080, 'video/mp4'))]).fix, 0, 'a video is never a wrong type');
@@ -148,7 +148,7 @@ T('R-94 part 2a, Q-070: Download for the board names the files in play order ("0
   assert.deepStrictEqual(z.skipped.map(s => [s.name, /link/.test(s.why) ? 'link' : s.why]), [['Canva', 'link']], 'a slideshow isn’t named: it stays on the game quietly');
   const one = C.boardZipList(w, w.buttons.find(x => x.label === 'Drumline').key);
   assert.deepStrictEqual(one.files.map(f => f.name), ['01 Drumline.png'], 'one button: numbered from 1');
-  assert.strictEqual(C.boardZipName(ev), 'Board – Senior Night, ' + C.fmtDate('2026-10-30'));
+  assert.strictEqual(C.boardZipName(ev), 'Display – Senior Night, ' + C.fmtDate('2026-10-30'));
   assert.strictEqual(C.boardZipName(ev, { label: 'Drum/line' }), 'Drum line – Senior Night, ' + C.fmtDate('2026-10-30'), 'no slashes in a file name');
 });
 
@@ -256,7 +256,7 @@ T('R-94 part 3 (3497): boardLookView keeps the four kinds, at most 8, says which
 });
 T('R-94 part 3 (3497): Board pictures is a feature in Settings › AI (Haiku, low) with its own switch, on until you turn it off', () => {
   const f = C.AI_FEATURES.find(x => x[0] === 'boardLook');
-  assert.ok(f && f[1] === 'Board pictures' && f[3] === 'claude-haiku-5-5' && f[4] === 'low', JSON.stringify(f));
+  assert.ok(f && f[1] === 'Display pictures' && f[3] === 'claude-haiku-5-5' && f[4] === 'low', JSON.stringify(f));
   assert.strictEqual(C.aiOptions({}).boardLook, true);
   const off = C.aiSettingsValue({}, { boardLook: false });
   assert.strictEqual(C.aiOptions({ [C.AI_SET_KEY]: off }).boardLook, false);

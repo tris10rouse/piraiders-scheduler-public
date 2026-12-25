@@ -569,7 +569,7 @@ Object.assign(Act, {
   },
   _libSeasonLink(bk) {
     const b = bk ? (App.M.boardButtons || []).find(y => y.key === bk) : null, bd = b && App.M.boardByKey[b.board]; if (!b) return '';
-    return '<button data-act="libSeasonSwap" data-button="' + esc(bk) + '" data-fid="lib-more-allyear">' + icon('board', 'ico-sm') + esc('All year on ' + (bd ? bd.name : 'its board') + '…') + '</button>';
+    return '<button data-act="libSeasonSwap" data-button="' + esc(bk) + '" data-fid="lib-more-allyear">' + icon('board', 'ico-sm') + esc('All year on ' + (bd ? bd.name : 'its display') + '…') + '</button>';
   },
   libSeasonSwap(el) { const a = UI._popAnchor && UI._popAnchor.isConnected ? UI._popAnchor : el; Act.libSeasonMore(a, el.dataset.button); },
   libGoPop(el) { UI.closePop(); Act.libGo(el); },
@@ -583,11 +583,11 @@ Object.assign(Act, {
     const b = (App.M.boardButtons || []).find(y => y.key === (bk || el.dataset.button)); if (!b) return;
     bk = b.key;
     const bd = App.M.boardByKey[b.board], ev = !el.dataset.key ? App.M.eventByKey[el.dataset.event] : null, sport = C.seasonButtonSport(App.M, bk);
-    const where = '<div class="muted lib-mwhich" style="margin-bottom:4px">' + esc('All year on ' + (bd ? bd.name : 'its board') + (ev ? ', so at ' + ev.name + ' too' : '') + '.') + '</div>';
+    const where = '<div class="muted lib-mwhich" style="margin-bottom:4px">' + esc('All year on ' + (bd ? bd.name : 'its display') + (ev ? ', so at ' + ev.name + ' too' : '') + '.') + '</div>';
     const url = b.url && !b.demo ? b.url : '';
     const mid = '<button data-act="libSeasonGoPop" data-button="' + esc(bk) + '" data-fid="lib-more-season">' + icon('board', 'ico-sm') + esc(sport ? 'Show it in the Media Router' : 'Show it in Recurring media') + '</button>' +
       (url ? '<button data-act="libCopyLink" data-url="' + esc(url) + '" data-fid="lib-more-copy">' + icon('copy', 'ico-sm') + 'Copy the link</button>' : '');
-    UI.pop(el, where + (App.readOnly() ? mid : BOARD.setItems(b, 'Remove from ' + (bd ? bd.name : 'its board'), mid)));
+    UI.pop(el, where + (App.readOnly() ? mid : BOARD.setItems(b, 'Remove from ' + (bd ? bd.name : 'its display'), mid)));
   },
   libSeasonGoPop(el) { UI.closePop(); Act.libSeasonGo(el); },
   libSeasonGo(el) {

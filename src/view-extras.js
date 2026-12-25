@@ -277,7 +277,7 @@ Views['x-charts'] = {
     const withLast = (p, lp2) => pc(p) + (lp2 !== null && lp2 !== undefined ? ' · was ' + pc(lp2) : '');  // 5-second test: which number is which year
     const sports = cr.bySport.map(x => { const l = lastOf(lc && lc.bySport, x.key); return bar('ch-sport-' + x.key, x.label, x.pct, withLast(x.pct, l), x.label + ': ' + x.filled + ' of ' + x.needed + ' seats filled' + (l !== null ? '; ' + lyName + ' ' + l + '%' : ''), l); });
     const schools = cr.bySchool.map(x => { const l = lastOf(lc && lc.bySchool, x.key); return bar('ch-school-' + (x.key || 'other'), x.label, x.pct, withLast(x.pct, l), x.label + ': ' + x.filled + ' of ' + x.needed + ' seats filled' + (l !== null ? '; ' + lyName + ' ' + l + '%' : ''), l); })
-      .concat(cr.board.of ? [bar('ch-school-board', 'Board work', cr.board.pct, pc(cr.board.pct) + ' loaded', 'Board work: ' + cr.board.loaded + ' of ' + cr.board.of + ' events loaded', null)] : []);
+      .concat(cr.board.of ? [bar('ch-school-board', 'Display work', cr.board.pct, pc(cr.board.pct) + ' loaded', 'Display work: ' + cr.board.loaded + ' of ' + cr.board.of + ' events loaded', null)] : []);
     const top = cr.hardest.length ? cr.hardest[0].open : 0;
     const hard = cr.hardest.map(h => bar('ch-hard-' + h.role, h.label, Math.round(100 * h.open / top), h.open + ' open', h.label + ': ' + h.open + ' open', null));
     const panel = (id, title, body, extra) => '<section class="panel ch-panel" data-fid="' + esc(id) + '"><div class="panel-h ch-ph"><h3 class="ch-h">' + esc(title) + '</h3>' + (extra || '') + '</div><div class="panel-b">' + body + '</div></section>';
@@ -374,7 +374,7 @@ Views['x-charts'] = {
       crewBody = '<div class="ch-tbls">' + tbl('ch-t-crew', 'The numbers', 'Number',
         tr('Seats filled', pc(cr.seats.pct) + ' (' + cr.seats.filled + ' of ' + cr.seats.needed + ')', lc ? pc(lc.seats.pct) + ' (' + lc.seats.filled + ' of ' + lc.seats.needed + ')' : '') +
         tr('Covers after posting', cr.covers, lc ? starts(have.covers, lc.covers) : '') + tr('No-shows', cr.noShows, lc ? lc.noShows : '') + tr('Late or left early', cr.lates, lc ? lc.lates : '') +
-        tr('Late changes', cr.lateChanges, lc ? starts(have.lateChanges, lc.lateChanges) : '') + (cr.board.of ? tr('Board work loaded', pc(cr.board.pct) + ' (' + cr.board.loaded + ' of ' + cr.board.of + ')', lc ? pc(lc.board.pct) : '') : '')) +
+        tr('Late changes', cr.lateChanges, lc ? starts(have.lateChanges, lc.lateChanges) : '') + (cr.board.of ? tr('Display work loaded', pc(cr.board.pct) + ' (' + cr.board.loaded + ' of ' + cr.board.of + ')', lc ? pc(lc.board.pct) : '') : '')) +
         tbl('ch-t-month', 'By month', 'Month', idx.map(i => tr(cr.byMonth[i].label, pc(cr.byMonth[i].pct) + ' seats · ' + pl(cr.byMonth[i].events, 'event') + ' · ' + pl(cr.byMonth[i].noShows, 'no-show') + ' · ' + pl(cr.byMonth[i].lateChanges, 'late change'),
           lc ? pc(lc.byMonth[i].pct) + ' seats · ' + pl(lc.byMonth[i].events, 'event') + ' · ' + pl(lc.byMonth[i].noShows, 'no-show') : '')).join('')) +
         tbl('ch-t-sport', 'By sport', 'Sport', cr.bySport.map(x => tr(x.label, pc(x.pct) + ' (' + x.filled + ' of ' + x.needed + ')', lc ? pc(lastOf(lc.bySport, x.key)) : '')).join('')) +

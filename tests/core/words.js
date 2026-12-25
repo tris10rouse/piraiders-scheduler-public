@@ -54,3 +54,12 @@ T('2.93.0 (2342, your Keep): words that leave the app keep their words; the stor
   assert.equal(C.coverMarkNote(3, '', ''), 'Taken off after posting v3; left open');
   assert.ok(/'Create the run of show'/.test(fs.readFileSync(path.join(ROOT, 'src', 'core', '18-todo.js'), 'utf8')));
 });
+
+T('what people look at is a display, on every screen; the names kept in the Sheet and in Drive stay', () => {
+  const C = S.C;
+  assert.equal(C.BOARD_MAIL_PURPOSE, 'Board buttons', 'Messages › Purpose finds the emails already sent');
+  assert.equal(C.BOARD_FIT_FOLDER, 'For the board', 'the folder already in Drive');
+  const old = [];
+  screens().forEach(({ f, s }) => { for (const m of s.matchAll(/\bscoreboards?\b|\b(?:on|for|to) the board\b(?! folder|<\/b>)|\bboard work\b/gi)) old.push(f + ': ' + s.slice(Math.max(0, m.index - 40), m.index + 40)); });
+  assert.deepEqual(old.filter(x => !/^view-people|skills check-in/.test(x)), [], 'the skills board on People is a real board');
+});

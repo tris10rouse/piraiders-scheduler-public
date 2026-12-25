@@ -92,7 +92,7 @@ const EVP = {
       const ros = !!C.gameRundown(M, ev) || C.mediaFiles(M, ev).length > 0;
       const said = warn ? plural(warn, 'warning') + (all.length - warn ? ' and ' + plural(all.length - warn, 'note') : '') + ' below: fix each or mark it It’s fine.' : all.length ? plural(all.length, 'note') + ' below, nothing to fix.' : 'all clear.';
       const btn = ros ? '<button class="btn primary" data-act="rosPreview" data-event="' + esc(ev.key) + '" data-chain="17" data-fid="chain17-next">Next: Run of show</button>' :
-        '<button class="btn primary" data-act="chainBoard" data-event="' + esc(ev.key) + '" data-fid="chain17-next">Next: Load the board</button>';
+        '<button class="btn primary" data-act="chainBoard" data-event="' + esc(ev.key) + '" data-fid="chain17-next">Next: Load the display</button>';
       const lead = '<div class="note' + (warn ? ' warn' : ' ok') + ' row evp-lead" data-chain17>' + icon(warn ? 'warn' : 'check', 'ico-sm') + '<span><b>Media checks:</b> ' + esc(said) + '</span><span class="grow"></span>' + btn + '</div>';
       return lead + this.one(ASSISTF.wrap(ev, FILES.panel(ev, { addTop: true, lead: true })), '');  // R-147 part 2: Ask Claude beside the tab
     }

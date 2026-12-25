@@ -102,7 +102,7 @@ test('the zip and the email carry only what the system loads, with no board pick
   const mail = C.buttonEmail(M, ev, { system:'DAK', to:'C1' });
   assert.equal(mail.missing, ''); assert.match(mail.body, /1\. Mine/); assert.doesNotMatch(mail.body, /Truck/);
   assert.match(C.buttonEmail(M, ev, { system:'NDI', to:'C1' }).missing, /doesn’t load/);
-  assert.match(C.buttonEmail(M, ev, { to:'C1' }).missing, /Pick the board/);  // Library › Board as before
+  assert.match(C.buttonEmail(M, ev, { to:'C1' }).missing, /Pick the display/);  // Library › Board as before
 });
 
 test('a game pinned to a Switcher is loaded by hand; one pinned to a Daktronics stays with it', () => {

@@ -871,7 +871,7 @@ function apiFeedPair(p) {
 function machineBoardRow_(key) {
   var rows = dbRead_(['Boards']).Boards || [], r = rows.filter(function (x) { return String(x['Board Key']) === String(key || ''); })[0];
   if (!r) throw new Error('That machine isn’t in Settings › General › Playback Systems any more. Save, then try again.');
-  if (!Core.boardIsMachine(r.Kind)) throw new Error('Only a playback system is paired, not a scoreboard. Set its Kind first.');
+  if (!Core.boardIsMachine(r.Kind)) throw new Error('Only a playback system is paired, not a display. Set its Kind first.');
   return r;
 }
 function apiMachinePair(p) {
@@ -1042,7 +1042,7 @@ function apiCourierHold(p) {
   var bk = String(p.board || ''), fk = String(p.fileKey || ''), ver = +p.version || 0, nowMs = Date.now(), send = p.send === true ? true : p.send === false ? false : null, until = '';
   if (send !== null) {
     var b = feedBoardsStateRead_(F.exchange).boards[bk] || {}, h = (b.holds || []).filter(function (x) { return x.fileKey === fk; })[0];
-    if (!h) throw new Error('That file isn’t on the board’s list any more.');
+    if (!h) throw new Error('That file isn’t on the display’s list any more.');
     if (+h.version !== ver) throw new Error('A newer version of that file was published since. Look at Needs you again.');
     var on = Core.courierHeld({ holds: [h], windows: b.windows }, {}, {}, nowMs)[0];
     if (!on) throw new Error('That game is over, so the machine copies the file now.');
@@ -1226,7 +1226,7 @@ function feedBoardsNamed_(dir, name) {
 function feedBoardsPath_(item, rootId, cache) {
   var names = [String(item.getName())], cur = item;
   for (var depth = 0; depth < 40; depth++) {
-    var ps = cur.getParents(); if (!ps.hasNext()) return { why: 'it isn’t in the PiRaiders folder, so the board computer can’t find it' };
+    var ps = cur.getParents(); if (!ps.hasNext()) return { why: 'it isn’t in the PiRaiders folder, so the playback computer can’t find it' };
     var p = ps.next(), pid = String(p.getId()), k = pid + '/' + names[0];
     if (!(k in cache)) cache[k] = feedBoardsNamed_(p, names[0]);
     if (cache[k] > 1) return { why: 'another item in its folder has the same name (“' + names[0] + '”): rename or remove one' };
@@ -1250,7 +1250,7 @@ function feedBoardsDrive_(rootId, ledger, known, stopAt) {
     var mime = String(f.mimeType || '');
     if (f.trashed) out = { why: 'it is in Drive’s trash' };
     else if (mime === 'application/vnd.google-apps.shortcut') out = { why: 'it is a shortcut: point it at the file itself' };
-    else if (/^application\/vnd\.google-apps\./.test(mime)) out = { why: 'it is a Google file (Docs, Sheets or Slides), which a board can’t play' };
+    else if (/^application\/vnd\.google-apps\./.test(mime)) out = { why: 'it is a Google file (Docs, Sheets or Slides), which a display can’t play' };
     else if (!f.md5Checksum || !(+f.size > 0)) out = { why: 'Drive gives it no size or checksum yet' };
     else {
       var p; try { p = feedBoardsPath_(DriveApp.getFileById(id), rootId, cache); } catch (e2) { p = { why: 'Drive can’t find it (deleted, or not yours)' }; }
@@ -1336,7 +1336,7 @@ function feedBoardsRun_(nowMs, only) {
       feedLocked_(function () {
         if (!feedBoardsOwn_(run)) throw Object.assign(new Error('Another run took over publishing.'), { lost: true });
         var props = feedGet_(FEED_P_BOARDS_) || {}, seq = Math.max(+b.seq || 0, +props[bd.key] || 0, prior ? +prior.listSequence || 0 : 0, +((journal && journal.top) || 0)) + 1;
-        if (seq > Core.COURIER_LIMITS.seq) throw new Error('The board list numbers ran out for ' + bd.name + '.');
+        if (seq > Core.COURIER_LIMITS.seq) throw new Error('The display list numbers ran out for ' + bd.name + '.');
         props[bd.key] = seq; feedSet_(FEED_P_BOARDS_, props);  // the number is saved before it is used (4.6)
         var list = Object.assign({}, r.list, { listSequence: seq });
         if (colours && (!haveC || !b.colours || b.colours.md5 !== cmd5)) { if (haveC) haveC.setContent(ctext); else dir.createFile('colours.json', ctext, 'application/json'); }  // before the list that points at it
@@ -1370,7 +1370,7 @@ function feedBoardsRun_(nowMs, only) {
 /** What Settings › General › Event feed shows of the board lists: per board its last list and what was left out, in his words. Read only. */
 function feedBoardsStatus_(F, db) {
   var st = feedBoardsStateRead_(F.exchange), M = null, names = {}, out = { hypeOutside: !!st.hypeOutside, boards: [] };
-  (db['Event Files'] || []).forEach(function (r) { names[String(r['File Key'])] = { name: String(r.Name || 'A board file'), event: String(r['Event Key'] || '') }; });
+  (db['Event Files'] || []).forEach(function (r) { names[String(r['File Key'])] = { name: String(r.Name || 'A display file'), event: String(r['Event Key'] || '') }; });
   (db['Board Buttons'] || []).forEach(function (r) { names[String(r['Button Key'])] = { name: String(r.Label || r.Name || 'Season media') }; });
   (db.Schools || []).forEach(function (r) { names[String(r['School Key'])] = { name: String(r.School || 'A school') + ' logo' }; });
   (db.Boards || []).forEach(function (r) {

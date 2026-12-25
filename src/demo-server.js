@@ -1584,7 +1584,7 @@ var DemoServer = (function () {
           return later(function () {
             var s0 = load(), db = s0.db; p = p || {}; var M = Core.buildModel(db, { year: settings(db)['Active School Year'], now: Core.nowIn('America/Chicago').slice(0, 16) }), ev = Object.prototype.hasOwnProperty.call(M.eventByKey, String(p.event || '')) ? M.eventByKey[String(p.event)] : null;
             if (p.logos || p.allLogos) {  // Q-043: a board's logos, as apiBoardZip (the names it would hold; no picture is read or converted)
-              var Z = p.allLogos ? Core.schoolLogoZipList(M) : Core.boardLogoZipList(M, String(p.logos)); if (!Z.board && !Z.all) throw new Error('That board isn’t in Settings › General › Playback Systems any more. Save, then try again.');
+              var Z = p.allLogos ? Core.schoolLogoZipList(M) : Core.boardLogoZipList(M, String(p.logos)); if (!Z.board && !Z.all) throw new Error('That playback system isn’t in Settings › General › Playback Systems any more. Save, then try again.');
               var zs = Z.missing.map(function (m) { return { name: m.name, why: m.why }; });
               if (!Z.files.length) throw new Error(zs.length ? 'Nothing to zip: ' + zs.map(function (s) { return s.name + ': ' + s.why; }).join('; ') + '.' : Z.all ? 'No school has a logo yet.' : 'There are no opponents on ' + Z.board.name + '’s Logos part yet.');
               return { parts: [{ name: Core.boardLogoZipName(M, Z) + '.zip', id: '', url: '', open: '', names: Z.files.map(function (f) { return f.file; }) }], files: Z.files.length, skipped: zs, notes: [], where: 'Event files › Media', demo: true, logos: true };
@@ -1601,7 +1601,7 @@ var DemoServer = (function () {
             var b = p.button ? w.buttons.filter(function (x) { return x.key === String(p.button) || x.keys.indexOf(String(p.button)) >= 0; })[0] : null;
             if (p.button && !b) throw new Error('That media isn’t on the event any more. Save, then try again.');
             var list = Core.boardZipList(w, b ? b.key : '');
-            if (!list.files.length) throw new Error(list.skipped.length ? 'Nothing to zip: ' + list.skipped.map(function (s) { return s.name + ' is ' + s.why; }).join('; ') + '.' : 'There are no files on ' + (b ? 'that media' : 'the board') + ' yet.');
+            if (!list.files.length) throw new Error(list.skipped.length ? 'Nothing to zip: ' + list.skipped.map(function (s) { return s.name + ' is ' + s.why; }).join('; ') + '.' : 'There are no files on ' + (b ? 'that media' : 'the display') + ' yet.');
             return { parts: [{ name: Core.boardZipName(ev, b) + '.zip', id: '', url: '', open: '', names: list.files.map(function (f) { return f.name; }) }], files: list.files.length, skipped: list.skipped, where: 'Event files › ' + Core.gameFolderName(ev), demo: true };
           }, 400);
         },
@@ -1665,7 +1665,7 @@ var DemoServer = (function () {
           return later(function () {
             var x = demoBoardLook(load().db, p || {});
             if (!/^\/9j\//.test(String((p || {}).data || ''))) throw new Error('The picture the page made isn’t a JPG. Try again.');
-            return { findings: [{ kind: 'small', words: '“Open Saturdays · call for an appointment” is about 30 pixels tall on a 1080-pixel board: too small to read from the stands.', where: 'bottom' },
+            return { findings: [{ kind: 'small', words: '“Open Saturdays · call for an appointment” is about 30 pixels tall on a 1080-pixel display: too small to read from the stands.', where: 'bottom' },
               { kind: 'contrast', words: 'The grey line at the bottom is close in colour to the dark blue behind it.', where: 'bottom' }], model: 'Haiku 5.5', seconds: 4, cost: 0.006, scrubbed: 0,
               note: 'Preview: in the app Claude looks at the picture. These notes are made up.' };
           }, 1500);
@@ -1676,7 +1676,7 @@ var DemoServer = (function () {
             if (!f) throw new Error('That media isn’t on the event any more. Save, then try again.');
             if (!/^\/9j\//.test(String(p.data || ''))) throw new Error('The picture the page made isn’t a JPG. Try again.');
             var ev = (db.Events || []).filter(function (e) { return e['Event Key'] === p.event; })[0] || {}, size = Core.eventBoardSize(db, ev);
-            if (!size) throw new Error('Set the board’s picture size first (Settings › General › Playback Systems).');
+            if (!size) throw new Error('Set the display’s picture size first (Settings › General › Playback Systems).');
             demoFileN++;
             return { id: 'demo-file-' + demoFileN, name: Core.boardFitName(f.Name, size), url: '', where: Core.gameFolderName({ date: ev['Event Date'], name: ev['Event Name'] }) + ' › ' + Core.BOARD_FIT_FOLDER + ' (pretend)' };
           }, 300);

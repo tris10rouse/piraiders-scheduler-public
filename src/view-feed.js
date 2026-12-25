@@ -16,7 +16,7 @@ const FEED = {
     const how = '<details class="set-how" data-feed-how style="margin:16px 0 0"><summary>How the Engine gets the decks</summary><ol style="margin:8px 0 0;padding-left:24px;line-height:1.5">' +
       '<li>Make the exchange folder: PiRaiders › PiRaiders Broadcast Exchange › To Engine.</li><li>Share with the PC account…: the stadium PC’s Google account can view To Engine, nothing else.</li>' +
       '<li>On the PC, as that account: Shared with me › To Engine › Add shortcut to Drive, then mark it Available offline in Drive for desktop, and point the Engine at it.</li>' +
-      '<li>The app publishes seconds after you save a change, every minute on a Board-event day, and every 15 minutes otherwise. The Engine switches to a new deck only when someone reloads it on the PC.</li></ol></details>';
+      '<li>The app publishes seconds after you save a change, every minute on a day with a display event, and every 15 minutes otherwise. The Engine switches to a new deck only when someone reloads it on the PC.</li></ol></details>';
     let body;
     if (!st) body = BUSY.line('Reading the event feed…');
     else if (st.error) body = '<div class="note bad" role="alert">Couldn’t read the event feed: ' + esc(st.error) + '</div>';
@@ -30,7 +30,7 @@ const FEED = {
   /** Q-039 (D): the lead line: what the page is for, and the first thing not done. */
   lead() {
     const st = App.tmp.feed;
-    return '<p class="set-lead" data-feed-lead><b>Decks of board pictures for the Broadcast Engine on the stadium PC.</b> ' + (!st || st.error || st.preview ? 'The app keeps them up to date by itself once the folder is made.' : !st.made ? 'Start with Make the exchange folder; nothing is shared until you share it.' :
+    return '<p class="set-lead" data-feed-lead><b>Decks of display pictures for the Broadcast Engine on the stadium PC.</b> ' + (!st || st.error || st.preview ? 'The app keeps them up to date by itself once the folder is made.' : !st.made ? 'Start with Make the exchange folder; nothing is shared until you share it.' :
       !st.on ? 'It is off: Turn on publishes again.' : this.needShare(st) ? 'Start with Share with the PC account…: the folder isn’t shared yet.' :
       this.needPair(st) ? 'Next, pair the stadium PC on its row in Settings › General › Playback Systems: the app reads its answers only once it is paired.' : 'It publishes by itself after each change; Last published says when.') + '</p>';
   },
@@ -52,19 +52,19 @@ const FEED = {
   /** When something happened, as the app shows times. */
   at(x) { return x ? C.fmtDate(String(x).slice(0, 10)) + ', ' + C.fmtTime(String(x).slice(11, 16)) : ''; },
   status(st) {
-    const kv = [['Status', st.on ? '<span class="tag ok">On</span> <span class="muted ds-2">' + esc(st.schedule === '1' ? 'Checks every minute today (a Board event)' : 'Checks every 15 minutes, and right after each change you save') + '</span>' : '<span class="tag outline">Off</span> <span class="muted ds-2">Nothing more is published; the Engine keeps the decks it has.</span>'],
+    const kv = [['Status', st.on ? '<span class="tag ok">On</span> <span class="muted ds-2">' + esc(st.schedule === '1' ? 'Checks every minute today (a display event)' : 'Checks every 15 minutes, and right after each change you save') + '</span>' : '<span class="tag outline">Off</span> <span class="muted ds-2">Nothing more is published; the Engine keeps the decks it has.</span>'],
       ['Folder', st.url ? '<a href="' + esc(st.url) + '" target="_blank" rel="noopener" data-feed-folder>' + esc(st.path || 'To Engine') + '</a>' : esc(st.path || '')],
       ['Last published', st.published ? esc(this.at(st.published.at)) + (st.published.n ? ' · ' + plural(st.published.n, 'deck') : '') : '<span class="muted">Not yet</span>'],
       ['Decks', plural(st.decks || 0, 'deck') + ' for ' + plural(st.events || 0, 'event') + (st.decks ? ' · ' + (st.complete || 0) + ' complete' : '')],
       ['Machines', this.pcs(st)],
-      ...(st.lists && st.lists.boards.length ? [['Board lists', this.lists(st.lists)]] : []),
+      ...(st.lists && st.lists.boards.length ? [['Display lists', this.lists(st.lists)]] : []),
       ['Shared with', st.viewers.length ? st.viewers.map(e => '<span class="row" style="gap:8px;display:inline-flex" data-feed-viewer="' + esc(e) + '">' + esc(e) + ' <button class="btn xs" data-act="feedUnshare" data-email="' + esc(e) + '">Stop sharing</button></span>').join('<br>') : '<span class="muted">Nobody yet</span>']];
     const L = st.last, failed = L && !L.ok;
     const share = this.needShare(st);
     const acts = '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px">' +
       (st.on ? '<button class="btn' + (share ? ' primary' : '') + '" data-act="feedShare" data-fid="feed-share">' + icon('users') + 'Share with the PC account…</button>' +
         '<button class="btn" data-act="feedPublish" data-fid="feed-publish">Publish now</button>' : '<button class="btn primary" data-act="feedMake" data-fid="feed-on">Turn on</button>') + '</div>';
-    const probs = (st.problems || []).length ? '<div class="note warn" style="margin-top:12px" data-feed-problems>' + icon('warn') + ' <b>' + plural(st.problems.length, 'deck') + ' won’t play as a whole.</b> The Engine plays only a complete deck; fix each one on its event’s Board tab.' +
+    const probs = (st.problems || []).length ? '<div class="note warn" style="margin-top:12px" data-feed-problems>' + icon('warn') + ' <b>' + plural(st.problems.length, 'deck') + ' won’t play as a whole.</b> The Engine plays only a complete deck; fix each one on its event’s Display tab.' +
       '<ul class="feed-probs">' + st.problems.map(p => '<li data-feed-problem="' + esc(p.event) + '"><span><b>' + esc(p.label) + '</b> · ' + esc(C.fmtDate(p.date)) + ' ' + esc(p.eventName) + ': ' + esc(p.words.join('; ')) + '</span>' +
         '<button class="btn xs" data-act="openEvent" data-etab="board" data-event="' + esc(p.event) + '">Open</button></li>').join('') + '</ul></div>' : '';
     const health = (st.health || []).length ? '<div class="scroll-x"><table class="tbl feed-health" data-feed-health><thead><tr><th>Day</th><th class="num">Runs</th><th class="num" title="Half the runs took less">Typical run</th><th class="num" title="95 of 100 runs took less">Slowest</th><th class="num" title="Runs that found another one still publishing">Waited</th><th class="num" title="Decks held back because a picture changed while it was copied">Held back</th><th class="num">Pictures copied</th><th class="num" title="Scheduled time the feed used; a school account gets about 6 hours a day for all scheduled jobs">Time used</th></tr></thead><tbody>' +
@@ -83,17 +83,17 @@ const FEED = {
   },
   /** Q-044 (Courier, part 1b): each board's list for the board computers (To Boards), as he sees it: the list's number, its files and when. */
   lists(L) {
-    return L.boards.map(b => '<div data-feed-list="' + esc(b.key) + '">' + esc(b.name) + ' <span class="muted ds-2">· ' + (b.why ? 'not written: its name can’t be used on the board computer' : b.off ? 'turned off: its last list is empty' :
+    return L.boards.map(b => '<div data-feed-list="' + esc(b.key) + '">' + esc(b.name) + ' <span class="muted ds-2">· ' + (b.why ? 'not written: its name can’t be used on the playback computer' : b.off ? 'turned off: its last list is empty' :
       'list ' + b.seq + ' · ' + plural(b.files, 'file') + (b.at ? ' · ' + esc(this.at(b.at)) : '')) + '</span></div>').join('');
   },
   /** P1, P4 (S-h): the files a board computer won't get, each with why and, for an event's file, Open to that event's Board tab. */
   listsLeft(L) {
     if (!L) return '';
-    const hype = L.hypeOutside ? '<div class="note warn" style="margin-top:12px" data-feed-hype-outside>' + icon('warn') + ' <b>The Hype Videos folder isn’t in the PiRaiders folder,</b> so no video in it can reach a board computer. Move it into PiRaiders in Drive.</div>' : '';
+    const hype = L.hypeOutside ? '<div class="note warn" style="margin-top:12px" data-feed-hype-outside>' + icon('warn') + ' <b>The Hype Videos folder isn’t in the PiRaiders folder,</b> so no video in it can reach a playback computer. Move it into PiRaiders in Drive.</div>' : '';
     const rows = []; L.boards.forEach(b => (b.left || []).forEach(x => rows.push(Object.assign({ board: b.name }, x))));
     const more = L.boards.reduce((n, b) => n + (b.leftMore || 0), 0);
     if (!rows.length) return hype;
-    return hype + '<div class="note warn" style="margin-top:12px" data-feed-left>' + icon('warn') + ' <b>' + plural(rows.length + more, 'file') + ' can’t go to a board computer.</b> The rest of each list still goes; fix each in the app or in Drive.' +
+    return hype + '<div class="note warn" style="margin-top:12px" data-feed-left>' + icon('warn') + ' <b>' + plural(rows.length + more, 'file') + ' can’t go to a playback computer.</b> The rest of each list still goes; fix each in the app or in Drive.' +
       '<ul class="feed-probs">' + rows.map(x => '<li data-feed-left-item><span><b>' + esc(x.name) + '</b> · ' + esc(x.board) + ': ' + esc(x.why) + '</span>' +
         (x.event ? '<button class="btn xs" data-act="openEvent" data-etab="board" data-event="' + esc(x.event) + '">Open</button>' : '') + '</li>').join('') + (more ? '<li class="muted">and ' + more + ' more</li>' : '') + '</ul></div>';
   },
@@ -118,7 +118,7 @@ const FEED = {
     const old = h && (h.oldFeed || h.rebind) ? '<div class="note warn" style="margin-top:8px" data-feed-rebind>' + icon('warn') + ' Stadium PC is bound to an old feed: rebind it on the PC. Until then the app sets its answers aside.</div>' : '';
     const paused = (p.paused || []).length ? '<div class="note warn" style="margin-top:8px" data-feed-paused>' + icon('warn') + ' <b>Engine reports paused: the stadium PC’s folder is shared with someone else.</b> Fix each in Drive; the app reads again on its next run.<ul style="margin:4px 0 0;padding-left:24px">' + p.paused.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' : '';
     const sum = p.paired && (n.prepared || n.preparation_failed || n.update_available) ? '<div class="muted ds-2" data-feed-counts>Engine answers: ' + [n.prepared ? n.prepared + ' ready' : '', n.update_available ? plural(n.update_available, 'update') + ' to load' : '', n.preparation_failed ? n.preparation_failed + ' couldn’t prepare' : ''].filter(Boolean).join(' · ') + '</div>' : '';
-    const cant = (p.cant || []).length ? '<div class="note bad" role="alert" style="margin-top:8px" data-feed-cant>' + icon('warn') + ' <b>Couldn’t prepare ' + plural(p.cant.length + (p.cantMore || 0), 'deck') + ' on the stadium PC.</b> Fix the deck on its event’s Board tab; the Engine tries the new version.' +
+    const cant = (p.cant || []).length ? '<div class="note bad" role="alert" style="margin-top:8px" data-feed-cant>' + icon('warn') + ' <b>Couldn’t prepare ' + plural(p.cant.length + (p.cantMore || 0), 'deck') + ' on the stadium PC.</b> Fix the deck on its event’s Display tab; the Engine tries the new version.' +
       '<ul class="feed-probs">' + p.cant.map(c => '<li data-feed-cant-item="' + esc(c.event) + '"><span><b>' + esc(c.label) + '</b> (version ' + c.version + ') · ' + esc(C.fmtDate(c.date)) + ' ' + esc(c.eventName) + ': ' + esc(c.words) + (c.newer ? '; a newer version is published since' : '') + '</span>' +
         '<button class="btn xs" data-act="openEvent" data-etab="board" data-event="' + esc(c.event) + '">Open</button></li>').join('') + '</ul>' + (p.cantMore ? '<p class="muted ds-2" style="margin:4px 0 0">' + plural(p.cantMore, 'more deck') + ' not listed.</p>' : '') + '</div>' : '';
     return '<div style="margin-top:4px">' + pair + heard + sum + '</div>' + old + paused + cant;
@@ -279,9 +279,9 @@ const MACH = {
   /** Q-096: the Serves column shows only when a scoreboard row (Kind Board) is in use to tick (Core's rule: Today › Needs you counts the same rows). */
   servesShown() { return C.boardScoreboardsInUse(App.M).length > 0; },
   serves(b, dis) {
-    if (!C.boardHasCourier(b)) return '<span class="muted" title="' + (C.boardOwnList(b) ? 'It serves no scoreboard: its courier copies what you put on it in the Media Router' : 'A scoreboard’s files are copied by the playback systems that serve it') + '">—</span>';
+    if (!C.boardHasCourier(b)) return '<span class="muted" title="' + (C.boardOwnList(b) ? 'It serves no display: its courier copies what you put on it in the Media Router' : 'A display’s files are copied by the playback systems that serve it') + '">—</span>';
     const M = App.M, on = C.boardServes(M, b.key), use = C.boardScoreboardsInUse(M).map(x => x.key), list = M.boards.filter(x => use.indexOf(x.key) >= 0 || on.indexOf(x.key) >= 0);  // Q-096 review: in use, or ticked (so it can be unticked)
-    if (!list.length) return '<span class="muted ds-2">No scoreboards yet</span>';
+    if (!list.length) return '<span class="muted ds-2">No displays yet</span>';
     // Q-096: an Engine row always gets its own games, ticks or not (a Daktronics reads only the lists of the scoreboards it serves)
     const own = C.boardKindOf(b.kind) === 'NDI Playback Engine' ? '<span class="muted ds-2" data-bd-serves-own>Its own games, and</span>' : '';
     return '<div class="stack" style="gap:4px" data-bd-serves="' + esc(b.key) + '">' + own + list.map(x => '<label class="check" style="white-space:nowrap"><input type="checkbox" data-change="bdServes" data-key="' + esc(b.key) + '" data-board="' + esc(x.key) + '"' +
@@ -302,7 +302,7 @@ const MACH = {
       const on = MACH.list() && MACH.onRow(b.key);  // bug-check: an Engine paired before the Kind was changed stays shown here, with what to do
       if (on && on.engine) return '<div class="note warn ds-2" style="margin:0" data-bd-kind-paired="' + esc(b.key) + '" data-machine-id="' + esc(on.id) + '">' + icon('warn') + ' The Engine is paired on this row. Set its Kind back to NDI Playback Engine.</div>';
     }
-    if (!C.boardIsMachine(b)) return '<span class="muted" title="A scoreboard isn’t paired: the playback systems that serve it are">—</span>';
+    if (!C.boardIsMachine(b)) return '<span class="muted" title="A display isn’t paired: the playback systems that serve it are">—</span>';
     const t = MACH.list(), m = MACH.onRow(b.key);
     if (!t) return '<span class="muted ds-2">Reading…</span>';
     if (App.tmp.machines.error && !m) return '<div data-bd-machine="' + esc(b.key) + '"><span class="tag warn">Couldn’t read the machines: ' + esc(App.tmp.machines.error) + '</span></div>';  // bug-check: never "Not paired" by mistake
@@ -423,9 +423,9 @@ Object.assign(Act, {
       .concat((rec.added || []).map(a => '<tr><td>' + esc(a.label) + ' <span class="tag">New</span></td><td>' + esc(a.plays) + '</td></tr>')).join('');
     const can = !App.readOnly();
     UI.modal('<div class="modal-h"><div class="modal-t">Daktronics buttons changed on ' + esc(mach ? 'the ' + mach.name : 'the machine') + '</div><button class="icon-btn" data-act="closeModal" aria-label="Close">' + icon('x') + '</button></div>' +
-      '<div class="modal-b stack" data-bmap-win><p style="margin:0">' + esc((bd ? bd.name + '’s' : 'The board’s') + ' list of Daktronics buttons on the machine changed these ' + C.fmtDate(String(rec.at).slice(0, 10), { weekday: false }) + ', ' + C.fmtTime(String(rec.at).slice(11, 16)) + '. The newest change wins, so they’re in the app now.') + '</p>' +
+      '<div class="modal-b stack" data-bmap-win><p style="margin:0">' + esc((bd ? bd.name + '’s' : 'The display’s') + ' list of Daktronics buttons on the machine changed these ' + C.fmtDate(String(rec.at).slice(0, 10), { weekday: false }) + ', ' + C.fmtTime(String(rec.at).slice(11, 16)) + '. The newest change wins, so they’re in the app now.') + '</p>' +
       '<div class="scroll-x"><table class="tbl"><thead><tr><th>Daktronics button</th><th>File it plays</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-      '<p class="muted ds-sm" style="margin:0">Undo these restores the app’s names; the next board list takes them to the machine. A Daktronics button changed again since stays as it is.</p></div>' +
+      '<p class="muted ds-sm" style="margin:0">Undo these restores the app’s names; the next display list takes them to the machine. A Daktronics button changed again since stays as it is.</p></div>' +
       '<div class="modal-f"><button class="btn" data-act="closeModal">Close</button>' + (can ? '<button class="btn" data-act="bmapUndo" data-board="' + esc(board) + '" data-fid="bmap-undo">Undo these</button><button class="btn primary" data-act="bmapKeep" data-board="' + esc(board) + '" data-fid="bmap-keep">Keep them</button>' : '') + '</div>', { tag: 'btnmap' });
   },
   _bmapItem(board) { return C.courierButtonTodo(App.M, [], App.now().slice(0, 10), Store.work).find(x => x.go === 'btnmap:' + board) || null; },
@@ -464,7 +464,7 @@ Object.assign(Act, {
         UI.toast(!send ? 'Undone: it’s back in Needs you.' : r.sent ? 'Undone: Send now is off. If the machine already copied it, that copy stays.' : 'Undone: Send now is off; it’s back in Needs you.');
       } catch (e) { UI.toast('Couldn’t undo: ' + ((e && e.message) || e), 'err'); }
     };
-    UI.toast(send ? (r.sent ? 'Sent: the machine copies it during the game (never over a file on the screen).' : 'Send now is saved: the machine gets it with the board’s next list, within minutes.') :
+    UI.toast(send ? (r.sent ? 'Sent: the machine copies it during the game (never over a file on the screen).' : 'Send now is saved: the machine gets it with the display’s next list, within minutes.') :
       'It waits until after the game.', 'ok', 6000, { label: 'Undo', own: true, run: undo });
   },
   heldSend(el) { return Act._held(el, true); },

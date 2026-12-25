@@ -1614,7 +1614,7 @@
     if (sys && !system) { out.msg = 'That playback system isn’t at this game’s venue.'; return out; }
     if (system && !systemCanPlay(system.kind, media.kind)) { out.msg = system.kind + ' can’t play ' + (BYEVENT_KIND_WORDS[media.kind] || 'that') + '.'; return out; }
     var season = media.from.button ? (M.boardButtons || []).filter(function (b) { return b.key === str(media.from.button); })[0] : null;
-    if (season && seasonButtonFits(M, season, G.ev)) { out.ok = true; out.already = true; var sb = M.boardByKey[season.board]; out.msg = out.label + ' already plays at this game all year on ' + (sb ? sb.name : 'its board') + '. Nothing changed.'; return out; }
+    if (season && seasonButtonFits(M, season, G.ev)) { out.ok = true; out.already = true; var sb = M.boardByKey[season.board]; out.msg = out.label + ' already plays at this game all year on ' + (sb ? sb.name : 'its display') + '. Nothing changed.'; return out; }
     var ids = media.ids || byEventIds(src), over = G.items.filter(function (x) { return byEventShares(x.ids, ids); });
     var rowOf = function (k) { return (M.db['Event Files'] || []).filter(function (r) { return str(r['File Key']) === k; })[0]; };
     var fileSet = function (l) { return l.filter(function (i, n, a) { return i.indexOf('deck:') !== 0 && a.indexOf(i) === n; }).sort().join('+'); };
@@ -3100,26 +3100,26 @@
     files = (files || []).filter(function (f) { return f && (str(f.driveId) || str(f.row && f.row['Drive ID'])); });
     if (!board || board.kind !== 'Board' || !files.length) return out;
     out.on = true;
-    var bs = board.size && board.size.w ? board.size : boardSize(board), many = files.length > 1, R = bs ? bs.w / bs.h : 0, where = bs ? 'this ' + boardDims(bs.w, bs.h) + ' board' : 'the board';
+    var bs = board.size && board.size.w ? board.size : boardSize(board), many = files.length > 1, R = bs ? bs.w / bs.h : 0, where = bs ? 'this ' + boardDims(bs.w, bs.h) + ' display' : 'the display';
     files.forEach(function (f, i) {
       var info = picInfo(f.row), who = many ? 'Picture ' + (i + 1) : (str(f.name) || 'The file'), codes = [];
       if (!info) { out.unknown++; out.items.push({ name: str(f.name), codes: ['unknown'] }); return; }
       var video = /^video\//.test(info.mime), pic = /^image\//.test(info.mime);
       if ((video || pic) && !(info.w && info.h)) { out.unknown++; out.items.push({ name: str(f.name), codes: ['unknown'] }); return; }  // bug-check: a picture with no size yet is never "ready"
       if (!video && BOARD_PIC_MIMES.indexOf(info.mime) < 0) {
-        var what = pic ? info.mime.replace(/^image\//, '').replace(/^svg\+xml$/, 'svg').toUpperCase() + ' picture' : /pdf/.test(info.mime) ? 'PDF' : /presentation|slides/.test(info.mime) ? 'slide deck' : 'file the board can’t play';
-        codes.push('type'); out.reasons.push(who + ' is a' + (/^[AEIOU]/.test(what) ? 'n ' : ' ') + what + ': the board reads JPG, PNG, BMP or TIFF pictures' + (/slide deck/.test(what) ? '; Slides to pictures… turns it into them' : '') + '.');
+        var what = pic ? info.mime.replace(/^image\//, '').replace(/^svg\+xml$/, 'svg').toUpperCase() + ' picture' : /pdf/.test(info.mime) ? 'PDF' : /presentation|slides/.test(info.mime) ? 'slide deck' : 'file the display can’t play';
+        codes.push('type'); out.reasons.push(who + ' is a' + (/^[AEIOU]/.test(what) ? 'n ' : ' ') + what + ': the display reads JPG, PNG, BMP or TIFF pictures' + (/slide deck/.test(what) ? '; Slides to pictures… turns it into them' : '') + '.');
       }
       if (bs && info.w && info.h && (pic || video)) {
         var r = info.w / info.h, dims = boardDims(info.w, info.h);
         if (Math.abs(r / R - 1) > BOARD_SHAPE_SLACK) {
           codes.push(r < R ? 'tall' : 'wide');
-          out.reasons.push(r < R ? who + ' is ' + (r < 1 ? 'tall' : 'narrower than the board') + ' (' + dims + '): on ' + where + ' it shows with ' + (r < R * 0.7 ? 'wide ' : '') + 'black sides.'
-            : who + ' is wider than the board (' + dims + '): on ' + where + ' it shows with black bars above and below.');
+          out.reasons.push(r < R ? who + ' is ' + (r < 1 ? 'tall' : 'narrower than the display') + ' (' + dims + '): on ' + where + ' it shows with ' + (r < R * 0.7 ? 'wide ' : '') + 'black sides.'
+            : who + ' is wider than the display (' + dims + '): on ' + where + ' it shows with black bars above and below.');
         }
         var fit = Math.min(bs.w / info.w, bs.h / info.h);
         if (fit * BOARD_SMALL > 1) { codes.push('small'); out.reasons.push(who + ' is small (' + dims + '): on ' + where + ' it’s stretched ' + (Math.round(fit * 10) / 10) + ' times and looks blurry.'); }
-        else if (info.w > bs.w * BOARD_BIG || info.h > bs.h * BOARD_BIG) { codes.push('big'); out.reasons.push(who + ' is very big (' + dims + '): over 3 times ' + where + '; Daktronics asks for the board’s own size.'); }
+        else if (info.w > bs.w * BOARD_BIG || info.h > bs.h * BOARD_BIG) { codes.push('big'); out.reasons.push(who + ' is very big (' + dims + '): over 3 times ' + where + '; Daktronics asks for the display’s own size.'); }
       }
       if (codes.length) out.fix++;
       out.items.push({ name: str(f.name), codes: codes });
@@ -3134,7 +3134,7 @@
     if (!c || !c.on) return { text: '', level: '' };
     if (c.fix) return { text: c.fix + ' to fix', level: 'warn' };
     if (c.unknown) return { text: 'Size not read yet', level: 'muted' };
-    return { text: 'Ready for the board', level: 'ok' };
+    return { text: 'Ready for the display', level: 'ok' };
   }
   /* ---- R-94 part 2a (decisions 3494, 3495): Play as and its seconds, kept in each row's Data under its own key, beside the Broadcast Engine's
    * lineage. Removed by Q-070 (see below); old rows keep the key. */
@@ -3186,8 +3186,8 @@
     });
     return out;
   }
-  /** The zip's name: "Board – Senior Night, Fri Oct 30" (one button: its label first). */
-  function boardZipName(ev, b) { return boardFileSafe((b ? b.label + ' – ' : 'Board – ') + str(ev && ev.name) + (ev && isDate(ev.date) ? ', ' + fmtDate(ev.date) : ''), 120) || 'Board'; }
+  /** The zip's name: "Display – Senior Night, Fri Oct 30" (one button: its label first). */
+  function boardZipName(ev, b) { return boardFileSafe((b ? b.label + ' – ' : 'Display – ') + str(ev && ev.name) + (ev && isDate(ev.date) ? ', ' + fmtDate(ev.date) : ''), 120) || 'Board'; }
   /* ---- R-94 part 2b (decisions 3491, 3492): Fit to the board… and Slides to pictures at the board's size. Apps Script can't resize a picture, so
    * the page draws it on a canvas at the board's exact size (Fit: the whole picture, black sides; Fill: the board covered, the edges cut) and sends
    * back a JPG; the server keeps it in a "For the board" folder beside the original, which is never changed. The rules are here. */
@@ -3217,7 +3217,7 @@
     b.files.forEach(function (f, i) {
       var id = str(f.row && f.row['Drive ID']) || str(f.driveId), info = picInfo(f.row), who = many ? b.label + ' ' + (i + 1) : str(b.label) || str(f.name), mime = info ? info.mime : '';
       if (!id) { out.skipped.push({ name: who, why: 'a link, not a file in Drive' }); return; }
-      if (slideDeckLike(f) || /presentation|slides/.test(mime)) { out.skipped.push({ name: who, why: 'a slide deck: Slides to pictures… makes its pictures at the board’s size' }); return; }
+      if (slideDeckLike(f) || /presentation|slides/.test(mime)) { out.skipped.push({ name: who, why: 'a slide deck: Slides to pictures… makes its pictures at the display’s size' }); return; }
       if (/^video\//.test(mime) || /\.(mp4|mov|m4v|avi|webm)$/i.test(str(f.name))) { out.skipped.push({ name: who, why: 'a video: the app can’t redraw it' }); return; }
       if (mime && !/^image\//.test(mime)) { out.skipped.push({ name: who, why: 'not a picture' }); return; }
       if (info && info.w === out.size.w && info.h === out.size.h && BOARD_PIC_MIMES.indexOf(mime) >= 0) { out.ready++; return; }
@@ -3465,8 +3465,8 @@
     out.skipped = skipped.concat(out.skipped);
     return out;
   }
-  /** The set's zip name: "Board – Volleyball set, Montgomery Center board". */
-  function boardSetZipName(s) { return boardFileSafe('Board – ' + str(s && s.sport) + ' set' + (s && s.board ? ', ' + s.board.name : ''), 120) || 'Board'; }
+  /** The set's zip name: "Display – Volleyball set, Montgomery Center board". */
+  function boardSetZipName(s) { return boardFileSafe('Display – ' + str(s && s.sport) + ' set' + (s && s.board ? ', ' + s.board.name : ''), 120) || 'Board'; }
   /* ---- Q-022: hype videos from the Hype Videos folder onto their laptop buttons. He drops the videos in one Drive folder (Settings › Places ›
    * Boards, per school year); the app reads each name (school, sport, Girls or Boys, "Hype Video"), puts it on the button of that sport's set at
    * that school's board, and never guesses: a name it can't place waits for his pick. Settings it keeps: "Hype Videos Folder: <year>" (the folder),
@@ -3575,7 +3575,7 @@
       if (!ev || ev.boardOnly || ev.old || ev.cancelled || !isDate(ev.date) || !ev.typeRule || !ev.typeRule.opponent) return;
       if (notOurGame({ name: ev.name, away: ev.away, type: ev.type }, M) || schoolBoardOf(M, ev)) return;
       var v = str(ev.venue), vk = norm(v), sport = str(ev.type); if (!vk || !sport) return;
-      var bd = boards[vk] = boards[vk] || { key: '', name: cleanText(v + ' board').slice(0, 60), kind: 'Board', venue: v, school: '', active: true, serves: [], fresh: true,
+      var bd = boards[vk] = boards[vk] || { key: '', name: cleanText(v + ' display').slice(0, 60), kind: 'Board', venue: v, school: '', active: true, serves: [], fresh: true,
         daks: (M.boards || []).filter(function (b) { return b.active !== false && boardKindOf(b.kind) === 'Daktronics Playback' && systemVenues(M, b).indexOf(vk) >= 0; }) };
       if (bd.note === undefined) bd.note = 'new: adds ' + bd.name + (bd.daks.length ? ', played by its ' + joinAnd(bd.daks.map(function (d) { return d.name; })) : '');
       var id = 'g:' + vk + ':' + norm(sport), s = by[id], side = hypeSide(ev.home) || (norm(ev.home) === 'high' ? 'high' : '');
@@ -3731,7 +3731,7 @@
   /** The 15 steps in order: [id, label, who the step waits on]. Paid closes the project. Ids are stored in Steps: never rename one. */
   var HYPE_PROJECT_STEPS = [['contacted', 'Coach contacted', 'You'], ['form', 'Form back', 'Coach'], ['booked', 'Shoot booked', 'Videographer'],
     ['song', 'Song settled', 'Coach'], ['filmed', 'Filmed', 'Videographer'], ['preview', 'Preview sent', 'Videographer'], ['coachok', 'Coach OK', 'Coach'],
-    ['districtok', 'District OK', 'District'], ['final', 'Final file in', 'Videographer'], ['loaded', 'Loaded on the board', 'You'], ['told', 'Coaches told', 'You'],
+    ['districtok', 'District OK', 'District'], ['final', 'Final file in', 'Videographer'], ['loaded', 'Loaded on the display', 'You'], ['told', 'Coaches told', 'You'],
     ['invoice', 'Invoice in', 'Videographer'], ['processed', 'Processed', 'Invoice processor'], ['po', 'PO number', 'Invoice processor'], ['paid', 'Paid', 'Invoice processor']];
   var HYPE_REUSED = 'reused';
   /** "WEHS", "WHS" or the school's own name. */
@@ -4096,13 +4096,13 @@
       to = k.email ? [k.email] : []; need(k.email, 'videographer email'); cc = hypeAddrs(heads.concat(asst, copies)).filter(function (e) { return to.indexOf(e) < 0; });
       body = [k.first + ', here’s what ' + coach + ' and our office asked for:', '', p.notes || '[your Notes for ' + k.first + ']'].join('\n');
     } else if (kind === 'nudge') {
-      body = coach + ', have you had a chance to watch the preview?' + (dueTo ? ' We’d like it on the board by ' + dueTo + ', a week before the first home game.' : '');
+      body = coach + ', have you had a chance to watch the preview?' + (dueTo ? ' We’d like it on the display by ' + dueTo + ', a week before the first home game.' : '');
     } else if (kind === 'nudgedistrict') {
       to = who.april.email ? [who.april.email] : []; cc = []; need(who.april.email, 'district email');
-      body = who.april.first + ', ' + coach + ' is happy with the ' + p.name + ' hype video. Have you had a chance to look at it?' + (dueTo ? ' We’d like it on the board by ' + dueTo + '.' : '');
+      body = who.april.first + ', ' + coach + ' is happy with the ' + p.name + ' hype video. Have you had a chance to look at it?' + (dueTo ? ' We’d like it on the display by ' + dueTo + '.' : '');
     } else if (kind === 'loaded') {
       var ev = p.first && p.first.ev, venue = ev && str(ev.venue);
-      body = [coach + ', your hype video is loaded on the ' + (venue ? venue + ' ' : '') + 'board: press ' + p.name.replace(/^(WEHS|WHS)\s+/, '') + ' Hype Video before the game.', '',
+      body = [coach + ', your hype video is loaded on the ' + (venue ? venue + ' ' : '') + 'display: press ' + p.name.replace(/^(WEHS|WHS)\s+/, '') + ' Hype Video before the game.', '',
         (p.drop && p.drop.logo ? 'You’re welcome to post it on social media. Here’s the version to post, with ' + who.company + '’s credit: ' + hypeFileUrl(p.drop.logo.id)
           : 'You’re welcome to post it on social media. ' + k.first + ' may send a version with ' + who.company + '’s credit.')].join('\n');
     } else if (kind === 'posted') {  // Q-029: the logo version came after he told the coaches
@@ -4355,7 +4355,7 @@
         var it = 'HYPE' + tag + '-' + p.key, x = st(it, day);
         out.push({ id: it + '|' + day, item: it, source: 'hypemail', group: 'prep', title: title, due: day, state: x || (done ? 'auto' : ''), auto: !!autoText, autoText: autoText || '', note: note, go: 'hypeproj:' + p.key, key: p.key, mail: mail, superseded: !!gone });
       };
-      if (!p.drop.final) add('NOLOGO', p.name + ': only the version with the logo came in', 'The boards need the version without it. Trim it yourself, or ask ' + who.kody.first + '.', hypeHas(p.steps, 'final'), 'the version without the logo is in', 'nologo');
+      if (!p.drop.final) add('NOLOGO', p.name + ': only the version with the logo came in', 'The displays need the version without it. Trim it yourself, or ask ' + who.kody.first + '.', hypeHas(p.steps, 'final'), 'the version without the logo is in', 'nologo');
       if (isDate(p.steps.told) && day > p.steps.told) add('POST', p.name + ': send the coaches the version with ' + who.company + '’s credit', 'It came in after you told them ' + fmtDate(p.steps.told, { weekday: false }), false, '', 'posted');
     });
     return out;
@@ -4662,7 +4662,7 @@
   function boardLogoWhere(L) { return L && L.folder ? L.folder : 'the logos folder'; }
   /** The To-do's line for a row: "Rowlett’s logo isn’t in the Montgomery Center folder (code ROW)". */
   function boardLogoTitle(L, r) {
-    var bn = L.board.name.replace(/\s+board$/i, '') || L.board.name, at = L.folder ? L.folder + ' at the ' + bn : 'the ' + bn + ' folder', code = r.code ? 'code ' + r.code : 'no Shorthand code yet';
+    var bn = L.board.name.replace(/\s+(board|display)$/i, '') || L.board.name, at = L.folder ? L.folder + ' at the ' + bn : 'the ' + bn + ' folder', code = r.code ? 'code ' + r.code : 'no Shorthand code yet';
     return r.state === 'new' ? r.name + ' has a new logo for ' + at + ' (' + code + ')' : r.name + '’s logo isn’t in ' + at + ' (' + code + ')';
   }
   /** The To-do (row 4): BOARD_LOGO_DAYS school days before an opponent's next game at a board whose logo isn't in that board's folder. One item
@@ -4677,7 +4677,7 @@
         var item = 'LOGO-' + bk + '-' + r.school.key + '-' + M.year.slice(0, 4), due = schoolDaysBefore(r.next.date, BOARD_LOGO_DAYS, off), st = stateOf ? stateOf(item, due) : '';
         if (r.state === 'in' && !st) st = 'auto';
         out.push({ id: item + '|' + due, item: item, source: 'board', group: 'prep', title: boardLogoTitle(L, r), due: due, state: st, auto: true,
-          autoText: 'you tick it in the logos folder on the board’s Logos part', note: 'First needed ' + fmtDate(r.next.date, { weekday: false }) + ' · ' + r.next.name, go: 'logos:' + bk, key: r.next.key, superseded: r.next.date < today });
+          autoText: 'you tick it in the logos folder on the display’s Logos part', note: 'First needed ' + fmtDate(r.next.date, { weekday: false }) + ' · ' + r.next.name, go: 'logos:' + bk, key: r.next.key, superseded: r.next.date < today });
       });
     });
     return out;
@@ -4717,14 +4717,14 @@
       by.same.length ? by.same.map(function (m) { return m.name + ' ' + m.why + ': give one of them another code.'; }).join(' ') : ''].filter(Boolean);
   }
   /** The zip's name: "Logos – Stadium board, 2026-2027". */
-  function boardLogoZipName(M, L) { if (L && L.all) return boardFileSafe('School logos by Shorthand, ' + str(M && M.year), 120); return boardFileSafe('Logos – ' + (L && L.board ? L.board.name : 'the board') + ', ' + str(M && M.year), 120) || 'Logos'; }
+  function boardLogoZipName(M, L) { if (L && L.all) return boardFileSafe('School logos by Shorthand, ' + str(M && M.year), 120); return boardFileSafe('Logos – ' + (L && L.board ? L.board.name : 'the display') + ', ' + str(M && M.year), 120) || 'Logos'; }
   /** The email for a sport's set: as buttonEmail ({ to, pusher, board, subject, body, missing, sent }), the set's buttons in order and its home
    * games still to come. Sent is this school year's send of this set (Messages › Notes starts with the sport's id). Never a crew name. */
   function boardSetEmail(M, s, o) {
     o = o || {};
     var bd = s.board, all = buttonMailContacts(M), byKey = {};
     all.forEach(function (c) { byKey[c.key] = c; });
-    var pusher = bd && bd.who ? byKey[bd.who] || null : null, to = o.to ? byKey[str(o.to)] || null : pusher, bname = bd ? bd.name : 'the board';
+    var pusher = bd && bd.who ? byKey[bd.who] || null : null, to = o.to ? byKey[str(o.to)] || null : pusher, bname = bd ? bd.name : 'the display';
     var sig = str(M.settings['Hiring Staff Signature']).replace(/\\n/g, '\n') || str(M.settings['Hiring Email From Name']) || str(M.settings['Program Name']) || 'PiRaiders';
     var lines = ['Hello' + (to && to.name ? ' ' + to.name.split(/\s+/)[0] : '') + ',', '', s.sport + '’s set is loaded on the ' + bname + '. This media stays on it all season, for every home game:'];
     // Q-070 (bug-check): a deck in the set is a slideshow, never on a Daktronics button
@@ -4808,7 +4808,7 @@
   function boardWho(M, ev) { return eventContacts(M, ev).filter(function (c) { return !c.sponsor; }); }
   /* ---- R-96 (row 24g): the button email. A reminder to whoever pushes the board's buttons (a coach, the scorekeeper: staff, never a
    * student), once the buttons are loaded: the buttons in order, the board's how-to video, and who sends the graphics. Only on his press. */
-  var BOARD_MAIL_PURPOSE = 'Board buttons', BOARD_MAIL_MAX = 6000;
+  var BOARD_MAIL_PURPOSE = 'Board buttons', BOARD_MAIL_MAX = 6000;  // kept in the Sheet (Messages › Purpose): never reword
   /** Contacts the email can go to: active, not a sponsor's, with an email (People › Contacts never holds a student). */
   function buttonMailContacts(M) { return (M.contacts || []).filter(function (c) { return c.active && !c.sponsor && /@/.test(c.email); }); }
   /** The last send of this event's button email (Messages), or null: { at, to }. */
@@ -4829,18 +4829,18 @@
     var bd = w.board, all = buttonMailContacts(M), byKey = {};
     all.forEach(function (c) { byKey[c.key] = c; });
     var pusher = bd && bd.who ? byKey[bd.who] || null : null, to = o.to ? byKey[str(o.to)] || null : pusher;
-    var when = fmtDate(ev.date) + (isTime(ev.start) ? ', ' + fmtTime(ev.start) : ''), bname = bd ? bd.name : 'the board';
+    var when = fmtDate(ev.date) + (isTime(ev.start) ? ', ' + fmtTime(ev.start) : ''), bname = bd ? bd.name : 'the display';
     var gfx = boardWho(M, ev).map(function (c) { return c.name; }).filter(Boolean);
     var sig = str(M.settings['Hiring Staff Signature']).replace(/\\n/g, '\n') || str(M.settings['Hiring Email From Name']) || str(M.settings['Program Name']) || 'PiRaiders';
     var dak = w.buttons.filter(function (b) { return !b.slideshow; }), group = groupWork(M, ev);  // Q-070: a slideshow is never on a Daktronics button
     var lines = ['Hello' + (to && to.name ? ' ' + to.name.split(/\s+/)[0] : '') + ',', '',
       ev.name + ' is ' + when + (ev.venue ? ' at ' + ev.venue : '') + '. ' + (dak.length || group.length ? 'This media is loaded on the ' + bname + ', in this order:' : 'Its graphics are loaded on the ' + bname + '.')];
     dak.concat(group).forEach(function (b, i) { lines.push((i + 1) + '. ' + b.label); });
-    if (w.season.length) lines.push('', 'Already on the board: ' + w.season.map(function (b) { return b.label; }).join(', ') + '.');
+    if (w.season.length) lines.push('', 'Already on the display: ' + w.season.map(function (b) { return b.label; }).join(', ') + '.');
     if (bd && bd.video) lines.push('', 'How to use the playback system (where the iPad is, charging it, pressing a Daktronics button): ' + bd.video);
     if (gfx.length) lines.push('', 'Graphics from ' + gfx.join(' and ') + '.');
     lines.push('', 'Thank you!', '', sig);
-    var missing = gone ? 'That playback system doesn’t load this game any more.' : !bd ? 'Pick the board first (the Board part of the event).' : w.buttons.length && !dak.length ? 'Nothing on this game goes to the board: a slideshow never goes to Daktronics.' : !w.loaded ? 'Mark the media loaded first.' :
+    var missing = gone ? 'That playback system doesn’t load this game any more.' : !bd ? 'Pick the display first (the Display part of the event).' : w.buttons.length && !dak.length ? 'Nothing on this game goes to the display: a slideshow never goes to Daktronics.' : !w.loaded ? 'Mark the media loaded first.' :
       !to ? (o.to ? 'That contact has no email in People › Contacts.' : 'Pick who plays the ' + bd.name + '’s media (Settings › General › Playback Systems), or pick someone below.') : '';
     return { to: to, pusher: pusher, board: bd, subject: 'Media for ' + ev.name + ', ' + fmtDate(ev.date), body: lines.join('\n'), missing: missing,
       sent: buttonMailSent(M.db, ev.key) };
@@ -5000,7 +5000,7 @@
     if (kind === 'old') return 'Put ' + pl(+o.n || 0, 'older picture') + ' of this deck in the trash';
     if (kind === 'stopped') return 'Stopped after ' + pl(+o.n || 0, 'picture') + ' of ' + (+o.total || 0);
     if (kind === 'button') return 'Turned the media “' + (str(o.label) || 'Slideshow') + '” into a slideshow of ' + pl(+o.n || 0, 'picture');
-    if (kind === 'fit') return 'Copy of picture ' + (+o.i || 0) + ' at ' + (o.size && o.size.w ? boardDims(o.size.w, o.size.h) : 'the board’s size');  // R-94 part 2b (3491)
+    if (kind === 'fit') return 'Copy of picture ' + (+o.i || 0) + ' at ' + (o.size && o.size.w ? boardDims(o.size.w, o.size.h) : 'the display’s size');  // R-94 part 2b (3491)
     if (kind === 'fitbutton') return 'The media “' + (str(o.label) || 'Media') + '” plays the ' + (+o.n === 1 ? 'copy' : (+o.n || 0) + ' copies') + '; the originals didn’t change';
     return '';
   }

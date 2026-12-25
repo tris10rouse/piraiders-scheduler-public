@@ -3,7 +3,7 @@
    * One email to you each week: this week's shifts and every Home notice that needs you, each with a link that
    * opens the app on it. Built here (pure) so the page's Preview and the server's send are the same email.
    * Never a phone, email address or district ID; students by first name + last initial unless you chose full names. */
-  var WEEKLY_PARTS = [['week', 'This week', 1], ['pickups', 'Kit pickups', 1], ['board', 'On the board', 1], ['todo', 'To-do', 1], ['open', 'Open roles', 1], ['decide', 'Need a decision', 1], ['signups', 'Need sign-ups', 1], ['answers', 'Haven’t answered', 1],
+  var WEEKLY_PARTS = [['week', 'This week', 1], ['pickups', 'Kit pickups', 1], ['board', 'On the display', 1], ['todo', 'To-do', 1], ['open', 'Open roles', 1], ['decide', 'Need a decision', 1], ['signups', 'Need sign-ups', 1], ['answers', 'Haven’t answered', 1],
     ['problems', 'Scheduling problems', 1], ['posting', 'Posting', 1], ['trips', 'Field trip forms', 1], ['tasks', 'Prep tasks', 1], ['notices', 'Skill notices', 1],
     ['health', 'Data errors', 1], ['hiring', 'Hiring', 1], ['next', 'Next week', 0], ['fairness', 'Fairness', 0]];
   var WEEKLY_MAX_ITEMS = 8;  // per part; the rest is "and N more", a link to the full list
@@ -152,7 +152,7 @@
     if (P.board) {  // 2.67.0 (R-88, 1873): every event this week with board work, loaded or not
       var onBoard = function (e) { var w = boardWork(M, e), g = groupWork(M, e); return (w.loaded || (!w.buttons.length && g.length > 0)) && g.every(function (b) { return b.onBoard; }); };  // its sport's media too
       var bwk = (M.events || []).concat(M.boardEvents || []).filter(function (e) { return !e.old && (boardWork(M, e).any || groupWork(M, e).length > 0); }).sort(function (a, b) { return (a.startDT || a.date).localeCompare(b.startDT || b.date) || a.key.localeCompare(b.key); }).filter(function (e) { return !e.cancelled && e.date >= wk.from && e.date <= wk.to; });
-      if (bwk.length) add('board', { title: 'On the board this week: ' + bwk.length, sub: plural(bwk.filter(function (e) { return !onBoard(e); }).length, 'event') + ' not loaded yet', place: 'board', items: bwk.map(function (e) {
+      if (bwk.length) add('board', { title: 'On the display this week: ' + bwk.length, sub: plural(bwk.filter(function (e) { return !onBoard(e); }).length, 'event') + ' not loaded yet', place: 'board', items: bwk.map(function (e) {
         var w = boardWork(M, e); return { text: d(e.date) + ' · ' + e.name + (w.board ? ' · ' + w.board.name : '') + ' · ' + (onBoard(e) ? 'loaded' : 'not loaded yet'), place: 'board:' + e.key }; }) });
     }
     if (P.open) { if (A.openShifts) add('open', { title: 'Open roles: ' + A.open, sub: 'across ' + plural(A.openShifts, 'shift'), place: 'open', items: A.openList.map(function (x) { return { text: d(x.shift.date) + ' · ' + x.shift.label + ': ' + x.roles.map(function (k) { return roleName(M, k); }).join(', '), place: 'open:' + x.shift.key }; }) }); else if (!fineT.open) clear.push('Open roles'); }

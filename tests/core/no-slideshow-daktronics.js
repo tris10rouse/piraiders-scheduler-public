@@ -59,11 +59,11 @@ T('Q-070 bug-check: a game whose only media is a slideshow gets no “Email … 
   let M = model(db), ev = M.eventByKey.EV9701;
   assert.deepStrictEqual([C.boardWork(M, ev).loaded, C.boardWork(M, ev).dak], [true, 0]);
   assert.ok(!C.todoItems(M).some(x => x.item === 'BOARDMAIL-EV9701'), 'no email to-do for nothing');
-  assert.equal(C.buttonEmail(M, ev).missing, 'Nothing on this game goes to the board: a slideshow never goes to Daktronics.');
+  assert.equal(C.buttonEmail(M, ev).missing, 'Nothing on this game goes to the display: a slideshow never goes to Daktronics.');
   db['Event Files'].push(E.fileRow('EF7103', 'EV9701', 'Captains.png', { Button: 'Captains', 'On Board': true }));
   M = model(db); ev = M.eventByKey.EV9701;
   assert.ok(C.todoItems(M).some(x => x.item === 'BOARDMAIL-EV9701'), 'a still loaded: the email to-do is back');
-  assert.notEqual(C.buttonEmail(M, ev).missing, 'Nothing on this game goes to the board: a slideshow never goes to Daktronics.');
+  assert.notEqual(C.buttonEmail(M, ev).missing, 'Nothing on this game goes to the display: a slideshow never goes to Daktronics.');
 });
 
 T('Q-070 bug-check: a sport set’s email never lists a slide deck in the set (a slideshow is never on a Daktronics button); its stills and videos stay', () => {

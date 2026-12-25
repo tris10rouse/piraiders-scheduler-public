@@ -90,7 +90,7 @@
     if (opt.board) (M.boardEvents || []).forEach(function (e) {
       if (!inRange(e.date) || e.old || (e.cancelled && !opt.cancelled)) return;
       var w = boardWork(M, e), bs = boardStatus(M, e, w);
-      items.push({ kind: 'board', key: e.key, date: e.date, start: e.startDT || '', end: e.endDT || '', time: e.start || '', type: 'Board', title: e.name,
+      items.push({ kind: 'board', key: e.key, date: e.date, start: e.startDT || '', end: e.endDT || '', time: e.start || '', type: 'Display', title: e.name,
         sub: (w.board ? w.board.name + ' · ' : '') + bs.text, level: bs.level === 'late' ? 'warn' : bs.level, tentative: !!e.tentative, shifts: [] });
     });
     // 2.68.0 (your Change on 1892): a game or crew event with board work keeps one chip, with a small board mark that says where it stands
@@ -98,7 +98,7 @@
     if (opt.board) items.forEach(function (x) {
       if (x.kind !== 'crew' && x.kind !== 'ind') return;
       var e = M.eventByKey[x.key], w = e ? boardWork(M, e) : null; if (!w || !w.any) return;
-      var bs = boardStatus(M, e, w); x.board = { level: bs.level, text: 'Board: ' + bs.text };
+      var bs = boardStatus(M, e, w); x.board = { level: bs.level, text: 'Display: ' + bs.text };
     });
     var order = { hdate: -1, crew: 0, ind: 1, 'int': 2, slot: 3, kit: 4, board: 5 };
     items.sort(function (a, b) { return a.date.localeCompare(b.date) || (a.start || a.date + 'T99').localeCompare(b.start || b.date + 'T99') || order[a.kind] - order[b.kind] || a.key.localeCompare(b.key); });

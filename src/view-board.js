@@ -317,15 +317,15 @@ Object.assign(BOARD, {
    * table or not (a stale tick on a scoreboard with In use unticked leaves a table and still sends the Engine nothing). */
   healthToday(m, L) {
     const all = (L || [m]).map(x => Object.assign({}, x, { name: MACH.name(x) }));
-    const r = C.engineServesNothingRows(App.M, all, App.now()).concat(C.dakServesNothingRows(App.M, all, App.now()))  // Q-107: a Daktronics that serves no scoreboard too
+    const r = C.engineServesNothingRows(App.M, all, App.now()).concat(C.dakServesNothingRows(App.M, all, App.now()))  // a Daktronics with no Venue too
       .filter(x => x.machine === m.id || (x.blocked || []).includes(m.id))[0];
     // Q-107 review: the sub is its own sentence (capital first), so the title ends one: "X gets no files. Its courier…"
     return r ? r.title + (/[.?!]$/.test(r.title) ? ' ' : '. ') + r.sub : '';
   },
-  /** Q-096 review 6: the machines with their Health check cut to the scoreboards in use (Core.boardScoreboardsInUse, the server's feedHealth_ rule). */
+  /** Q-096 review 6: the machines with their Health check cut to the scoreboards in use and the playback systems' own lists (Core.boardHealthRows, the server's feedHealth_ rule). */
   healthInUse(L) {
     if (!L) return L;
-    const use = C.boardScoreboardsInUse(App.M).map(x => x.key);
+    const use = C.boardHealthRows(App.M).map(x => x.key);
     return L.map(m => m.health ? Object.assign({}, m, { health: m.health.filter(h => use.indexOf(h.board) >= 0) }) : m);
   },
   /** Q-096: Health check's line for a machine whose row serves no scoreboard, by the rule Today › Needs you uses (Core.engineServesNothingRows):
@@ -334,12 +334,8 @@ Object.assign(BOARD, {
     // Q-096 review 4: Today's line first, whatever the row's Kind (an Engine heard on a Daktronics row gets "Set the Kind of…" here too)
     const r = BOARD.healthToday(m, L);
     if (r) return r;
-    if (C.boardKindOf(b.kind) === 'NDI Playback Engine') {  // Q-096 review: by the row's Kind, heard from or not
-      return m.engine ? 'It serves no scoreboard: the Engine is still sent games, so there is nothing here to check.'
-        : 'The Engine on it hasn’t been heard from yet. Start the Engine on it so it reports to the app; then this says what it gets.';
-    }
-    return MACH.servesShown() ? 'It serves no scoreboard yet: tick the ones it copies for in Settings › General › Playback Systems › Serves.'
-      : 'It copies only for a scoreboard, and none is in use: add a row of Kind Board in Settings › General › Playback Systems.';
+    return C.boardKindOf(b.kind) === 'NDI Playback Engine' && !m.engine ? 'The Engine on it hasn’t been heard from yet. Start the Engine on it so it reports to the app; then this says what it gets.'
+      : 'Nothing to check on it yet.';
   },
   /** Q-172 step 1: one machine's part of the Health check (last heard, then a row per scoreboard it serves), in the Media
    * Router: in its system's panel (o.bare: no name, the panel already says it) or under Other scoreboards and machines. L: the machines, Health check's cut. */
@@ -352,7 +348,8 @@ Object.assign(BOARD, {
         : tag(h.logos.have + ' of ' + h.logos.of, h.logos.have < h.logos.of ? 'warn' : 'ok');
       const colours = h.colours ? tag(h.colours.got ? 'Copied' : 'Not copied yet', h.colours.got ? 'ok' : 'warn') : '<span class="muted" title="This machine doesn’t take school colours (only the stadium Daktronics PC and the Engine do)">—</span>';
       const k = h.check, n = C.buttonCheckNames(M, h.board, k);
-      const btns = !k ? '<span class="muted">Not checked yet</span>'
+      const own = C.boardLogoList(M.boardByKey[h.board]);  // an Engine's own list: logos and colours, no buttons
+      const btns = own && !k ? '<span class="muted">—</span>' : !k ? '<span class="muted">Not checked yet</span>'
         : (!k.missing && !k.unchecked ? tag('All ' + plural(k.buttons, 'button') + ' there', 'ok')
           : (k.missing ? tag(plural(k.missing, 'button') + ' missing a file', 'warn') : '') +
             (n.names.length ? '<div data-bd-health-names>' + esc(n.names.join(', ')) + '</div>' : '') +
@@ -421,14 +418,15 @@ BOARD.setupPart = function (mid) {
     const s = b.size || {}, box = (k, v, l) => '<input class="inp sm" type="number" min="16" max="20000" step="1" inputmode="numeric" style="width:68px" value="' + esc(v || '') + '" placeholder="' + (k === 'w' ? '1920' : '1080') + '" data-change="bdSize" data-key="' + esc(b.key) + '" data-dim="' + esc(k) + '" data-fid="bd-set-' + esc(b.key) + '-size-' + k + '" aria-label="' + esc(b.name + ' ' + l) + '"' + dis + '>';
     return '<span class="row bd-size" style="gap:4px;flex-wrap:nowrap;align-items:center">' + box('w', s.w, 'width in pixels') + '<span aria-hidden="true">×</span>' + box('h', s.h, 'height in pixels') + '</span>';
   };
+  const sb = boards.some(b => b.kind === 'Board');  // an older setup's scoreboard rows: they alone have a picture size and a logos folder
   const sv = MACH.servesShown();  // Q-096: no scoreboard row, nothing to tick: no Serves column
-  const boardTbl = (boards.length ? CELL.hint() : '') + '<div class="scroll-x" data-bd-boards><table class="tbl"><thead><tr><th>Board</th><th>Kind</th><th>Venue</th><th>School</th><th title="The board’s size in pixels, width × height (its manual or Daktronics says: 1920 × 1080, say). The app checks every graphic against it. Blank: only the file checks.">Picture size</th><th title="The media email goes to them (People › Contacts)">Who pushes it</th><th title="Your video on using this board: where the iPad is, charging it, pressing a Daktronics button">How-to video</th><th title="Where the board’s computer keeps the logos Allsport shows from each school’s code (Media › RTD, say). Blank: “the logos folder”.">Logos folder</th>' + (sv ? '<th title="A playback machine’s boards: its courier copies their files">Serves</th>' : '') + '<th title="A playback machine’s pairing: Pair… shows its code once; then when the app last heard from it and its free space">Machine</th><th>In use</th><th></th></tr></thead><tbody>' +
-    (boards.length ? boards.map(b => '<tr data-bd-board="' + esc(b.key) + '"><td>' + bin(b, 'Name', 180) + '</td><td>' + bsel(b, 'Kind', C.BOARD_KINDS) + '</td><td>' + bsel(b, 'Venue', venues, 'Any venue') + '</td><td>' + bsel(b, 'School', schools, 'Both schools') + '</td><td>' + size(b) + '</td><td>' + who(b) + '</td><td>' + vid(b) + '</td>' +
-      '<td>' + (b.kind !== 'Board' ? '<span class="muted" title="A playback machine shows no logos">—</span>' : cb('<input class="inp sm" style="width:140px" value="' + esc(C.boardLogoFolder(M, b.key)) + '" placeholder="the logos folder" maxlength="80" data-change="bdLogoFolder" data-key="' + esc(b.key) + '" aria-label="' + esc(b.name) + ' logos folder">', 'Logos folder, ' + b.name, 'bd-set-' + b.key + '-logos')) + '</td>' +  // Q-042 (row 10)
+  const boardTbl = (boards.length ? CELL.hint() : '') + '<div class="scroll-x" data-bd-boards><table class="tbl"><thead><tr><th>Board</th><th>Kind</th><th>Venue</th><th>School</th>' + (sb ? '<th title="The board’s size in pixels, width × height (its manual or Daktronics says: 1920 × 1080, say). The app checks every graphic against it. Blank: only the file checks.">Picture size</th>' : '') + '<th title="The media email goes to them (People › Contacts)">Who pushes it</th><th title="Your video on using this board: where the iPad is, charging it, pressing a Daktronics button">How-to video</th>' + (sb ? '<th title="Where the board’s computer keeps the logos Allsport shows from each school’s code (Media › RTD, say). Blank: “the logos folder”.">Logos folder</th>' : '') + '' + (sv ? '<th title="A playback machine’s boards: its courier copies their files">Serves</th>' : '') + '<th title="A playback machine’s pairing: Pair… shows its code once; then when the app last heard from it and its free space">Machine</th><th>In use</th><th></th></tr></thead><tbody>' +
+    (boards.length ? boards.map(b => '<tr data-bd-board="' + esc(b.key) + '"><td>' + bin(b, 'Name', 180) + '</td><td>' + bsel(b, 'Kind', b.kind === 'Board' ? C.BOARD_KINDS : C.MACHINE_KINDS) + '</td><td>' + bsel(b, 'Venue', venues, 'Any venue') + '</td><td>' + bsel(b, 'School', schools, 'Both schools') + '</td>' + (sb ? '<td>' + size(b) + '</td>' : '') + '<td>' + who(b) + '</td><td>' + vid(b) + '</td>' +
+      (sb ? '<td>' + (b.kind !== 'Board' ? '<span class="muted" title="A playback machine shows no logos">—</span>' : cb('<input class="inp sm" style="width:140px" value="' + esc(C.boardLogoFolder(M, b.key)) + '" placeholder="the logos folder" maxlength="80" data-change="bdLogoFolder" data-key="' + esc(b.key) + '" aria-label="' + esc(b.name) + ' logos folder">', 'Logos folder, ' + b.name, 'bd-set-' + b.key + '-logos')) + '</td>' : '') +  // Q-042 (row 10)
       (sv ? '<td>' + MACH.serves(b, dis) + '</td>' : '') + '<td>' + MACH.cell(b, ro) + MACH.players(b, ro) + '</td>' +  // Q-039 (Courier, decision D); Q-096: Serves only with a scoreboard row
       '<td><label class="cbx"><input type="checkbox" data-change="bdSetActive" data-key="' + esc(b.key) + '"' + (b.active ? ' checked' : '') + dis + ' aria-label="' + esc(b.name) + ' in use"></label></td>' +
       '<td>' + (ro ? '' : '<button class="icon-btn sm" data-act="bdDelBoard" data-key="' + esc(b.key) + '" aria-label="Remove ' + esc(b.name) + '"' + (used[b.key] ? ' disabled title="Events or recurring media use it: untick In use instead"' : '') + '>' + icon('minus', 'ico-sm') + '</button>') + '</td></tr>').join('')
-      : '<tr><td colspan="' + (sv ? 12 : 11) + '" class="muted">No boards yet. Add the scoreboard you load graphics on (the stadium’s Daktronics board, say).</td></tr>') + '</tbody></table></div>' + MACH.loose(boards, ro);
+      : '<tr><td colspan="' + (9 + (sb ? 2 : 0) + (sv ? 1 : 0)) + '" class="muted">No playback systems yet. Add each machine you load graphics and videos on (the stadium’s Daktronics, say).</td></tr>') + '</tbody></table></div>' + MACH.loose(boards, ro);
   // R-180 part 2 (3868): a sport's set is added to and changed in the Media Router; here only the buttons no sport's set holds (a Board only
   // event's, a board no sport plays at), so nothing becomes unreachable.
   const BS = C.boardSports(M), inSet = {}; BS.all.forEach(s => s.set.forEach(b => { inSet[b.key] = 1; }));
@@ -454,7 +452,7 @@ BOARD.setupPart = function (mid) {
   const hype = '<div class="row" data-hype-folder data-find="Hype Videos folder" style="gap:8px 16px;flex-wrap:wrap;align-items:flex-start;margin-top:12px"><div style="flex:1 1 260px"><div style="font-weight:600">Hype Videos folder (' + esc(M.year) + ')</div>' +
       '<div class="muted ds-sm">The app reads the hype videos you add here and puts each in its sport’s media. Blank: your media folder’s Hype Videos.' + (hypeNow ? ' ' + esc(hypeNow) + '.' : '') + '</div></div>' +
     '<input class="inp" style="flex:1 1 300px" value="' + esc(hv) + '" placeholder="Paste the Google Drive folder’s link" data-change="hypeFolder" data-fid="hype-folder" aria-label="Hype Videos folder link"' + dis + '></div>';
-  return Views.setup.panel('Playback Systems', 'Scoreboards and playback machines you load graphics and videos on', boardTbl + '<p class="muted ds-2" style="margin:8px 0 0">Picture size is what the board check goes by: every graphic in its media is checked against it (the wrong shape, too small, too big).</p>' + auto + hype, ro ? '' : '<button class="btn sm" data-act="bdNewBoard" data-fid="bd-new-board">' + icon('plus') + 'Add board</button>') +
+  return Views.setup.panel('Playback Systems', 'The machines you load graphics and videos on. Each gets its files by itself once it is paired', boardTbl + (sb ? '<p class="muted ds-2" style="margin:8px 0 0">Picture size is what the board check goes by: every graphic in its media is checked against it (the wrong shape, too small, too big).</p>' : '') + auto + hype, ro ? '' : '<button class="btn sm" data-act="bdNewBoard" data-fid="bd-new-board">' + icon('plus') + 'Add a playback system</button>') +
     (mid || '') + Views.setup.panel('Recurring media', 'Loaded once a school year, played at every event that fits',
       '<div class="row" data-bd-season-link style="gap:8px;flex-wrap:wrap;align-items:center"><span>' + (all.length ? plural(all.length, 'recurring media', 'recurring media') + '. ' : '') + 'Each sport’s set is added to and changed on the sport, in the Media Router, Sort by playback.</span>' +
         '<button class="btn sm" data-act="go" data-tab="e-byevent" data-ui-byev-sort="playback" data-fid="bd-sb-open">Open the Media Router</button></div>' + seasonTbl);
@@ -1025,10 +1023,10 @@ Object.assign(Act, {
   },
   /** A new board: its name (and the venue it's at), and what uses it (then, in the same Undo step). Returns its key, or '' when cancelled. */
   async _bdNewBoard(venue, then, label) {
-    const name = await UI.prompt('New board', 'The board’s name, as you call it (Stadium Daktronics board, say).' + (venue ? ' It goes at ' + venue + '; change that in Settings › General › Playback Systems.' : ''), '', 'Add board');
+    const name = await UI.prompt('New playback system', 'Its name, as you call it (Stadium Daktronics, say).' + (venue ? ' It goes at ' + venue + '.' : '') + ' Its kind starts as Daktronics Playback: change that in Settings › General › Playback Systems.', '', 'Add it');
     if (name === null || name === undefined || !String(name).trim()) return '';
     const k = H.newKey('Boards');
-    Store.commit(label || 'Add board: ' + String(name).trim(), tx => { tx.put('Boards', C.boardRow({ key: k, name, venue: venue || '', now: App.now() })); if (then) then(tx, k); });
+    Store.commit(label || 'Add playback system: ' + String(name).trim(), tx => { tx.put('Boards', C.boardRow({ key: k, name, kind: 'Daktronics Playback', venue: venue || '', now: App.now() })); if (then) then(tx, k); });
     return k;
   },
   bdNewBoard() { Act._bdNewBoard(''); },

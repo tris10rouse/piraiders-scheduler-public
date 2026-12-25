@@ -1741,7 +1741,7 @@
     var out = function (state, words, title) { return { n: n, state: state, words: words, title: title || '', rows: rows }; };
     if (err || !machines) return out('wait', err ? 'Couldn’t read the machines' : 'Checking the machines…', str(err));
     var name = function (k) { var b = M.boardByKey[k]; return b ? b.name : k; }, line = function (r) { return r.machine + ': ' + r.have + ' of ' + plural(r.of, 'logo') + ' copied for ' + r.board; };
-    boardScoreboardsInUse(M).forEach(function (b) { use[b.key] = 1; });
+    boardHealthRows(M).forEach(function (b) { use[b.key] = 1; });
     machines.forEach(function (m) { (m.health || []).forEach(function (h) { if (use[h.board] && h.logos && h.logos.of > 0) rows.push({ machine: name(m.board), board: name(h.board), have: +h.logos.have || 0, of: +h.logos.of }); }); });
     var behind = rows.filter(function (r) { return r.have < r.of; }), who = [];
     behind.forEach(function (r) { if (who.indexOf(r.machine) < 0) who.push(r.machine); });
@@ -1930,7 +1930,7 @@
         if (boardKindOf(b.kind) === ENGINE_SYSTEM_KIND) return;  // bug-check: not a paired Engine installation the plan knows: nothing he can clear here
         out.push(Object.assign(row, { title: 'Set the Kind of ' + name + ' to NDI Playback Engine', sub: 'The Engine runs on it, but ' + at + ' has Kind ' + boardKindOf(b.kind) + ', so the Engine is sent nothing.' }));
       } else if (!m.catalog2) {
-        out.push(Object.assign(row, { title: 'Update the Engine on ' + name, sub: 'Its Engine doesn’t read the app’s new game list yet, and there is no scoreboard to tick under Serves, so the Engine is sent nothing. Press Update now on ' + at + '.' }));
+        out.push(Object.assign(row, { title: 'Update the Engine on ' + name, sub: 'Its Engine doesn’t read the app’s new game list yet, so the Engine is sent nothing. Press Update now on ' + at + '.' }));
       } else {
         // Q-096 review: it reads the new list, but another Engine machine doesn't, so the app still sends the old one: name that machine
         L.forEach(function (x) {
@@ -1958,71 +1958,25 @@
     });
     return out.sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
   }
-  /** Q-107 (his Dec 11 decision, Option A): Today › Needs you: a paired Daktronics Playback row (In use) that serves no scoreboard in use gets
-   * no files, since its courier copies only for the scoreboards it serves (courierDakKeys). One line per row (two machines paired on it: one
-   * line, every one of them in blocked). machines: apiMachines' list. An Engine heard on the row is engineServesNothingRows' line, not this
-   * one. → [{ id, ws, level, machine, board, blocked, title, sub, due, fix (dakScoreboardFixOf's) }], by id. Never in a closed year. */
+  /** Today › Needs you: a paired Daktronics Playback row (In use) with no Venue, and no scoreboard to take one from, gets no media: a game's playback
+   * systems come by venue (eventSystems). One line per row (two machines paired on it: one line, every one of them in blocked). machines:
+   * apiMachines' list. An Engine heard on the row is engineServesNothingRows' line, not this one. → [{ id, ws, level, machine, board, blocked,
+   * title, sub, due }], by id. Never in a closed year. */
   function dakServesNothingRows(M, machines, now) {
     var out = [], rows = {}; if (!M || M.readOnly) return out;
-    var inUse = boardScoreboardsInUse(M).map(function (b) { return b.key; });
     (machines || []).filter(Boolean).forEach(function (m) {
       var b = M.boardByKey ? M.boardByKey[str(m.board)] : null;
-      if (!m.paired || m.engine || !b || boardKindOf(b.kind) !== 'Daktronics Playback' || b.active === false) return;
-      if (boardServes(M, b.key).some(function (k) { return inUse.indexOf(k) >= 0; })) return;
+      if (!m.paired || m.engine || !b || b.active === false || norm(b.venue) || !boardDakList(M, b)) return;
       var r = rows[b.key];
       if (!r) {
-        var fix = dakScoreboardFixOf(M, b.key);
-        r = rows[b.key] = { id: 'dak-serves:' + b.key, ws: 'crew', level: 'bad', machine: str(m.id), board: b.key, blocked: [], due: dayOf(now), fix: fix,
-          title: fix.kind === 'venue' ? 'Pick the Venue of ' + b.name : b.name + ' gets no files',
-          // Q-107 review: the title says what to do; the sub only why (Health check shows both, joined, and has no button)
-          // Q-107 review 2: no Venue is not the only way out (ticking any scoreboard in use fixes it too), so the sub says what a Venue does;
-          // the venue's scoreboard already ticked but not In use says that, never "none is ticked"
-          // Q-107 review 4: Health check shows this sub too and has no button, so it names Today, never "this line"
-          sub: fix.kind === 'venue' ? 'It gets no files: once it has a Venue, Today offers to add its scoreboard.'
-            : fix.kind === 'inuse' ? M.boardByKey[fix.scoreboard].name + ' is ticked under Serves but isn’t In use.'
-            // Q-107 review 3: a scoreboard ticked but not In use (another venue's, or a second one at its venue) never reads "none is ticked"
-            : boardServes(M, b.key).length ? 'Its courier copies only for a scoreboard In use, and none ticked under Serves is In use.'
-            : 'Its courier copies only for a scoreboard, and none is ticked under Serves.' };
+        r = rows[b.key] = { id: 'dak-serves:' + b.key, ws: 'crew', level: 'bad', machine: str(m.id), board: b.key, blocked: [], due: dayOf(now),
+          title: 'Pick the Venue of ' + b.name, sub: 'It gets no media until then: the app sends it what plays at its venue’s games.' };
         out.push(r);
       }
       if (r.blocked.indexOf(str(m.id)) < 0) r.blocked.push(str(m.id));
     });
     out.forEach(function (r) { r.blocked.sort(); });
     return out.sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
-  }
-  /** Q-107: what the button on a Daktronics row's "gets no files" line does. → { kind, board (the Daktronics row), venue (its Venue, as
-   * written), scoreboard (the row to tick), label (the button's words) }. kind: 'venue' (its Venue is blank: Open its row only), 'tick' (a
-   * scoreboard row, Kind Board, at that Venue: the one In use first, else the lowest key), 'inuse' (review 2: that row is already ticked
-   * under Serves, but not In use: put it In use) or 'add' (none: add "<Venue> scoreboard"). */
-  function dakScoreboardFixOf(M, sysKey) {
-    var b = M && M.boardByKey ? M.boardByKey[str(sysKey)] : null, venue = b ? str(b.venue) : '';
-    if (!b || !norm(venue)) return { kind: 'venue', board: b ? b.key : str(sysKey), venue: '', scoreboard: '', label: '' };
-    var at = (M.boards || []).filter(function (x) { return x.kind === 'Board' && norm(x.venue) === norm(venue); })
-      .sort(function (x, y) { return (x.active === false ? 1 : 0) - (y.active === false ? 1 : 0) || (x.key < y.key ? -1 : x.key > y.key ? 1 : 0); })[0];
-    if (at && at.active === false && boardServes(M, b.key).indexOf(at.key) >= 0) return { kind: 'inuse', board: b.key, venue: venue, scoreboard: at.key, label: 'Put ' + at.name + ' In use' };
-    if (at) return { kind: 'tick', board: b.key, venue: venue, scoreboard: at.key, label: 'Tick ' + at.name + ' under Serves' };
-    return { kind: 'add', board: b.key, venue: venue, scoreboard: '', label: 'Add the ' + venue + ' scoreboard and tick it' };
-  }
-  /** Q-107: the button's changes, for one undo step. newKey (the page's next Boards key) names the row it adds. → { label (the undo step's),
-   * toast, put (a new Boards row, or null), patches: [{ key, fields }] }, or null (nothing to do: a Venue to pick, or it already serves a
-   * scoreboard in use). The Daktronics row's Serves keeps what it ticked and adds the scoreboard; a scoreboard not in use gets In use. */
-  function dakScoreboardFix(M, sysKey, newKey, now) {
-    var f = dakScoreboardFixOf(M, sysKey), b = M && M.boardByKey ? M.boardByKey[f.board] : null;
-    if (!b || f.kind === 'venue') return null;
-    var cur = boardServes(M, b.key);
-    if (cur.some(function (k) { var x = M.boardByKey[k]; return !!x && x.active !== false; })) return null;
-    if (f.kind === 'add') {
-      var row = boardRow({ key: newKey, name: f.venue + ' scoreboard', kind: 'Board', venue: f.venue, now: now });
-      return { label: 'Add ' + row.Name + ' and tick it: ' + b.name, toast: row.Name + ' added and ticked under Serves on ' + b.name + '. Save to keep it.', put: row,
-        patches: [{ key: b.key, fields: { Serves: cur.concat([str(newKey)]).join('; ') } }] };
-    }
-    var s = M.boardByKey[f.scoreboard], off = s.active === false;
-    if (f.kind === 'inuse') return { label: 'In use: ' + s.name, toast: s.name + ' put In use, so ' + b.name + ' gets its files. Save to keep it.', put: null,
-      patches: [{ key: s.key, fields: { Active: true } }] };
-    var out = { label: 'Serves ' + s.name + ': ' + b.name, toast: s.name + ' ticked under Serves on ' + b.name + (off ? ' and put In use' : '') + '. Save to keep it.', put: null, patches: [] };
-    if (off) out.patches.push({ key: s.key, fields: { Active: true } });
-    out.patches.push({ key: b.key, fields: { Serves: cur.indexOf(s.key) >= 0 ? cur.join('; ') : boardServesValue(M, b.key, s.key, true) } });
-    return out;
   }
   var COURIER_JOB_WORDS = { hype_videos: 'hype videos', game_night_stills: 'game night stills', logos: 'logos', school_colours: 'school colours' };
   var COURIER_FAIL_WORDS = { SYNC_TIMEOUT: 'Drive for desktop on the machine still hasn’t finished downloading it', CHECKSUM_MISMATCH: 'the copy on the drive didn’t match, so it was thrown away',
@@ -2401,6 +2355,16 @@
   /** The schools a board's colours and logos are for (S-a, P5): our two and this school year's opponents at that board (its sport games, and the
    * events on it or that its season buttons fit). → [school] in a steady order, those with a usable Shorthand only. */
   function courierSchools(M, bd) {
+    if (boardLogoList(bd)) {  // an Engine's own list: ours, its games' opponents, then every other school (the first holder of a Shorthand keeps it)
+      var mine = [], got = {}, codes = {}, put = function (s) { var c = s && str(s.code).toUpperCase(); if (s && !got[s.key] && !codes[c] && courierTeamOk(c)) { got[s.key] = codes[c] = 1; mine.push(s); } };
+      (M.schools || []).forEach(function (s) { if (s.active && schoolIsOurs(M, s.name)) put(s); });
+      (M.events || []).concat(M.boardEvents || []).forEach(function (ev) {
+        if (ev.old || ev.cancelled || !eventSystems(M, ev).some(function (x) { return x.key === bd.key; })) return;
+        var t = eventSchools(M, ev); put(t.home); put(t.away);
+      });
+      (M.schools || []).forEach(function (s) { if (s.active) put(s); });
+      return mine.slice(0, COURIER_LIMITS.schools);
+    }
     var out = [], have = {}, add = function (s) { if (s && !have[s.key]) { have[s.key] = 1; out.push(s); } }, dak = courierDakKeys(M, bd.key);
     (M.schools || []).forEach(function (s) { if (s.active && schoolIsOurs(M, s.name)) add(s); });
     boardLogos(M, bd.key).rows.forEach(function (r) { add(r.school); });
@@ -2412,7 +2376,7 @@
   }
   /** Q-083 (his Dec 4 words): a scoreboard an active NDI Playback Engine row serves: its list carries the logos the playback PC keeps. */
   function courierEngineBoard(M, boardKey) {
-    return (M.boards || []).some(function (b) { return b.active !== false && b.kind === 'NDI Playback Engine' && boardServes(M, b.key).indexOf(str(boardKey)) >= 0; });
+    return (M.boards || []).some(function (b) { return b.active !== false && b.kind === 'NDI Playback Engine' && boardServes(M, b.key).concat(boardEngineOld(M, b)).indexOf(str(boardKey)) >= 0; });
   }
   /** Q-083 (his Dec 4 words: "I want all logos to live on the SPX engines machine"): the schools a board list's logos are for. A scoreboard the
    * Engine serves: every active school with a usable Shorthand, so the playback PC keeps one <Shorthand>.png per school and a game sends codes,
@@ -2494,8 +2458,8 @@
    * kind, name, fileName }], the stills and videos with no button yet; absent when nothing was listed), holds (Q-056: [{ fileKey, version, kind,
    * name, eventKeys }], each listed file the courier holds while one of its games is on; absent when nothing was listed) }. */
   function courierBoardList(M, boardKey, o) {
-    var bd = M.boardByKey && M.boardByKey[boardKey], left = [], versions = {}, nowMs = +o.nowMs, localOf = o.localOf, own1 = boardOwnList(bd);  // own1: a Switcher's or Replay's own list (docs/engine/courier/machine-list.md)
-    if (!bd || (bd.kind !== 'Board' && !own1 && !o.last)) return { list: null, why: 'not a board', left: left, versions: Object.assign({}, o.versions || {}) };
+    var bd = M.boardByKey && M.boardByKey[boardKey], left = [], versions = {}, nowMs = +o.nowMs, localOf = o.localOf, eng = boardLogoList(bd), own1 = eng || boardOwnList(bd);  // eng: an Engine's own list, logos and colours only (its media comes in its catalog); own1: a Switcher's or Replay's own list (docs/engine/courier/machine-list.md)
+    if (!bd || (bd.kind !== 'Board' && !own1 && !boardDakList(M, bd) && !o.last)) return { list: null, why: 'not a board', left: left, versions: Object.assign({}, o.versions || {}) };
     var name = str(bd.name);
     if (!courierNameOk(name)) return { list: null, why: 'the board’s name', left: left, versions: Object.assign({}, o.versions || {}) };
     var today = str(localOf(nowMs)).slice(0, 10), soonDay = addDays(today, COURIER_LIMITS.soon);
@@ -2516,7 +2480,7 @@
     // games' media, as before (dakAny). Only turned-off rows serve it: its own games, by what he dragged (review fix 2); no rule reaches it.
     var dak = courierDakKeys(M, bd.key), dakAny = dak.length > 0 || courierDakAny(M, bd.key), rules = dak.length ? byEventRuleList(M) : [];
     var evs = (M.events || []).concat(M.boardEvents || []).filter(function (ev) {
-      return !ev.old && !ev.cancelled && isDate(ev.date) && ev.date >= today && (own1 ? eventSystems(M, ev).some(function (s) { return s.key === bd.key; }) || courierMachineItems(M, bd.key, ev).length : courierEventHere(M, bd.key, dak, ev) || fitsHere(ev).length);
+      return !ev.old && !ev.cancelled && isDate(ev.date) && ev.date >= today && (own1 ? eventSystems(M, ev).some(function (s) { return s.key === bd.key; }) || !eng && courierMachineItems(M, bd.key, ev).length : courierEventHere(M, bd.key, dak, ev) || fitsHere(ev).length);
     });
     var wins = [], winOf = {}, evOf = {};
     evs.forEach(function (ev) { var w = courierWindow(ev, localOf); if (w) { wins.push(w); evOf[ev.key] = ev; } });
@@ -2560,7 +2524,8 @@
     var ruleCand = {}, clashNamed = {};  // Q-073 part 8: a group rule's media is one entry for every game it reaches, by rule; a name clash named once
     var fileOf = {}; if (own1) (M.db['Event Files'] || []).forEach(function (r) { fileOf[str(r['File Key'])] = byEventRowFile(r); });
     var apart = own1 ? courierApart(M, bd.key) : null;
-    if (own1) wins.forEach(function (w) {
+    if (eng) cand = [];
+    else if (own1) wins.forEach(function (w) {
       var ev = evOf[w.eventKey]; if (ended(ev.key)) return;
       courierMachineItems(M, bd.key, ev).forEach(function (it) {
         it.keys.slice().sort(function (a, b) { return fileOf[a].name.localeCompare(fileOf[b].name, 'en', { numeric: true }) || (a < b ? -1 : 1); }).forEach(function (key, i) {
@@ -2648,7 +2613,7 @@
         drivePath: str(c.meta.path), size: +c.meta.size, md5: str(c.meta.md5), sha256: c.meta.sha256 || null, eventKeys: named(c.eventKeys), sendNow: sendNowOf(c.fileKey, v), _order: c.order });
     });
     // P5 (S2, S11): each school's main logo, a PNG, saved as <Shorthand>.png; the events whose home school or opponent it is.
-    (own1 ? [] : courierLogoSchools(M, bd.key)).forEach(function (s) {  // Q-083: every school's on a board the Engine serves
+    (own1 && !eng ? [] : courierLogoSchools(M, bd.key)).forEach(function (s) {  // Q-083: every school's on a board the Engine serves
       if (!s.logoId) return;
       var m = meta(s.key, s.logoId); if (!m) return;
       if (str(m.mime).toLowerCase() !== 'image/png' || !/\.png$/i.test(str(m.path))) { left.push({ fileKey: s.key, why: 'the logo isn’t a PNG' }); return; }
@@ -2658,7 +2623,7 @@
         drivePath: str(m.path), size: +m.size, md5: str(m.md5), sha256: m.sha256 || null, eventKeys: named(keys), sendNow: sendNowOf(s.key, v), _order: Infinity });
     });
     // S-a: the colours file, written before this list.
-    if (o.colours && !own1) files.push({ fileKey: bd.key + '-COLOURS', version: +o.colours.version, kind: 'data', tags: ['colours'], button: null, suggestedFileName: 'colours.json', teamCode: null,
+    if (o.colours && (!own1 || eng)) files.push({ fileKey: bd.key + '-COLOURS', version: +o.colours.version, kind: 'data', tags: ['colours'], button: null, suggestedFileName: 'colours.json', teamCode: null,
       drivePath: str(o.colours.drivePath), size: +o.colours.size, md5: str(o.colours.md5), sha256: o.colours.sha256 || null, eventKeys: list.windows.map(function (w) { return w.eventKey; }), sendNow: sendNowOf(bd.key + '-COLOURS', +o.colours.version), _order: Infinity });
     // P1: every entry checked before it is written; one that would fail is left out, never the whole list.
     files = files.filter(function (e) {

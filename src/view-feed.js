@@ -393,14 +393,6 @@ Object.assign(Act, {
   bdServes(el) {
     const key = el.dataset.key, b = App.M.boardByKey[key], x = App.M.boardByKey[el.dataset.board]; if (!b || !x) return;
     Store.commit((el.checked ? 'Serves ' : 'Doesn’t serve ') + x.name + ': ' + b.name, tx => tx.patch('Boards', key, { Serves: C.boardServesValue(App.M, key, x.key, el.checked) }));
-  },
-  /** Q-107: Today › Needs you's "<row> gets no files" button: add the venue's scoreboard and tick it under Serves (or tick the one there,
-   * In use too), as one undo step, with Undo on its message (Core.dakScoreboardFix). */
-  dakServesFix(el) {
-    const f = C.dakScoreboardFix(App.M, el.dataset.board, H.newKey('Boards'), App.now());
-    if (!f) { UI.toast('Nothing to tick: it already serves a scoreboard in use.'); return; }
-    if (!Store.commit(f.label, tx => { if (f.put) tx.put('Boards', f.put); f.patches.forEach(p => tx.patch('Boards', p.key, p.fields)); })) return;
-    UI.toast(f.toast, '', 8000, { label: 'Undo', run: () => Store.undoStep() });
   }
 });
 /* Q-055 (Courier decisions M and N): the To-do's courier button items. Make a Daktronics button… shows the new button's name and the file name

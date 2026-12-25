@@ -44,7 +44,7 @@ T('Q-074: a system’s health follows the machine rows: by hand, reading, not pa
   const M2 = model(db);
   assert.deepEqual(C.playbackHealth(M2, M2.boardByKey.BD0011, [m({ board: 'BD0011', engine: true })], NOW), { state: 'bad', line: '1 problem: see Today' }, 'an Engine that serves nothing is Today’s red row');
   const M0 = model(db0());
-  assert.deepEqual(C.playbackHealth(M0, M0.boardByKey.BD0010, [m()], NOW), { state: 'bad', line: '1 problem: see Today' }, 'Q-107: a Daktronics that serves no scoreboard gets no files');
+  assert.deepEqual(C.playbackHealth(M0, M0.boardByKey.BD0010, [m()], NOW), { state: 'ok', line: 'Courier online' }, 'a Daktronics needs no scoreboard');
 });
 
 T('Q-074: the drop card says what a drop would do; a repeat says "Already here · nothing will change"; a slideshow can’t go on Daktronics', () => {

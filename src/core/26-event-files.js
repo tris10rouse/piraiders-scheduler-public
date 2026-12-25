@@ -940,6 +940,15 @@
   function boardDakList(M, b) {
     return !!b && boardKindOf(b.kind) === 'Daktronics Playback' && !boardServes(M, b.key).some(function (k) { return M.boardByKey[k].active !== false; });
   }
+  /** A row that stands for what people look at (its sets, picture size, logos, To load): a Kind Board row, or a Daktronics Playback with a list of its
+   * own, so nobody has to add a display. At a venue that still has a Kind Board row in use, that row stays the one. */
+  function boardIsDisplay(M, b) {
+    if (!b || b.kind === 'Board') return !!b;
+    var v = norm(b.venue);
+    return boardDakList(M, b) && !(v && M.boards.some(function (x) { return x.kind === 'Board' && x.active && norm(x.venue) === v; }));
+  }
+  /** A row whose pictures are checked against a size: a Kind Board row or a Daktronics Playback; never an Engine, a Switcher or a Replay. */
+  function boardTakesSize(b) { return !!b && ['Board', 'Daktronics Playback'].indexOf(b.kind) >= 0; }
   /** The Daktronics rows with a list of their own that an Engine's Serves still names: that key was its scoreboard's before the row became a
    * Daktronics Playback, and an Engine set up then goes on reading it. → [keys]. */
   function boardEngineOld(M, b) {
@@ -2228,9 +2237,10 @@
   /* ---- Q-172 step 2: what a playback system has to load (the Media Router's To load part): each scoreboard's sport sets and its coming games'
    * own media. The ticks are the same ones everywhere (Board Buttons › Loaded For, Event Files › On Board). */
   /** The systems that load a scoreboard: the Daktronics Playbacks that cover it; the NDI Playback Engines only when no Daktronics does; never a
-   * Switcher or Replay. A system covers the scoreboards it Serves; one that serves none covers those at its own Venue (after one that says so). */
+   * Switcher or Replay; a Daktronics Playback with a list of its own loads itself. A system covers the scoreboards it Serves; one that serves none covers those at its own Venue (after one that says so). */
   function playbackLoaders(M, boardKey) {
-    var bd = M && M.boardByKey ? M.boardByKey[str(boardKey)] : null; if (!bd || !bd.active || bd.kind !== 'Board') return [];
+    var bd = M && M.boardByKey ? M.boardByKey[str(boardKey)] : null; if (!bd || !bd.active || !boardIsDisplay(M, bd)) return [];
+    if (bd.kind !== 'Board') return [bd];  // a Daktronics with its own list loads its own
     var pick = function (kind) {
       var on = M.boards.filter(function (b) { return b.active && boardKindOf(b.kind) === kind; });
       var said = on.filter(function (b) { return boardServes(M, b.key).indexOf(bd.key) >= 0; });
@@ -2313,7 +2323,7 @@
   function boardFitPlace(M, ev) {
     var own = ev && ev.boardKey && M && M.boardByKey ? M.boardByKey[ev.boardKey] : null;
     var at = own && !own.active ? schoolBoardOf(M, ev) : null; if (at) return at;  // one no longer in use: where it loads now
-    if (own && own.kind === 'Board') return own;
+    if (boardIsDisplay(M, own)) return own;
     if (own && !boardHasCourier(own)) return null;
     var served = own ? boardServes(M, own.key).map(function (k) { return M.boardByKey[k]; }).filter(function (b) { return b.active; }) : [];
     return served.filter(function (b) { return norm(b.venue) === norm(ev.venue); })[0] || served[0] || schoolBoardOf(M, ev);
@@ -2340,7 +2350,7 @@
   function playbackScoreboards(M, key) {
     var sys = M && M.boardByKey ? M.boardByKey[str(key)] : null; if (!sys || !sys.active || !boardHasCourier(sys)) return [];
     var serves = boardServes(M, sys.key);
-    return M.boards.filter(function (b) { return b.active && b.kind === 'Board' && (serves.indexOf(b.key) >= 0 || playbackLoaders(M, b.key).indexOf(sys) >= 0); });
+    return M.boards.filter(function (b) { return b.active && boardIsDisplay(M, b) && (serves.indexOf(b.key) >= 0 || playbackLoaders(M, b.key).indexOf(sys) >= 0); });
   }
   /** What the Media Router's venues don't reach: { systems (with a courier, at no venue), boards (scoreboards under no system with a courier) }. */
   function playbackApart(M) {
@@ -3093,12 +3103,12 @@
   function boardDims(w, h) { return w + ' × ' + h; }
   /** The board check of one button (3489): files = [{ name, row, driveId, url }] in play order. Returns { on (the check applies: a Board with
    * files), fix (pictures with something to fix), unknown (sizes not read yet), reasons [plain words], items [{ name, codes }] }. A Playback
-   * machine or no board: on false. A board with no Picture Size: only the file type and the playlist's length are checked. */
+   * machine with no size or no board: on false. A board with no Picture Size: only the file type and the playlist's length are checked. */
   function boardCheck(board, files, o) {
     o = o || {};
     var out = { on: false, fix: 0, unknown: 0, reasons: [], items: [] };
     files = (files || []).filter(function (f) { return f && (str(f.driveId) || str(f.row && f.row['Drive ID'])); });
-    if (!board || board.kind !== 'Board' || !files.length) return out;
+    if (!boardTakesSize(board) || (board.kind !== 'Board' && !boardSize(board)) || !files.length) return out;  // a Daktronics is checked once it has a size
     out.on = true;
     var bs = board.size && board.size.w ? board.size : boardSize(board), many = files.length > 1, R = bs ? bs.w / bs.h : 0, where = bs ? 'this ' + boardDims(bs.w, bs.h) + ' display' : 'the display';
     files.forEach(function (f, i) {
@@ -3211,7 +3221,7 @@
    * copy, in play order), ready (pictures already at the board's size), skipped: [{ name, why }] }. A picture already a JPG, PNG, BMP or TIFF at
    * exactly the board's size is left as it is; a video, a slide deck, a link or a file that isn't a picture is left out with why. No size: files []. */
   function boardFitWants(board, b) {
-    var out = { size: board && board.kind === 'Board' ? (board.size && board.size.w ? board.size : boardSize(board)) : null, files: [], ready: 0, skipped: [] };
+    var out = { size: boardTakesSize(board) ? (board.size && board.size.w ? board.size : boardSize(board)) : null, files: [], ready: 0, skipped: [] };
     if (!out.size || !b || !b.files) return out;
     var many = b.files.length > 1;
     b.files.forEach(function (f, i) {
@@ -3519,7 +3529,7 @@
     B = B || boardSports(M);
     var out = [];
     B.all.concat(gyms ? hypeGymSports(M) : []).forEach(function (s) {
-      if (!s.board || s.board.kind !== 'Board') return;
+      if (!s.board || (!s.board.fresh && !boardIsDisplay(M, s.board))) return;
       var g = hypeGender(s.sport), tab = hypeTab(s.sport), side = s.board.fresh ? s.side : hypeBoardSide(s.board);
       var gs = g ? [g] : HYPE_GENDERED_RE.test(norm(tab)) ? ['Girls', 'Boys'] : [''];
       gs.forEach(function (gen) {
@@ -3577,7 +3587,8 @@
       var v = str(ev.venue), vk = norm(v), sport = str(ev.type); if (!vk || !sport) return;
       var bd = boards[vk] = boards[vk] || { key: '', name: cleanText(v + ' display').slice(0, 60), kind: 'Board', venue: v, school: '', active: true, serves: [], fresh: true,
         daks: (M.boards || []).filter(function (b) { return b.active !== false && boardKindOf(b.kind) === 'Daktronics Playback' && systemVenues(M, b).indexOf(vk) >= 0; }) };
-      if (bd.note === undefined) bd.note = 'new: adds ' + bd.name + (bd.daks.length ? ', played by its ' + joinAnd(bd.daks.map(function (d) { return d.name; })) : '');
+      if (!bd.daks.length) return;  // no playback system there: nothing would play it
+      if (bd.note === undefined) bd.note = 'new: adds ' + bd.name + ', played by its ' + joinAnd(bd.daks.map(function (d) { return d.name; }));
       var id = 'g:' + vk + ':' + norm(sport), s = by[id], side = hypeSide(ev.home) || (norm(ev.home) === 'high' ? 'high' : '');
       if (!s) { s = by[id] = { id: id, board: bd, sport: sport, side: side, games: [] }; order.push(s); }
       else if (s.side !== side) s.side = '';
@@ -3599,7 +3610,7 @@
       var w = norm(hypeTab(t.s.sport)); if (!w) return false;
       return (' ' + rd.words + ' ').indexOf(' ' + w + ' ') >= 0 || w.split(' ').every(function (p) { return (' ' + rd.words + ' ').indexOf(' ' + p + ' ') >= 0; });
     });
-    if (!sport.length) return wait('No home game of this sport this year', 'pick another, or leave it out');
+    if (!sport.length) return wait('No home game of this sport at a playback system this year', 'pick another, or leave it out');
     var tab = hypeTab(sport[0].s.sport);
     if (rd.side) {  // a board whose school the app can't tell still takes a video when no board of that school fits
       var at = sport.filter(function (t) { return t.side === rd.side; }), open = sport.filter(function (t) { return !t.side; });
@@ -4671,6 +4682,7 @@
     var out = [], today = dayOf(M.now), off = daysOffSet(M.settings['Hiring Days Off']), seen = {};
     (M.events || []).forEach(function (ev) { var g = boardSportGame(M, ev); if (g) seen[g.board.key] = g.board; });
     Object.keys(seen).sort().forEach(function (bk) {
+      if (seen[bk].kind !== 'Board') return;  // a Daktronics with its own list: its courier copies the logos
       var L = boardLogos(M, bk);
       L.rows.forEach(function (r) {
         if (!r.school || !r.next) return;

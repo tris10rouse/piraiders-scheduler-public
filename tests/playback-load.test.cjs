@@ -214,3 +214,42 @@ test('media put only on a Switcher is still left when the game’s own Switcher 
     events:[game('G1','2026-10-01',{Board:'OLDTRI'})], files:[file('Clip','G1',plays('TRI'))] });
   assert.deepEqual(C.boardMarkAll(M, M.eventByKey.G1), []);
 });
+
+test('a Daktronics with no display row stands for what people look at: To load, picture size, logos, Schools and a set', () => {
+  const picture = { 'Picture Info':C.picInfoValue({ mime:'image/png', w:800, h:600 }) };
+  const boards = [board('DAK','Daktronics Playback',{'Picture Size':'1920x1080'}), board('NDI','NDI Playback Engine'), board('TRI','Switcher')];
+  const M = build({ boards, files:[file('Mine','G1',picture)], sets:[set('Hype',{ 'Board Key':'DAK' })] }), ev = M.eventByKey.G1;
+  assert.deepEqual(M.boards.filter(b => C.boardIsDisplay(M, b)).map(b => b.key), ['DAK'], 'never the Engine or the switcher');
+  assert.equal(C.schoolBoardOf(M, ev).key, 'DAK');
+  assert.deepEqual(keys(C.playbackLoaders(M, 'DAK')), ['DAK']);
+  const L = C.playbackLoad(M, 'DAK');
+  assert.deepEqual(L.map(g => [g.board.key, g.sets.map(s => s.set.map(b => b.key)), g.games.map(x => x.ev.key), g.setOnly]), [['DAK', [['Hype']], ['G1'], 1]]);
+  assert.deepEqual(C.playbackLoad(M, 'NDI'), [], 'the Daktronics loads it');
+  assert.deepEqual(C.playbackLoadMark(M, 'DAK', 'DAK').patches.map(p => p.key).sort(), ['Hype', 'Mine']);
+  const w = C.boardWorkSized(M, ev);
+  assert.equal(w.board.key, 'DAK'); assert.equal(w.fix, 1, 'an 800 × 600 picture is checked against the size');
+  assert.deepEqual(C.boardFitWants(w.board, w.buttons[0]).files.map(f => f.key), ['Mine']);
+  assert.deepEqual(C.eventBoardSize(M.db, M.db.Events[0]), { w:1920, h:1080 });
+  assert.equal(C.boardLogos(M, 'DAK').rows.length, 2, 'both visitors');
+  assert.deepEqual(C.boardLogoTodo(M), [], 'its courier copies the logos, so no To-do asks for each');
+  assert.deepEqual(keys(C.playbackScoreboards(M, 'DAK')), ['DAK']); assert.deepEqual(C.playbackApart(M).boards, []);
+  assert.ok(C.schoolBoards(M).boards.some(g => g.id === 'b:DAK'), 'Library › Schools lists it');
+  const none = build({ boards:[board('DAK','Daktronics Playback')], files:[file('Mine','G1',picture)] });
+  assert.equal(C.boardWorkSized(none, none.eventByKey.G1).fix, 0, 'no size yet: nothing to fix');
+});
+
+test('a venue that still has a display row keeps it, and a Daktronics whose display is unticked takes over', () => {
+  const dak = board('DAK','Daktronics Playback');
+  let M = build({ boards:[board('SB','Board'), dak] });
+  assert.equal(C.boardIsDisplay(M, M.boardByKey.DAK), false); assert.equal(C.schoolBoardOf(M, M.eventByKey.G1).key, 'SB');
+  M = build({ boards:[board('SB','Board',{Active:false}), {...dak, Serves:'SB'}] });
+  assert.equal(C.schoolBoardOf(M, M.eventByKey.G1).key, 'DAK');
+});
+
+test('hype videos go on the Daktronics itself: no display row is added', () => {
+  const M = build({ boards:[board('DAK','Daktronics Playback')] });
+  assert.deepEqual(C.hypeGymSports(M), []);
+  const t = C.hypeTargets(M, null, true); assert.ok(t.length && t.every(x => x.s.board.key === 'DAK'));
+  const p = C.hypePlan(M, [{ item:{ id:'fake-hype', name:'Volleyball Hype.mp4' }, target:t[0] }], '2026-09-17T09:00');
+  assert.deepEqual([p.boards, p.serves, p.puts.map(r => r['Board Key'])], [[], [], ['DAK']]);
+});

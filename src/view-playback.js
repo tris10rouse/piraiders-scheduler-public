@@ -142,7 +142,7 @@ const PBS = {
     const above = App.ui.pbsGame === x.ev.key, bd = sys ? x.work.board : C.boardWork(App.M, x.ev).board, on = sys ? ' data-system="' + esc(sys) + '"' : '';  // no system: the email and the zip go by the scoreboard picked on it
     return PBS.ldRow({ id: x.ev.key, name: x.ev.name, board: x.work.board, fid: 'pbs-ld-' + x.ev.key, left: !x.work.ticked && x.work.left,
       sub: C.fmtDate(x.ev.date) + (x.work.other && x.work.dak ? ' · ' + x.work.other + ' more on other systems' : ''), chip: BOARD.chip(x.status, x.work.fix),
-      zip: bd && bd.kind === 'Board' && x.work.buttons.some(y => y.files.some(f => f.driveId || f.row['Drive ID'])), mail: bd && x.work.dak && x.work.loaded,
+      zip: C.boardTakesSize(bd) && x.work.buttons.some(y => y.files.some(f => f.driveId || f.row['Drive ID'])), mail: bd && x.work.dak && x.work.loaded,
       mark: ' data-sys="' + esc(sys) + '" data-board="' + esc(board.key) + '" data-event="' + esc(x.ev.key) + '"', target: ' data-event="' + esc(x.ev.key) + '"' + on,
       open: above ? '<span class="muted ds-2">Open above</span>' : (x.work.own ? PBS.openBtn(x.ev.key, 'the media') : PBS.addBtn(x.ev)) +
         '<button class="linkish" data-act="' + (x.ev.boardOnly || !sys ? 'pbsGame' : 'openEvent" data-etab="board') + '" data-event="' + esc(x.ev.key) + '" data-fid="pbs-ld-' + esc(x.ev.key) + '-event">Open ›</button>',

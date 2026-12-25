@@ -88,7 +88,7 @@ T('R-94: boardWork gives every button its check and counts the buttons to fix; a
   assert.strictEqual(w.fix, 1, 'one button to fix');
   const sb = M.boardButtons.find(b => b.key === 'BB0001'), sb2 = M.boardButtons.find(b => b.key === 'BB0002');
   assert.strictEqual(C.boardSeasonCheck(M, sb).fix, 1);
-  assert.strictEqual(C.boardSeasonCheck(M, sb2).on, false, 'a playback machine is not checked');
+  assert.strictEqual(C.boardSeasonCheck(M, sb2).on, false, 'a playback system with no picture size is not checked');
   assert.strictEqual(C.boardRow({ key: 'X', name: 'New' })['Picture Size'], '', 'a new board starts with no size');
 });
 

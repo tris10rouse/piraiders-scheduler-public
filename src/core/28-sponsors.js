@@ -1068,12 +1068,12 @@
    * each, here; the view only draws. A game's board is the active scoreboard (Kind Board) at the game's venue; both schools of a game count
    * (your own school is tagged "our school"); a name not on the list counts as one to add (never your own school). */
   var SCHOOL_SHOWS = [['board', 'Display'], ['sport', 'Sport'], ['az', 'A to Z'], ['needs', 'Needs work']];
-  /** The scoreboard a game plays in front of: an active board of Kind Board whose Venue is the game's venue (first by name), or null. */
+  /** The scoreboard a game plays in front of: an active display row (boardIsDisplay) whose Venue is the game's venue (first by name), or null. */
   function schoolBoardOf(M, ev) {
     var own = ev && ev.boardKey && M && M.boardByKey ? M.boardByKey[ev.boardKey] : null;
-    if (own && own.active && own.kind === 'Board') return own;  // the game's own board (Board work on its page) first
+    if (own && own.active && boardIsDisplay(M, own)) return own;  // the game's own board (Board work on its page) first
     var v = norm(ev && ev.venue); if (!v) return null;
-    return ((M && M.boards) || []).filter(function (b) { return b.active && b.kind === 'Board' && b.venue && norm(b.venue) === v; })[0] || null;
+    return ((M && M.boards) || []).filter(function (b) { return b.active && b.venue && norm(b.venue) === v && boardIsDisplay(M, b); })[0] || null;
   }
   /** Q-073 part 1: the playback system a game plays on: the one he picked (Events.Board) wins; a game with none picked takes its venue's
    * (an active board of Kind Board at its venue, as recurring media finds it). With two at one venue the lowest key wins, never the name or
@@ -1095,7 +1095,7 @@
       if (!groups[id]) { groups[id] = { id: id, kind: kind, key: key, name: name, venue: venue || '', chipSet: {}, by: {}, schools: [], places: {} }; order.push(id); }
       return groups[id];
     };
-    ((M && M.boards) || []).forEach(function (b) { if (b.active && b.kind === 'Board' && b.venue) group('b:' + b.key, 'board', b.key, b.name, b.venue); });
+    ((M && M.boards) || []).forEach(function (b) { if (b.active && b.venue && boardIsDisplay(M, b)) group('b:' + b.key, 'board', b.key, b.name, b.venue); });
     var put = function (g, ev, chip, side) {
       if (notATeam(side)) return;
       var s = schoolFor(M, side), mine = schoolIsOurs(M, side, ours) || !!(s && s.also.some(function (a) { return schoolIsOurs(M, a, ours); }));
@@ -1138,7 +1138,7 @@
   }
   function schoolNoBoard(M) {
     var out = { sports: [], sportSet: {}, keys: {}, names: {}, count: 0 }, ours = schoolOursSet(M), has = {}, label = {}, seen = {}, shown = {};
-    if (!((M && M.boards) || []).some(function (b) { return b.active && b.kind === 'Board'; })) return out;
+    if (!((M && M.boards) || []).some(function (b) { return b.active && boardIsDisplay(M, b); })) return out;
     var games = schoolGames(M);
     games.forEach(function (ev) { var t = str(ev.type) || 'Game', n = norm(t); label[n] = label[n] || t; if (schoolBoardOf(M, ev)) has[n] = 1; });
     games.forEach(function (ev) {

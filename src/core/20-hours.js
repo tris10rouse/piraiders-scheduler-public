@@ -718,7 +718,7 @@
     deckUpdates(M).forEach(function (u) {
       if (!u.ev) return;
       var item = 'DECK-' + u.attach + '-' + u.at.replace(/\D/g, ''), due = u.at.slice(0, 10), st = stateOf(item, due);
-      var w = boardWork(M, u.ev), sized = w.board && w.board.kind === 'Board' && boardSize(w.board);
+      var w = boardWork(M, u.ev), sized = boardTakesSize(w.board) && boardSize(w.board);
       out.push({ id: item + '|' + due, item: item, source: 'deck', group: 'prep', title: (u.button || 'Slideshow') + ' deck updated (' + plural(u.n, 'slide') + ', ' + u.m + ' changed)', due: due,
         state: st, auto: false, note: fmtDate(u.ev.date, { weekday: false }) + ' ' + u.ev.name + (sized ? '; the new pictures are 1600 pixels wide: Slides to pictures… makes them at the ' + w.board.name + '’s size' : ''),
         go: 'deckcheck:' + u.ev.key, key: u.ev.key, superseded: u.ev.date < today });

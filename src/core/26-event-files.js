@@ -3186,7 +3186,7 @@
     });
     return out;
   }
-  /** The zip's name: "Board – Senior Night, Fri Oct 30" (one button: its label first). */
+  /** The zip's name: "Display – Senior Night, Fri Oct 30" (one button: its label first). */
   function boardZipName(ev, b) { return boardFileSafe((b ? b.label + ' – ' : 'Display – ') + str(ev && ev.name) + (ev && isDate(ev.date) ? ', ' + fmtDate(ev.date) : ''), 120) || 'Board'; }
   /* ---- R-94 part 2b (decisions 3491, 3492): Fit to the board… and Slides to pictures at the board's size. Apps Script can't resize a picture, so
    * the page draws it on a canvas at the board's exact size (Fit: the whole picture, black sides; Fill: the board covered, the edges cut) and sends
@@ -3465,7 +3465,7 @@
     out.skipped = skipped.concat(out.skipped);
     return out;
   }
-  /** The set's zip name: "Board – Volleyball set, Montgomery Center board". */
+  /** The set's zip name: "Display – Volleyball set, Montgomery Center board". */
   function boardSetZipName(s) { return boardFileSafe('Display – ' + str(s && s.sport) + ' set' + (s && s.board ? ', ' + s.board.name : ''), 120) || 'Board'; }
   /* ---- Q-022: hype videos from the Hype Videos folder onto their laptop buttons. He drops the videos in one Drive folder (Settings › Places ›
    * Boards, per school year); the app reads each name (school, sport, Girls or Boys, "Hype Video"), puts it on the button of that sport's set at
@@ -4662,7 +4662,7 @@
   function boardLogoWhere(L) { return L && L.folder ? L.folder : 'the logos folder'; }
   /** The To-do's line for a row: "Rowlett’s logo isn’t in the Montgomery Center folder (code ROW)". */
   function boardLogoTitle(L, r) {
-    var bn = L.board.name.replace(/\s+board$/i, '') || L.board.name, at = L.folder ? L.folder + ' at the ' + bn : 'the ' + bn + ' folder', code = r.code ? 'code ' + r.code : 'no Shorthand code yet';
+    var bn = L.board.name.replace(/\s+(board|display)$/i, '') || L.board.name, at = L.folder ? L.folder + ' at the ' + bn : 'the ' + bn + ' folder', code = r.code ? 'code ' + r.code : 'no Shorthand code yet';
     return r.state === 'new' ? r.name + ' has a new logo for ' + at + ' (' + code + ')' : r.name + '’s logo isn’t in ' + at + ' (' + code + ')';
   }
   /** The To-do (row 4): BOARD_LOGO_DAYS school days before an opponent's next game at a board whose logo isn't in that board's folder. One item

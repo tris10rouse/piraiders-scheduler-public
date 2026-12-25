@@ -226,7 +226,7 @@ const BOARD = {
     const st = C.libraryStatus(M, ev, 'board'), by = C.boardLoadBy(M, ev), today = M.now.slice(0, 10), all = w.dak;  // Q-070: a slideshow is nothing to load
     const left = ev.cancelled || (C.isDate(ev.date) && ev.date < today) ? '' : !all ? (by && !w.buttons.length ? 'Load by ' + C.fmtDate(by) : '') : (by && !w.loaded ? 'Load by ' + C.fmtDate(by) + ' · ' : '') + (w.loaded ? all : all - w.left) + ' of ' + all + ' loaded';
     const head = '<div class="panel-h bd-head"><span class="lbl">Display</span>' +
-      '<span class="bd-which">' + BOARD.boardPick(ev.boardKey, 'class="sel sm" data-change="bdBoard" data-event="' + esc(ev.key) + '" data-fid="bd-board" aria-label="Playback system"' + dis) + '</span>' +
+      '<span class="bd-which">' + BOARD.boardPick(ev.boardKey, 'class="sel sm" data-change="bdBoard" data-event="' + esc(ev.key) + '" data-fid="bd-board" aria-label="Display"' + dis) + '</span>' +
       (left ? '<span class="bd-left" data-bd-left title="' + esc(by && !w.loaded ? 'The To-do asks you on ' + C.fmtDate(by) + ' (Settings › General › Your to-do)' : '') + '">' + esc(left) + '</span>' : '') +
       (st.level === 'warn' || st.level === 'late' ? tag(st.text, BOARD.tagCls(st.level)) : '') + (w.fix ? '<span data-bd-fix>' + tag(w.fix === 1 ? 'To fix: ' + w.buttons.find(b => b.check.fix).label : plural(w.fix, 'button') + ' to fix', 'warn') + '</span>' : '') + '<span class="grow"></span>' +  // R-94 part 1 (3490)
       BOARD.tools(ev, w) +
@@ -392,7 +392,7 @@ Object.assign(BOARD, {
         '<td>' + tag(st.text, BOARD.tagCls(st.level)) + '</td><td>' + esc(own && by && !w.loaded && e.date >= today ? C.fmtDate(by, { weekday: false }) : '') + '</td><td>' + esc(who) + '</td>' +
         '<td><button class="btn xs" data-act="pbsGame" data-event="' + esc(e.key) + '" data-fid="bd-g-' + esc(e.key) + '-open">Open</button></td></tr>';
     }).join('');
-    return '<div class="scroll-x" data-keep="bdgrid" data-find-scope="board"><table class="tbl bd-grid"><thead><tr><th>Date</th><th>Event</th><th>Sport</th><th>Kind</th><th>Playback system</th><th>Media</th><th title="Loaded on the display">Loaded</th><th>Where it stands</th><th title="The To-do asks this day">Load by</th><th title="Who sends you the graphics">Contact</th><th></th></tr></thead><tbody>' +
+    return '<div class="scroll-x" data-keep="bdgrid" data-find-scope="board"><table class="tbl bd-grid"><thead><tr><th>Date</th><th>Event</th><th>Sport</th><th>Kind</th><th>System</th><th>Media</th><th title="Loaded on the display">Loaded</th><th>Where it stands</th><th title="The To-do asks this day">Load by</th><th title="Who sends you the graphics">Contact</th><th></th></tr></thead><tbody>' +
       (rows || '<tr><td colspan="11" class="muted">No display work yet.</td></tr>') + '</tbody></table></div>';
   }
 });
@@ -406,7 +406,7 @@ BOARD.setupPart = function (mid) {
   // Picture size keeps its two boxes (it saves once both are filled, so the second box has to be there while you type the first).
   const cb = (box, label, fid, w) => CELL.box(box, { label, fid, w });
   const bin = (b, k, w) => cb('<input class="inp sm" style="width:' + w + 'px" value="' + esc(b.row[k] || '') + '" data-change="bdSet" data-key="' + esc(b.key) + '" data-k="' + esc(k) + '" aria-label="' + esc(b.name + ' ' + k) + '">', k + ', ' + b.name, 'bd-set-' + b.key + '-' + k, 0);  // the name shows whole (up to the cap)
-  const bsel = (b, k, opts, blank) => cb('<select class="sel sm" data-change="bdSet" data-key="' + esc(b.key) + '" data-k="' + esc(k) + '" aria-label="' + esc(b.name + ' ' + k) + '">' + (blank !== undefined ? opt('', blank, b.row[k]) : '') + opts.map(o => opt(o, o, k === 'Kind' ? b.kind : b.row[k])).join('') + '</select>', k + ', ' + b.name, 'bd-set-' + b.key + '-' + k);
+  const bsel = (b, k, opts, blank) => cb('<select class="sel sm" data-change="bdSet" data-key="' + esc(b.key) + '" data-k="' + esc(k) + '" aria-label="' + esc(b.name + ' ' + k) + '">' + (blank !== undefined ? opt('', blank, b.row[k]) : '') + opts.map(o => opt(o, k === 'Kind' && o === 'Board' ? 'Display' : o, k === 'Kind' ? b.kind : b.row[k])).join('') + '</select>', k + ', ' + b.name, 'bd-set-' + b.key + '-' + k);
   const venues = (db.Venues || []).map(v => v.Venue).filter(Boolean).sort();
   const pushers = C.buttonMailContacts(M);  // R-96: who pushes its buttons (People › Contacts with an email) and its how-to video
   const who = b => cb('<select class="sel sm" style="min-width:140px" data-change="bdSet" data-key="' + esc(b.key) + '" data-k="Who Pushes It" aria-label="' + esc(b.name) + ' who pushes it">' + opt('', 'Nobody picked', b.who) +

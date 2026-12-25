@@ -207,7 +207,7 @@ Object.assign(HELP_TEXT, {
     ],
     main: 'Print for the display (or for the display or sport you picked) prints half a Letter page for the operators: School, Mascot and Shorthand, A to Z. The dropdown beside it picks one venue’s display (only the schools of the games there), a sport, or Every school. If schools are missing something, a window names the ones left off first.',
     next: 'Take the print to the stadium. A school’s logo is also what Crews › Files › Make matchup pictures uses.',
-    btns: ['Print for the', 'Clean up names with Claude…', 'Show by', 'Board', 'Sport', 'A to Z', 'Needs work', 'Find a school'] },
+    btns: ['Print for the', 'Clean up names with Claude…', 'Show by', 'Display', 'Sport', 'A to Z', 'Needs work', 'Find a school'] },
   'e-sponsors': { title: 'Sponsors', ws: 'Sponsors',
     for: 'Your sponsors and organizations, their ads this school year and the games those ads play on.',
     when: 'When a sponsor signs on or sends a new ad, at the start of each season to bring back returning sponsors, and when the page says ads are missing.',

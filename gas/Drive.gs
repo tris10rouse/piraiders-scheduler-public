@@ -656,7 +656,7 @@ function boardZipWrite_(place, base, items) {
     var o = olds.next();
     try {
       var on = String(o.getName() || '');
-      if (mine[String(o.getId())] || importsTrashed_(o) || !/\.zip$/i.test(on) || on.replace(/ \(part \d+ of \d+\)\.zip$|\.zip$/i, '') !== base) continue;
+      if (mine[String(o.getId())] || importsTrashed_(o) || !/\.zip$/i.test(on) || on.replace(/ \(part \d+ of \d+\)\.zip$|\.zip$/i, '').replace(/^Board – /, 'Display – ') !== base) continue;  // a zip made before the word changed is replaced too
       o.setTrashed(true);
     } catch (e) { /* keep it */ }
   }

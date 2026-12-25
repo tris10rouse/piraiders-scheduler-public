@@ -2367,7 +2367,7 @@
     }
     var out = [], have = {}, add = function (s) { if (s && !have[s.key]) { have[s.key] = 1; out.push(s); } }, dak = courierDakKeys(M, bd.key);
     (M.schools || []).forEach(function (s) { if (s.active && schoolIsOurs(M, s.name)) add(s); });
-    boardLogos(M, bd.key).rows.forEach(function (r) { add(r.school); });
+    if (bd.kind === 'Board') boardLogos(M, bd.key).rows.forEach(function (r) { add(r.school); });  // a Daktronics gets its games' schools below, in an order that stays as games pass
     (M.events || []).concat(M.boardEvents || []).forEach(function (ev) {
       if (ev.old || ev.cancelled || !(courierEventHere(M, bd.key, dak, ev) || seasonButtonsFor(M, ev).some(function (b) { return b.board === bd.key; }))) return;
       var t = eventSchools(M, ev); add(t.home); add(t.away);

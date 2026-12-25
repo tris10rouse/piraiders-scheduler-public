@@ -69,7 +69,7 @@ test('the server writes a TriCaster’s list only once it is paired, and takes r
   const me = r.machines.find(m => m.board === 'BD0012'); assert.deepEqual([me.files.have, me.newButtons], [0, []]); assert.equal(me.upd.product, 'courier');
   const serves = w.gas.feedServesFn_({ id:PC, board:'BD0012' }, src.Boards); assert.deepEqual([clone(serves(PC)), clone(serves('other'))], [['BD0012'], []]);
   const json = () => JSON.parse(Object.values(w.items).find(x => x.name === 'list.json' && /BD0012/.test(w.where(x))).text), b = w.row('Boards', 'BD0012'), first = json(); assert.equal(first.listSequence, 1);
-  w.save({ table:'Boards', key:'BD0012', before:b, after:{ ...b, Kind:'Daktronics Playback' } }); w.gas.feedBoardsRun_(); assert.deepEqual([json().windows, json().files, json().listSequence], [[], [], 2], 'its Kind changed: a last, empty list');
+  w.save({ table:'Boards', key:'BD0012', before:b, after:{ ...b, Kind:'Daktronics Playback', Serves:'BD0001' } }); w.gas.feedBoardsRun_(); assert.deepEqual([json().windows, json().files, json().listSequence], [[], [], 2], 'it reads a scoreboard’s list now: a last, empty list');
   w.gas.feedBoardsRun_(); assert.equal(json().listSequence, 2, 'once');
   assert.equal(w.errors.length, 0, w.errors.join('\n'));
 });
@@ -152,4 +152,61 @@ test('later games’ files are looked at in Drive now and then, never past the t
   assert.deepEqual([look(true).path, asks], ['a.png', 1], 'remembered'); assert.deepEqual([look(false).path, asks], ['a.png', 2], 'a game this week: always looked at');
   known[id].at -= 7 * 3600000; broken = 'Rate limit exceeded'; assert.equal(look(true).path, 'a.png');
   broken = 'File not found: x'; assert.match(look(true).why, /can’t find it/);
+});
+test('an Engine has its own list with every school’s logo and the colours, needing no scoreboard, and no media', () => {
+  const src = sheet([['EF0001', 'EV9701', 'Intro', plays('BD0020')]], { db:db => {
+    db.Boards = db.Boards.filter(b => b['Board Key'] !== 'BD0001').concat({ ...C.boardRow({ key:'BD0020', name:'Stadium NDI', kind:'NDI Playback Engine', venue:'Test Stadium' }) });
+    db.Schools = ['North', 'South', 'Riverbend'].map((n, i) => ({ 'School Key':'SC000' + (i + 1), School:n, Shorthand:'S' + i, 'Logo Drive ID':'LOGO' + i, 'Primary Colour':'#102030', Active:true }));
+  } });
+  const M = C.buildModel(src, { year:YEAR, now:'2026-10-09T10:00' }), withLogo = M.schools.filter(s => s.active && s.logoId).length; assert.ok(withLogo > 1);
+  const r = list(src, 'BD0020', { drive:id => ({ ...drive()(id), path:'Logos/' + id + '.png' }) });
+  assert.deepEqual([...new Set(r.list.files.map(f => f.kind))], ['logo']); assert.equal(r.list.files.length, withLogo); assert.ok(r.list.windows.some(w => w.eventKey === 'EV9701'));
+  assert.equal(Object.keys(C.courierColours(M, 'BD0020').schools).length, M.schools.filter(s => s.active).length);
+  assert.deepEqual(C.boardLists(M, 'BD0020'), ['BD0020']); assert.deepEqual(C.boardHealthRows(M).map(b => b.key), ['BD0010', 'BD0020']);
+  const w = world({ drive:true, seed:db => { ['Boards', 'Board Buttons', 'Events', 'Event Files', 'Schools'].forEach(t => { db[t] = src[t]; }); } });
+  const pi = w.folder('PiRaiders'), ex = w.folder('PiRaiders Broadcast Exchange', pi), to = w.folder('To Engine', ex);
+  to.createFile('feed.json', JSON.stringify({ contractVersion:'piraiders-event-feed/1', feedId:'0f1e2d3c-4b5a-4968-a7b6-c5d4e3f2a1b0', epoch:1 }));
+  [['Event Feed Folder ID', ex.id], [C.DRIVE_MAIN_KEY, pi.id]].forEach(([k, v]) => { const b = w.row('Settings', k) || null; w.save({ table:'Settings', key:k, before:b, after:{ Setting:k, Notes:'', ...b, Value:v } }); });
+  const own = n => Object.values(w.items).find(x => x.name === n && /BD0020/.test(w.where(x)));
+  w.gas.feedBoardsRun_(); assert.equal(own('list.json'), undefined, 'not paired: none');
+  const p = clone(w.gas.apiMachinePair({ board:'BD0020' })); assert.ok(own('list.json') && own('colours.json'), 'there at once, for the Engine’s Setup');
+  assert.ok(JSON.parse(own('list.json').text).files.some(f => f.fileKey === 'BD0020-COLOURS'));
+  assert.deepEqual(p.machines.find(m => m.board === 'BD0020').health.map(h => h.board), ['BD0020']);
+  const b = w.row('Boards', 'BD0020'); w.save({ table:'Boards', key:'BD0020', before:b, after:{ ...b, Kind:'Switcher' } }); w.gas.feedBoardsRun_(); assert.deepEqual(JSON.parse(own('list.json').text).files, [], 'its Kind changed: a TriCaster’s list, no logos');
+  assert.equal(w.errors.length, 0, w.errors.join('\n'));
+});
+test('an Engine beside a scoreboard may read either list, and its health follows the one it says it reads', () => {
+  const src = sheet([], { db:db => { db.Boards.push({ ...C.boardRow({ key:'BD0020', name:'Stadium NDI', kind:'NDI Playback Engine', venue:'Test Stadium' }), Serves:'BD0001' }); } }), M = C.buildModel(src, { year:YEAR, now:'2026-10-09T10:00' });
+  assert.deepEqual(C.boardLists(M, 'BD0020'), ['BD0020', 'BD0001']);
+  assert.deepEqual([null, ['BD0020'], ['BD0001'], ['BD0099']].map(told => C.boardListsRead(M, 'BD0020', told)), [['BD0001'], ['BD0020'], ['BD0001'], ['BD0001']]);
+});
+test('a Daktronics with no scoreboard has its own list: its venue’s media, its buttons, the logos and the colours, and an Engine still set to its key reads it', () => {
+  const src = sheet([['EF0001', 'EV9701', 'Intro'], ['EF0002', 'EV9701', 'Wall', plays('BD0012')]], { db:db => {
+    db.Boards = db.Boards.filter(b => b['Board Key'] !== 'BD0001').concat({ ...C.boardRow({ key:'BD0020', name:'Stadium NDI', kind:'NDI Playback Engine', venue:'Test Stadium' }), Serves:'BD0010' });
+    db.Boards.find(b => b['Board Key'] === 'BD0010').Serves = '';
+    db['Board Buttons'] = [{ 'Button Key':'BB9001', 'Board Key':'BD0010', Label:'Intro', Name:'Intro.png', Active:true }];
+    db.Schools = ['North', 'South', 'Riverbend'].map((n, i) => ({ 'School Key':'SC000' + (i + 1), School:n, Shorthand:'S' + i, 'Logo Drive ID':'LOGO' + i, Active:true }));
+  } });
+  const M = C.buildModel(src, { year:YEAR, now:'2026-10-09T10:00' }), r = list(src, 'BD0010', { drive:id => ({ ...drive()(id), path:'Logos/' + id + '.png' }) });
+  assert.deepEqual(r.list.files.filter(f => f.kind !== 'logo').map(f => [f.fileKey, f.button && f.button.buttonKey, f.eventKeys]), [['EF0001', 'BB9001', ['EV9701']]], 'not what is only on the TriCaster');
+  assert.equal(r.list.files.filter(f => f.kind === 'logo').length, 3, 'an Engine reads it too: every school');
+  assert.deepEqual(C.boardLists(M, 'BD0020'), ['BD0020', 'BD0010']); assert.deepEqual(C.boardListsRead(M, 'BD0020', ['BD0010']), ['BD0010']); assert.deepEqual(C.boardListsRead(M, 'BD0020', null), ['BD0020']);
+  const w = world({ drive:true, seed:db => { ['Boards', 'Board Buttons', 'Events', 'Event Files', 'Schools'].forEach(t => { db[t] = src[t]; }); } });
+  const pi = w.folder('PiRaiders'), ex = w.folder('PiRaiders Broadcast Exchange', pi), to = w.folder('To Engine', ex);
+  to.createFile('feed.json', JSON.stringify({ contractVersion:'piraiders-event-feed/1', feedId:'0f1e2d3c-4b5a-4968-a7b6-c5d4e3f2a1b0', epoch:1 }));
+  [['Event Feed Folder ID', ex.id], [C.DRIVE_MAIN_KEY, pi.id]].forEach(([k, v]) => { const b = w.row('Settings', k) || null; w.save({ table:'Settings', key:k, before:b, after:{ Setting:k, Notes:'', ...b, Value:v } }); });
+  const lists = () => Object.values(w.items).filter(x => x.kind === 'file' && x.name === 'list.json').map(x => w.where(x).split(' › ').pop()).sort(), colours = () => Object.values(w.items).some(x => x.name === 'colours.json' && /BD0010/.test(w.where(x)));
+  w.gas.feedBoardsRun_(); assert.deepEqual(lists(), [], 'nothing paired: none');
+  w.gas.apiMachinePair({ board:'BD0020' }); w.gas.feedBoardsRun_(); assert.deepEqual(lists(), ['BD0010', 'BD0020'], 'the Engine’s, and the one it was set up with'); assert.ok(colours());
+  assert.ok(Object.values(w.items).filter(x => x.name === 'list.json').every(x => JSON.parse(x.text).files.every(f => f.kind === 'logo' || f.kind === 'data')), 'no media until the Daktronics is paired');
+  const b = w.row('Boards', 'BD0020'); w.save({ table:'Boards', key:'BD0020', before:b, after:{ ...b, Serves:'' } }); w.gas.feedBoardsRun_();
+  const json = () => JSON.parse(Object.values(w.items).find(x => x.name === 'list.json' && /BD0010/.test(w.where(x))).text); assert.deepEqual(json().files, [], 'nobody reads it now');
+  const p = clone(w.gas.apiMachinePair({ board:'BD0010' })); assert.ok(json().files.some(f => f.fileKey === 'BD0010-COLOURS'), 'paired: there at once');
+  assert.deepEqual(p.machines.find(m => m.board === 'BD0010').health.map(h => h.board), ['BD0010']);
+  const x = { serves:{ BD0010:['BD0010'], BD0020:['BD0010'] }, engines:{ BD0020:[] }, copied:{}, presses:{}, st:{ boards:{ BD0010:{ fresh:[{ fileKey:'EF0001', version:1, kind:'picture', name:'Intro', fileName:'Intro.png' }],
+    holds:[{ fileKey:'EF0001', version:1, kind:'picture', name:'Intro', eventKeys:['EV9701'] }], windows:[{ eventKey:'EV9701', start:'2026-10-09T19:00:00-05:00', end:'2026-10-09T22:00:00-05:00' }], versions:{ EF0001:{ version:1 } } } } } };
+  const at = Date.parse('2026-10-10T01:00:00Z'), n = f => ['BD0010', 'BD0020'].map(k => f(k).length);
+  assert.deepEqual(n(w.gas.feedNewButtons_(x)), [1, 0], 'no Daktronics button to make on an Engine');
+  assert.deepEqual(n(w.gas.feedHeld_(x, at)), [1, 0], 'an Engine that hasn’t said it reads the list holds nothing'); x.engines.BD0020 = ['BD0010']; assert.deepEqual(n(w.gas.feedHeld_(x, at)), [1, 1]);
+  assert.equal(w.errors.length, 0, w.errors.join('\n'));
 });

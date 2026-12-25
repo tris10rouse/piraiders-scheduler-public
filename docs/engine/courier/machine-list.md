@@ -1,6 +1,6 @@
-# A machine's own list (contract 1.3)
+# A machine's own list (contract 1.4)
 
-**Status: 1.3, agreed (Dec 23, 2026; 1.2 plus O7).** Adds to `board-list.md` 1.0; changes nothing in it, in its schema or in the
+**Status: 1.4 (Dec 24, 2026; 1.3 plus O8).** Adds to `board-list.md` 1.0; changes nothing in it, in its schema or in the
 reports. A 1.0 courier reads such a list as it is.
 
 A TriCaster (Kind Switcher) or a 3Play (Kind Replay) serves no scoreboard, so it can't read a scoreboard's list. It gets
@@ -23,6 +23,14 @@ a list of its own.
   it: `ddr1`, `ddr2`, `gfx1` or `gfx2`. Nothing picked: the default set on that row, which starts as `ddr1` for a video and
   `gfx1` for a picture. A courier that adds media
   to players uses it; with no such tag it uses `ddr1` for a video and `gfx1` for a picture. An older courier ignores it. A 3Play's list has none.
+- **O8. Daktronics and the Engine (1.4).** A playback system needs no scoreboard row. O1, O2 and O5 hold for these rows too:
+  - A Daktronics Playback that serves no scoreboard in use has a list of its own with everything a scoreboard's list has (`board-list.md`): the
+    media that plays on it at its venue's games, its buttons, the logos and the colours file. One that still serves a scoreboard in use reads
+    that scoreboard's list and has none of its own.
+  - An NDI Playback Engine has a list of its own with every active school's logo and the colours file, and no media: its media comes in its
+    catalog. `windows` has the games at its venue.
+  - An Engine set up under a scoreboard key whose row has since become a Daktronics Playback, still named in the Engine's Serves, goes on
+    reading that key: the Scheduler writes that list while the Engine is paired, with every active school's logo. While that Daktronics isn't paired, it has only the logos and the colours.
 
 Before the first real delivery, check on each machine which folder its software reads, which file types it takes, and that
 it is not disturbed while running. Until its folders are picked in Setup, the courier copies nothing.

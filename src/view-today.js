@@ -153,11 +153,9 @@ const NEEDS = {
     const fails = C.courierProblemRows(App.M, named, App.now()).map(r => Object.assign(r, { btn: NEEDS.goTo('Open its row', 'hm-settings', { hmSet: 'playback' }, '[data-machine-id="' + cssv(r.machine) + '"]') }));
     // Q-069: an Engine machine whose row serves no scoreboard (the Engine is sent nothing): open its row to tick them.
     const none = C.engineServesNothingRows(App.M, named, App.now()).map(r => Object.assign(r, { btn: NEEDS.goTo('Open its row', 'hm-settings', { hmSet: 'playback' }, '[data-machine-id="' + cssv(r.machine) + '"]') }));
-    // Q-107 (his Dec 11 decision): a paired Daktronics whose row serves no scoreboard in use gets no files: add the venue's scoreboard and tick it
-    // (or tick the one there), with Undo; Open its row beside it. A row with no Venue: Open its row only.
+    // A paired Daktronics with no Venue gets no media: open its row to pick it.
     const open = r => NEEDS.goTo('Open its row', 'hm-settings', { hmSet: 'playback' }, '[data-machine-id="' + cssv(r.machine) + '"]');
-    const dak = C.dakServesNothingRows(App.M, named, App.now()).map(r => Object.assign(r, r.fix.kind === 'venue' ? { btn: open(r) }
-      : { btn: NEEDS.btn(r.fix.label, 'dakServesFix', { board: r.board, fid: 'dak-serves-fix-' + r.board }), more: [open(r)] }));
+    const dak = C.dakServesNothingRows(App.M, named, App.now()).map(r => Object.assign(r, { btn: open(r) }));
     return { out: silent.concat(none, dak, held, eheld, fails), clear: [] };
   },
   /** Q-053: files the app retired by themselves (several at once, or from an import): one row until he opens the list (core's rule). */

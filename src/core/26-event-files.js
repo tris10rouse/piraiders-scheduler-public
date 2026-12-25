@@ -933,8 +933,34 @@
   function boardIsMachine(b) { return MACHINE_KINDS.indexOf(boardKindOf(b && typeof b === 'object' ? b.kind : b)) >= 0; }
   /** A playback system with no scoreboard (a Switcher or Replay: the TriCaster, the 3Play): its courier reads a list of its own. */
   function boardOwnList(b) { return boardIsMachine(b) && !boardHasCourier(b); }
-  /** The lists a machine's courier reads: the scoreboards its row Serves, or a Switcher's or Replay's own. → [keys]. */
-  function boardLists(M, key) { var b = M && M.boardByKey ? M.boardByKey[str(key)] : null; return b && boardOwnList(b) ? [b.key] : boardServes(M, key); }
+  /** An NDI Playback Engine: it has a list of its own with the school logos and colours (docs/engine/Q-083-logos.md), so they never need a scoreboard row. */
+  function boardLogoList(b) { return !!b && boardKindOf(typeof b === 'object' ? b.kind : b) === 'NDI Playback Engine'; }
+  /** A Daktronics Playback that serves no scoreboard in use: its courier reads a list of its own, as a scoreboard's (its games' media, its buttons,
+   * the logos and colours). One that still serves a scoreboard keeps reading that scoreboard's. */
+  function boardDakList(M, b) {
+    return !!b && boardKindOf(b.kind) === 'Daktronics Playback' && !boardServes(M, b.key).some(function (k) { return M.boardByKey[k].active !== false; });
+  }
+  /** The Daktronics rows with a list of their own that an Engine's Serves still names: that key was its scoreboard's before the row became a
+   * Daktronics Playback, and an Engine set up then goes on reading it. → [keys]. */
+  function boardEngineOld(M, b) {
+    return !b || !boardLogoList(b) ? [] : (b.serves || []).filter(function (k) { var x = M.boardByKey[k]; return !!x && x.active !== false && boardDakList(M, x); });
+  }
+  /** The lists a machine may read: its own (every playback system has one; a Daktronics unless it serves a scoreboard in use), beside those its row
+   * Serves. → [keys]. */
+  function boardLists(M, key) {
+    var b = M && M.boardByKey ? M.boardByKey[str(key)] : null; if (!b || !boardIsMachine(b)) return [];
+    return (boardOwnList(b) || boardLogoList(b) || boardDakList(M, b) ? [b.key] : []).concat(boardServes(M, b.key), boardEngineOld(M, b));
+  }
+  /** The lists one paired machine does read, for its health and Needs you. told: the lists its newest courier heartbeat names (null: none yet).
+   * An Engine reads the ones picked in its Setup; until it says which, the scoreboards in use it serves, else its own. → [keys]. */
+  function boardListsRead(M, key, told) {
+    var all = boardLists(M, key), b = M.boardByKey[str(key)]; if (!boardLogoList(b)) return all;
+    var said = all.filter(function (k) { return (told || []).indexOf(k) >= 0; }); if (said.length) return said;
+    var use = boardScoreboardsInUse(M).map(function (x) { return x.key; }), shown = all.filter(function (k) { return use.indexOf(k) >= 0; });
+    return shown.length ? shown : [b.key];
+  }
+  /** The rows whose list a Health check shows: the scoreboards in use, and the Engines and Daktronics in use with a list of their own. → [boards]. */
+  function boardHealthRows(M) { return boardScoreboardsInUse(M).concat((M.boards || []).filter(function (b) { return b.active !== false && (boardLogoList(b) || boardDakList(M, b)); })); }
   /** Q-073 part 3: a playback system that plays by default and ticks the scoreboards it serves. */
   function boardHasCourier(b) { return COURIER_KINDS.indexOf(boardKindOf(b && typeof b === 'object' ? b.kind : b)) >= 0; }
   /** Q-073 part 3: an old Playback machine row's new kind: NDI Playback Engine when its paired machine runs the Engine (engineRows: those
@@ -1249,7 +1275,8 @@
     if (!isFootball(ev)) return keys;
     var on = eventPlaysOn(M, ev), place = norm(eventPlace(M, ev).venue);
     // only a Daktronics whose courier reads a list for this game (its Serves): never off the engine onto nothing
-    if (!keys.some(function (s) { return boardKindOf(s.kind) === 'Daktronics Playback' && !!courierDakList(M, s.key, on, place); })) return keys;
+    // One with a list of its own doesn't count: whether it is paired isn't known here, so its pictures play on both.
+    if (!keys.some(function (s) { return boardKindOf(s.kind) === 'Daktronics Playback' && ['', s.key].indexOf(courierDakList(M, s.key, on, place)) < 0; })) return keys;
     return keys.filter(function (s) {
       if (boardKindOf(s.kind) !== 'NDI Playback Engine' || str(ev.boardKey) === s.key || files.some(function (f) { return !!mediaOutputsKept(f.row && f.row.Data)[s.key]; })) return true;
       return (M.boards || []).some(function (b) { return b.active && b.kind === 'Board' && (b.key === on || norm(b.venue) === place) && playbackLoaders(M, b.key).indexOf(s) >= 0; });
@@ -1907,9 +1934,10 @@
   }
   /* Q-073 part 8 (moved here in review fix 2 of #8, unchanged): which courier list a Daktronics system reads for a game, and the game's own
    * media on it. In the page as well as on the server, because the Board line (boardRuleGets) asks them as the courier list does. */
-  /** Q-073 part 8: the Daktronics Playback systems (active) whose Serves tick this scoreboard: the machines that read its courier list. → [keys]. */
+  /** Q-073 part 8: the Daktronics Playback systems (active) whose Serves tick this scoreboard: the machines that read its courier list; for a
+   * Daktronics with a list of its own, itself. → [keys]. */
   function courierDakKeys(M, boardKey) {
-    return (M.boards || []).filter(function (b) { return b.active !== false && boardKindOf(b.kind) === 'Daktronics Playback' && boardServes(M, b.key).indexOf(str(boardKey)) >= 0; })
+    return (M.boards || []).filter(function (b) { return b.active !== false && boardKindOf(b.kind) === 'Daktronics Playback' && (b.key === str(boardKey) ? boardDakList(M, b) : boardServes(M, b.key).indexOf(str(boardKey)) >= 0); })
       .map(function (b) { return b.key; });
   }
   /** Q-073 part 8 (review fix 2): any Daktronics Playback row, on or off, ticks this scoreboard in its Serves. Turning the only one off must not
@@ -1920,7 +1948,7 @@
   }
   /** Q-073 part 8: the one list a Daktronics system at a game reads that game's media from: the game's own scoreboard when the
    * system serves it, else the lowest-keyed active scoreboard at the game's place that it serves, else (review fix 3) the lowest-keyed one
-   * with no Venue, else the lowest-keyed one it serves at all ('' only when it serves no active scoreboard: it reads no list). The system is at
+   * with no Venue, else the lowest-keyed one it serves at all, else its own (it serves no active scoreboard). The system is at
    * the game's place (eventSystems), so a scoreboard it serves with no Venue, or elsewhere, is still a list its courier reads: media that plays
    * on it is never lost without a `left` entry. One list per system per game, so a system serving two scoreboards never gets a game twice
    * (bug-check), and each Daktronics at a venue gets what plays on it. */
@@ -1928,7 +1956,7 @@
     var act = function (k) { var b = M.boardByKey ? M.boardByKey[k] : null; return !!b && b.active !== false; }, served = boardServes(M, sysKey).filter(act).sort();
     if (on && served.indexOf(on) >= 0) return on;
     var at = function (v) { return served.filter(function (k) { return norm(M.boardByKey[k].venue) === v; })[0]; };
-    return at(place) || at('') || served[0] || '';
+    return at(place) || at('') || served[0] || (act(sysKey) ? str(sysKey) : '');
   }
   /** Q-073 part 8 (review fix): the game's Daktronics systems that read this scoreboard's list for it (dak: courierDakKeys' for this board). → [keys]. */
   function courierDakHere(M, boardKey, dak, ev) {

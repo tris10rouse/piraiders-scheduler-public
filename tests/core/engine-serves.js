@@ -36,9 +36,9 @@ T('Q-096: the line stays exactly where it is true: an Engine on the old game lis
   assert.deepEqual(nv.map(r => r.title), ['Pick the Venue of Stadium NDI']); assert.match(nv[0].sub, /no Venue/);
 });
 
-T('Q-096: a Daktronics copies only for the scoreboards it serves: with no scoreboard row it reads no list (so Health check asks for one; Today’s Engine line never names it)', () => {
+T('a Daktronics with no scoreboard row has a list of its own; Today’s Engine line never names it', () => {
   const M = model(hisDb());
-  assert.equal(C.courierBoardList(M, 'BD0010', { localOf, nowMs: Date.parse('2026-10-09T15:00:00Z'), listSequence: 1, drive: () => ({ why: 'x' }), versions: {} }).list, null);
+  assert.equal(C.courierBoardList(M, 'BD0010', { localOf, nowMs: Date.parse('2026-10-09T15:00:00Z'), listSequence: 1, drive: () => ({ why: 'x' }), versions: {} }).list.boardKey, 'BD0010');
   assert.deepEqual(C.engineServesNothingRows(M, [{ id: DAK, board: 'BD0010', engine: false, paired: { keyId: 'k1' } }], NOW), []);
 });
 

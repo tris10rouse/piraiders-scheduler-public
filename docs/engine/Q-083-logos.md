@@ -30,6 +30,11 @@ two schools by team code) is part of the graphics contract, Q-080.
 - **The codes:** a logo is saved as the school's Shorthand in capitals; the same codes are what a game's values will name (Q-080).
 - **A shared Shorthand:** a school added only for the Engine never takes a code one of our two or this year's opponents there already has, so it can't knock their logo out; two such added schools sharing one code are both left out (L10, `courierSeveral`). Library › Schools already names a shared code.
 
+## No scoreboard row needed (Dec 24, 2026)
+
+Every paired NDI Playback Engine row has a list of its own, `To Boards/<its Board Key>/list.json`, with every active school's logo and the
+colours file (`courier/machine-list.md`, O8). The PC picks it by the row's name in Setup.
+
 ## Still to do (moved to Q-080)
 
 Before a game, for a game with a graphic lined up: a school whose logo the playback PC has not reported is named on the event and in the

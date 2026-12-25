@@ -902,8 +902,8 @@ function apiMachinePair(p) {
     feedSet_(FEED_KEYS_, keys);
     feedSet_(FEED_PCS_, { list: pcs.filter(function (q) { return String(q.board || '') !== key; }).concat([{ id: id, email: email, leafId: leaf.getId(), at: at, made: made, board: key, same: same, mode: 'B', keyN: 1 }]) });
   });
-  // a Switcher's or Replay's own list is there before its courier's Setup looks for it (the feed off or busy: the next timed run writes it)
-  if (Core.boardOwnList(row.Kind)) try { feedBoardsRun_(0, key); } catch (e) { console.warn('Its first list waits for the next run: ' + e.message); }
+  // a playback system's own list is there before its courier's Setup looks for it (the feed off or busy: the next timed run writes it)
+  try { feedBoardsRun_(0, key); } catch (e) { console.warn('Its first list waits for the next run: ' + e.message); }
   return { secret: s.text, keyId: 'k1', id: id, made: made, folder: FEED_FROM_ + ' › ' + id, url: leaf.getUrl(), email: email, same: same, kept: false, machines: machinesStatus_(S, F) };
 }
 function feedFromFolder_(F) {
@@ -990,7 +990,7 @@ function machinesStatus_(S, F) {
 /** Q-057 (decision J): Library › Board › Health check for one machine (Core.courierHealth): per board it serves, logos n of n, colours where
  * it takes them, its last button check (keys and counts only). A state that can't be read gives the checks alone, never an error. */
 function feedHealth_(x, m, status) {
-  // Q-096 review 6: only the scoreboards in use (Core.boardScoreboardsInUse, the page's and Today's rule): a stale tick on a row with In use unticked isn't shown
+  // Q-096 review 6: only the scoreboards in use and the playback systems' own lists (Core.boardHealthRows, the page's rule): a stale tick on a row with In use unticked isn't shown
   var boards = x ? (x.serves[String(m.board || '')] || []).filter(function (k) { return !x.use || x.use.indexOf(k) >= 0; }) : [];
   return Core.courierHealth(m.id, boards, x ? x.st : null, x ? x.copied : {}, status);
 }
@@ -998,10 +998,12 @@ function feedHealth_(x, m, status) {
  * and Wait until after presses. A read that fails gives null (then nothing to show, never an error). */
 function feedServed_(F, rows) {
   try {
-    var st = feedBoardsStateRead_(F.exchange), serves = {}, B = dbRead_(['Boards']);
-    (B.Boards || []).forEach(function (r) { var k = String(r['Board Key']); serves[k] = Core.boardOwnList(r.Kind) ? [k] : Core.boardHasCourier(r.Kind) ? String(r.Serves || '').split(/\s*;\s*/).filter(Boolean) : []; });
-    var use = Core.boardScoreboardsInUse({ boards: Core.boardList(B) }).map(function (b) { return b.key; });  // Q-096 review 6: Health check's scoreboards
-    return { st: st, copied: Core.courierCopied(rows, st), serves: serves, use: use, presses: feedGet_(FEED_P_HOLDS_) || {} };
+    var st = feedBoardsStateRead_(F.exchange), serves = {}, engines = {}, B = dbRead_(['Boards']), M = { boards: Core.boardList(B), boardByKey: {} }, told = {}, couriers = Core.engineCourierStatus(rows).couriers;
+    M.boards.forEach(function (b) { M.boardByKey[b.key] = b; });
+    feedPcs_().forEach(function (q) { var c = couriers[String(q.id)]; if (c && q.board) told[String(q.board)] = Object.keys(c.boards); });
+    M.boards.forEach(function (b) { serves[b.key] = Core.boardListsRead(M, b.key, told[b.key]); if (Core.boardLogoList(b)) engines[b.key] = told[b.key] || []; });
+    var use = Core.boardHealthRows(M).map(function (b) { return b.key; });  // Q-096 review 6: Health check's scoreboards, and the playback systems' own lists
+    return { st: st, copied: Core.courierCopied(rows, st), serves: serves, engines: engines, use: use, presses: feedGet_(FEED_P_HOLDS_) || {} };
   } catch (e) { return null; }
 }
 /** Q-055 (decision N): per Playback machine row, the stills and videos its boards' last lists carry with no Daktronics button yet: { board,
@@ -1010,7 +1012,7 @@ function feedNewButtons_(x) {
   if (!x) return function () { return []; };
   var st = x.st, copied = x.copied, serves = x.serves;
   return function (machine) {
-    var out = [];
+    var out = []; if (x.engines[String(machine || '')]) return out;  // an Engine has no Daktronics buttons to make
     (serves[String(machine || '')] || []).forEach(function (bk) {
       var b = st.boards[bk]; if (!b || b.off) return;
       (b.fresh || []).forEach(function (x) { var c = copied[bk] && copied[bk][x.fileKey]; out.push({ board: bk, fileKey: String(x.fileKey), version: +x.version || 0, kind: String(x.kind), name: String(x.name), fileName: String(x.fileName), copied: !!(c && c.got >= (+x.version || 0)) }); });
@@ -1023,8 +1025,9 @@ function feedNewButtons_(x) {
 function feedHeld_(x, nowMs) {
   if (!x) return function () { return []; };
   return function (machine) {
-    var out = [];
+    var out = [], told = x.engines[String(machine || '')];  // an Engine holds files only of the lists it says it reads
     (x.serves[String(machine || '')] || []).forEach(function (bk) {
+      if (told && told.indexOf(bk) < 0) return;
       Core.courierHeld(x.st.boards[bk], x.copied[bk] || {}, x.presses[bk] || {}, nowMs).forEach(function (h) { out.push(Object.assign({ board: bk }, h)); });
     });
     return out;
@@ -1296,9 +1299,12 @@ function feedBoardsRun_(nowMs, only) {
     st.hypeOutside = feedBoardsHypeOutside_(S, year, rootId);
     var presses = feedGet_(FEED_P_HOLDS_) || {}, stale = [];
     var keys = feedKeys_(), pairedOn = {}; feedPcs_().forEach(function (q) { if (q.board && keys[q.id]) pairedOn[String(q.board)] = 1; });
-    M.boards.filter(function (bd) { return bd.kind === 'Board' || (Core.boardIsMachine(bd) && (pairedOn[bd.key] && Core.boardOwnList(bd) || (st.boards[bd.key] || {}).seq)); }).forEach(function (bd) {  // a Switcher's or Replay's own list: only once it is paired
+    // A playback system's own list: only once it is paired, or while a paired Engine still reads it under its scoreboard's old key.
+    var oldFor = {}; M.boards.forEach(function (b) { if (pairedOn[b.key]) Core.boardEngineOld(M, b).forEach(function (k) { oldFor[k] = 1; }); });
+    var ownList = function (bd) { return pairedOn[bd.key] ? Core.boardLists(M, bd.key).indexOf(bd.key) >= 0 : !!oldFor[bd.key]; };
+    M.boards.filter(function (bd) { return bd.kind === 'Board' || (Core.boardIsMachine(bd) && (ownList(bd) || (st.boards[bd.key] || {}).seq)); }).forEach(function (bd) {  
       if (only && bd.key !== only) return;
-      var b = st.boards[bd.key] || {}, last = bd.kind !== 'Board' && !(Core.boardOwnList(bd) && pairedOn[bd.key]);  // last: its Kind changed since, so its own list ends empty
+      var b = st.boards[bd.key] || {}, last = bd.kind !== 'Board' && !ownList(bd);  // last: it has no list of its own any more (its Kind changed, or it serves a scoreboard), so it ends empty
       if (last && b.off) return;
       if (!bd.active && (b.off || !b.seq)) return;  // S-h: a board turned off gets its last list once (only if it ever had one)
       feedRenew_(run); out.boards++;
@@ -1314,12 +1320,12 @@ function feedBoardsRun_(nowMs, only) {
       if (b.colours) seenC.push({ version: +b.colours.version, md5: b.colours.md5 });
       seenC.forEach(function (x) { if (x.md5 === cmd5 && +x.version > cver) cver = +x.version; });
       if (!cver) cver = seenC.reduce(function (m, x) { return Math.max(m, +x.version || 0); }, 0) + 1;
-      var cpath = feedBoardsPath_(dir, rootId, {}), colours = Core.boardIsMachine(bd) || cpath.why || Core.courierColoursShape(cdoc) ? null :
+      var cpath = feedBoardsPath_(dir, rootId, {}), colours = last || Core.boardOwnList(bd) || cpath.why || Core.courierColoursShape(cdoc) ? null :
         { size: cbytes.length, md5: cmd5, sha256: Core.engineSha256(cbytes), version: cver, drivePath: cpath.path + '/' + 'colours.json' };
       // Q-056 (decision G): his Send now presses ride on the version he pressed them for, until that game ends (courierBoardList checks both).
       var mine = presses[bd.key] || {}, sends = {};
       Object.keys(mine).forEach(function (k) { if (mine[k] && mine[k].send === true) sends[k] = mine[k]; });
-      var r = Core.courierBoardList(M, bd.key, { localOf: feedLocalOf_, nowMs: nowMs, listSequence: 1, drive: drive, colours: colours, versions: b.versions || {}, journal: journal, sendNow: sends, last: last });
+      var r = Core.courierBoardList(M, bd.key, { localOf: feedLocalOf_, nowMs: nowMs, listSequence: 1, drive: drive, colours: colours, versions: b.versions || {}, journal: journal, sendNow: sends, last: last, logosOnly: !pairedOn[bd.key] });
       if (!r.list) { b.why = r.why; st.boards[bd.key] = b; return; }
       var kept = Core.courierHoldKeep(mine, r.versions, nowMs);
       Object.keys(mine).forEach(function (k) { if (!kept[k]) stale.push([bd.key, k, mine[k] && mine[k].at]); });  // a newer version or the game's end clears it

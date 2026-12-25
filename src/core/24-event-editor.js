@@ -555,7 +555,7 @@
     var bneed = !!bst && (bst.level === 'late' || (bst.level === 'warn' && !!by && by <= soon));
     var reload = w.buttons.filter(function (b) { return b.updated; }).length;  // R-158 part 1 (3076): a button to reload needs you too
     if (reload && !bneed && !ev.cancelled) { bneed = true; bst = { text: reload + ' to reload' }; }
-    var board = tab('board', 'Board and media', w.buttons.length || '', bneed, bneed ? bst.text : '');  // R-158 part 1 (3081): was Board
+    var board = tab('board', 'Display and media', w.buttons.length || '', bneed, bneed ? bst.text : '');  // R-158 part 1 (3081): was Board
     var tasks = prepFor(M, ev.key).filter(function (t) { return !bool(t.Done); });
     var late = tasks.filter(function (t) { return isDate(t['Due Date']) && t['Due Date'] < today; }).length, due = tasks.filter(function (t) { return isDate(t['Due Date']) && t['Due Date'] >= today && t['Due Date'] <= soon && !(prepShowFrom(M, ev, t) > today); }).length;  // 2.99.0 (R-130 part 2): not before its Show from day
     var g = ev.independent ? null : invGearCheck(M, ev.key), gear = g && g.ended && g.total && addDays(dayOf(g.end), 14) >= today ? g.total - g.done : 0;  // the Gear check panel's own window

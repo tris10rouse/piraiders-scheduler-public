@@ -621,12 +621,12 @@ function apiBoardZip(p) {
   list.files.forEach(function (x) {
     var f; try { f = DriveApp.getFileById(x.driveId); } catch (e) { skipped.push({ name: x.name, why: 'can’t be opened (deleted, or no longer shared with you)' }); return; }
     if (importsTrashed_(f)) { skipped.push({ name: x.name, why: 'in Drive’s trash' }); return; }
-    if (/^application\/vnd\.google-apps\./.test(String(f.getMimeType() || ''))) { skipped.push({ name: x.name, why: 'a Google file (Docs, Sheets or Slides): the board needs a picture or a video' }); return; }  // bug-check: getBlob would turn it into a PDF
+    if (/^application\/vnd\.google-apps\./.test(String(f.getMimeType() || ''))) { skipped.push({ name: x.name, why: 'a Google file (Docs, Sheets or Slides): the display needs a picture or a video' }); return; }  // bug-check: getBlob would turn it into a PDF
     var n = Number(f.getSize()) || 0;
     if (n > BOARD_ZIP_MAX_) { var u = ''; try { u = String(f.getUrl() || ''); } catch (e) { u = ''; } skipped.push({ name: x.name, why: 'too big to zip (' + Math.round(n / 1048576) + ' MB): download it from Drive' + (x.steady ? ' and save it as ' + x.name : ''), url: u }); return; }  // Q-022: a hype video's steady name
     items.push({ name: x.name, size: n, blob: function () { return f.getBlob().setName(x.name); } });
   });
-  if (!items.length) throw new Error(skipped.length ? 'Nothing to zip: ' + skipped.map(function (s) { return s.name + ' is ' + s.why; }).join('; ') + '.' : 'There are no files on ' + (sp ? 'the set' : b ? 'that media' : 'the board') + ' yet.');
+  if (!items.length) throw new Error(skipped.length ? 'Nothing to zip: ' + skipped.map(function (s) { return s.name + ' is ' + s.why; }).join('; ') + '.' : 'There are no files on ' + (sp ? 'the set' : b ? 'that media' : 'the display') + ' yet.');
   var place, base;
   if (sp) { place = mediaFolder_(year, S); base = Core.boardSetZipName(sp); }  // a set plays at every home game: Event files › Media (files on several games)
   else {
@@ -677,7 +677,7 @@ function boardLogoBlob_(x) {
     if (importsTrashed_(f)) return { why: 'its logo is in Drive’s trash' };
     try { url = String(f.getUrl() || ''); } catch (e) { url = ''; }
     mime = String(f.getMimeType() || '').toLowerCase();
-    if (mime !== 'image/png' && !BOARD_LOGO_TO_PNG_[mime]) return { why: 'its logo isn’t a picture the board takes: save it as a PNG', url: url };
+    if (mime !== 'image/png' && !BOARD_LOGO_TO_PNG_[mime]) return { why: 'its logo isn’t a picture the display takes: save it as a PNG', url: url };
     if ((Number(f.getSize()) || 0) > BOARD_ZIP_MAX_) return { why: 'its logo is too big to zip: download it from Drive and save it as ' + x.code + '.png', url: url };
     blob = f.getBlob();
   } else {
@@ -689,18 +689,18 @@ function boardLogoBlob_(x) {
     } catch (e) { blob = null; }
     if (!blob) return { why: 'its logo link can’t be read right now: open it to check', url: url };
     mime = String(blob.getContentType() || '').toLowerCase().split(';')[0].trim();
-    if (mime !== 'image/png' && !BOARD_LOGO_TO_PNG_[mime]) return { why: 'its logo link isn’t a picture the board takes: save it as a PNG', url: url };
+    if (mime !== 'image/png' && !BOARD_LOGO_TO_PNG_[mime]) return { why: 'its logo link isn’t a picture the display takes: save it as a PNG', url: url };
     if (blob.getBytes().length > BOARD_LOGO_LINK_MAX_) return { why: 'its logo link is too big to zip: save it as ' + x.code + '.png', url: url };
   }
   if (mime === 'image/png') return { blob: blob.setName(x.file) };
   var png = null; try { png = blob.getAs('image/png'); } catch (e) { png = null; }
   if (!png) return { why: 'its logo is a ' + BOARD_LOGO_TO_PNG_[mime] + ' the app can’t turn into a PNG: save it as a PNG', url: url };
-  return { blob: png.setName(x.file), note: 'was a ' + BOARD_LOGO_TO_PNG_[mime] + ', turned into a PNG with no see-through background: check it on the board' };
+  return { blob: png.setName(x.file), note: 'was a ' + BOARD_LOGO_TO_PNG_[mime] + ', turned into a PNG with no see-through background: check it on the display' };
 }
 /** apiBoardZip's { logos }: the board's logos zip. → as apiBoardZip, with notes: [{ name (ROW.png), why }] for the logos turned into PNGs. */
 function boardLogoZip_(M, S, year, boardKey, all) {
   var Z = all || Core.boardLogoZipList(M, boardKey);
-  if (!Z.board && !all) throw new Error('That board isn’t in Settings › General › Playback Systems any more. Save, then try again.');
+  if (!Z.board && !all) throw new Error('That playback system isn’t in Settings › General › Playback Systems any more. Save, then try again.');
   var skipped = Z.missing.map(function (m) { return { name: m.name, why: m.why }; }), notes = [], items = [];
   Z.files.forEach(function (x) {
     var got = boardLogoBlob_(x);
@@ -757,7 +757,7 @@ function boardUsedIds_(db) {
 /** The event's board size, or an error in his words. */
 function boardFitSize_(db, ev) {
   var size = Core.eventBoardSize(db, ev);  // Q-172 step 4: the board picked on the event, else its venue's, as the page
-  if (!size) throw new Error('Set the board’s picture size first (Settings › General › Playback Systems).');
+  if (!size) throw new Error('Set the display’s picture size first (Settings › General › Playback Systems).');
   return size;
 }
 /** p: { event, file, data (base64 JPG at the board's size) } → { id, name, url, where }. Kept in the original's folder › For the board (else the

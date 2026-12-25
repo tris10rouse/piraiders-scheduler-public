@@ -1067,7 +1067,7 @@
   /* ---- R-158 part 3a (R-157 part 2; decisions 2810–2820, 3068–3084): Library › Schools by Board · Sport · A to Z · Needs work. One rule
    * each, here; the view only draws. A game's board is the active scoreboard (Kind Board) at the game's venue; both schools of a game count
    * (your own school is tagged "our school"); a name not on the list counts as one to add (never your own school). */
-  var SCHOOL_SHOWS = [['board', 'Board'], ['sport', 'Sport'], ['az', 'A to Z'], ['needs', 'Needs work']];
+  var SCHOOL_SHOWS = [['board', 'Display'], ['sport', 'Sport'], ['az', 'A to Z'], ['needs', 'Needs work']];
   /** The scoreboard a game plays in front of: an active board of Kind Board whose Venue is the game's venue (first by name), or null. */
   function schoolBoardOf(M, ev) {
     var own = ev && ev.boardKey && M && M.boardByKey ? M.boardByKey[ev.boardKey] : null;
@@ -1109,11 +1109,11 @@
     schoolGames(M).forEach(function (ev) {
       var bd = schoolBoardOf(M, ev), type = str(ev.type) || 'Game';
       if (off[norm(type)]) return;
-      var gb = bd ? group('b:' + bd.key, 'board', bd.key, bd.name, bd.venue) : group('none', 'none', '', 'No board', '');
+      var gb = bd ? group('b:' + bd.key, 'board', bd.key, bd.name, bd.venue) : group('none', 'none', '', 'No display', '');
       var gs = group('s:' + norm(type), 'sport', type, type, '');
       if (!bd && str(ev.venue)) gb.places[str(ev.venue)] = 1;
-      gb.chipSet[type] = (gb.chipSet[type] || 0); gs.chipSet[bd ? bd.name : 'No board'] = (gs.chipSet[bd ? bd.name : 'No board'] || 0);
-      [ev.away, ev.home].forEach(function (side) { if (str(side)) { put(gb, ev, type, side); put(gs, ev, bd ? bd.name : 'No board', side); } });
+      gb.chipSet[type] = (gb.chipSet[type] || 0); gs.chipSet[bd ? bd.name : 'No display'] = (gs.chipSet[bd ? bd.name : 'No display'] || 0);
+      [ev.away, ev.home].forEach(function (side) { if (str(side)) { put(gb, ev, type, side); put(gs, ev, bd ? bd.name : 'No display', side); } });
     });
     var az = function (a, b) { return a.toLowerCase().localeCompare(b.toLowerCase()); };
     var out = { boards: [], sports: [], none: null };
@@ -1128,7 +1128,7 @@
       var places = Object.keys(g.places).sort(az);
       g.sub = g.kind === 'board' ? [g.venue, g.chips.map(function (c) { return c.label; }).join(', ')].filter(Boolean).join(' · ')
         : g.kind === 'sport' ? g.chips.map(function (c) { return c.label; }).join(', ')
-        : 'Games at a place with no board' + (places.length ? ': ' + places.slice(0, 3).join(', ') + (places.length > 3 ? '…' : '') : '');
+        : 'Games at a place with no display' + (places.length ? ': ' + places.slice(0, 3).join(', ') + (places.length > 3 ? '…' : '') : '');
       delete g.chipSet; delete g.by; delete g.places;
       if (g.kind === 'board') out.boards.push(g); else if (g.kind === 'sport') out.sports.push(g); else out.none = g;
     });
@@ -1209,7 +1209,7 @@
    * Every value through htmlEsc. */
   function schoolPrintHtml(M, o) {
     o = o || {}; var p = schoolPrint(M, o), n = p.rows.length, g = p.group;  // R-158 part 3a: one board's or sport's schools
-    var title = g ? g.name + ' logo codes' : 'Scoreboard logo codes';
+    var title = g ? g.name + ' logo codes' : 'Display logo codes';
     var head = '<!doctype html><html><head><meta charset="utf-8"><title>' + htmlEsc(title + ' ' + str(M && M.year)) + '</title><style>' +
       '@page{size:5.5in 8.5in;margin:0}html,body{margin:0;padding:0}body{font-family:Arial,Helvetica,sans-serif;color:#000;padding:0 0.4in}' +
       'table{width:100%;border-collapse:collapse}table.pg td.pgsp{height:0.4in;padding:0;border:0}table.pg>tbody>tr>td{padding:0;border:0}' +
@@ -2071,7 +2071,7 @@
     var out = [], w = boardWork(M, ev);
     if (w.any) {
       var all = w.dak, re = w.buttons.filter(function (b) { return b.updated && !b.slideshow; }).length, by = boardLoadBy(M, ev);  // Q-070
-      out.push('Board: ' + (!w.buttons.length ? 'no media yet' : !all ? 'nothing to load' : (w.loaded ? all : all - w.left) + ' of ' + all + ' loaded') + (re ? ', ' + re + ' to reload' : '') +
+      out.push('Display: ' + (!w.buttons.length ? 'no media yet' : !all ? 'nothing to load' : (w.loaded ? all : all - w.left) + ' of ' + all + ' loaded') + (re ? ', ' + re + ' to reload' : '') +
         (!w.loaded && by && !(isDate(ev.date) && ev.date < dayOf(M.now)) ? ', load by ' + fmtDate(by) + (by <= dayOf(M.now) ? ' (' + boardLateWord(by, dayOf(M.now)) + ')' : '') : ''));
     }
     if (!ev.boardOnly) {
@@ -2284,10 +2284,10 @@
       return { id: x.id, drive: d, made: false };
     }), folders, o);
   }
-  var LIB_TYPES = LIB_KINDS.concat([['board', 'Board']]);
+  var LIB_TYPES = LIB_KINDS.concat([['board', 'Display']]);
   var LIB_WHEN = [['', 'Any time'], ['up', 'Coming up'], ['past', 'Past'], ['loose', 'Not on a game yet']];
   /** R-179 part 2 (3830, 3832): the colour bands inside a group, in this order (the run of show's colours, Board in its berry red). */
-  var LIB_BANDS = [['ros', 'Run of show'], ['video', 'Videos'], ['graphic', 'Graphics'], ['audio', 'Audio'], ['script', 'Scripts and reads'], ['board', 'Board'], ['other', 'Other']];
+  var LIB_BANDS = [['ros', 'Run of show'], ['video', 'Videos'], ['graphic', 'Graphics'], ['audio', 'Audio'], ['script', 'Scripts and reads'], ['board', 'Display'], ['other', 'Other']];
   function libraryGroup(v) { v = str(v).toLowerCase(); return LIB_GROUPS.some(function (g) { return g[0] === v; }) ? v : 'none'; }
   /** The year a game belongs to: this school year, else the School Year its files carry (an older year's game). */
   function libEventYear(M, ev, rows) {
@@ -2315,7 +2315,7 @@
       var row = rowsByKey[l.key] || {}, show = l.kind === 'Rundown' || made ? '' : slideshowOfRow(row, decks, old), id = l.kind === 'Rundown' || made ? 'k:' + l.key : show || fileIdentity(row);  // Q-154: a slideshow is one row
       var f = byId[id];
       if (!f) {
-        var look = l.kind === 'Board' ? { look: 'board', label: 'Board' } : { look: l.look, label: l.lookLabel };
+        var look = l.kind === 'Board' ? { look: 'board', label: 'Display' } : { look: l.look, label: l.lookLabel };
         f = byId[id] = { id: id, key: l.key, keys: [], ev: '', name: l.name, look: look.look, lookLabel: look.label + (l.playsAs && l.playsAs !== look.label ? ' (' + l.playsAs + ')' : ''), kind: l.kind, games: [], next: null,
           plays: l.when, length: l.kind === 'Media' ? str(row.Length) : '', sponsor: l.sponsor, sponsorKey: l.sponsorKey, version: l.version, older: l.older || [], url: l.url, demo: l.demo,
           made: !!made, loose: !ev, every: fileRule(row) ? fileRuleWords(fileRule(row)) : '', latest: '' };
@@ -2496,7 +2496,7 @@
     seasonMediaButtons(M).forEach(function (bb) {
       var sf = seasonButtonFile(M, bb), id = fileIdentity(sf.row), bd = M.boardByKey[bb.board], f = byId[id];
       if (!f) {
-        f = byId[id] = { id: id, key: '', keys: [], ev: '', name: bb.label, look: 'board', lookLabel: 'Board' + (str(sf.row['Plays As']) === 'Video' ? ' (Video)' : ''), kind: 'Board', games: [], next: null,
+        f = byId[id] = { id: id, key: '', keys: [], ev: '', name: bb.label, look: 'board', lookLabel: 'Display' + (str(sf.row['Plays As']) === 'Video' ? ' (Video)' : ''), kind: 'Board', games: [], next: null,
           plays: '', length: '', sponsor: '', sponsorKey: '', version: '', older: [], url: bb.url, demo: bb.demo, made: false, loose: false, every: '', latest: '' };
         order.push(f);
       }

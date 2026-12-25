@@ -1217,7 +1217,7 @@
     UNSUPPORTED_KIND: { video: 'a video (only pictures play)', pdf: 'a PDF (only pictures play)', slides_deck_not_converted: 'a slide deck not turned into pictures', link: 'a web link, not a file in Drive', other: 'a file that isn’t a picture' },
     UNSUPPORTED_IMAGE: { apng: 'an animated PNG', interlaced_png: 'an interlaced PNG', jpeg_restart_markers: 'a JPEG the Engine can’t read (restart markers)', not_png_or_jpeg: 'a picture that isn’t a PNG or JPG', too_large: 'a picture over 20 MB' },
     MISSING_FILE: { no_drive_id: 'a row with no file', trashed: 'a file in Drive’s trash', no_access: 'a file the app can’t open', not_found: 'a file Drive can’t find' },
-    BOARD_UNRESOLVED: { '': 'no board picked for the event' },
+    BOARD_UNRESOLVED: { '': 'no display picked for the event' },
     LIMIT_EXCEEDED: { occurrences: 'over 500 pictures', assets: 'over 500 pictures', total_bytes: 'over 512 MB of pictures', dimensions: 'a picture over 8,192 pixels wide or tall', pixels: 'a picture over 16.7 million pixels' }
   };
   function engineProblemWords(code, detail) { var w = ENGINE_WORDS[code]; return (w && w[detail === null || detail === undefined ? '' : detail]) || 'a problem the app doesn’t know (' + str(code) + ')'; }
@@ -1857,7 +1857,7 @@
         var bd = M.boardByKey && M.boardByKey[str(h.board)], end = str(h.until).slice(11, 16), game = ev ? str(ev.name) : 'the game';
         out.push({ id: id, ws: 'crew', level: 'warn', board: str(h.board), fileKey: str(h.fileKey), version: +h.version || 0,
           title: 'Waiting until after ' + game + ': ' + (str(h.name) || 'a file'),
-          sub: (bd ? bd.name : 'The board') + ' gets it when the game ends' + (/^\d\d:\d\d$/.test(end) ? ' (' + fmtTime(end) + ')' : '') + '. Send now copies it during the game; a file on the board’s screen is never replaced.',
+          sub: (bd ? bd.name : 'The display') + ' gets it when the game ends' + (/^\d\d:\d\d$/.test(end) ? ' (' + fmtTime(end) + ')' : '') + '. Send now copies it during the game; a file on the display’s screen is never replaced.',
           due: dayOf(now) });
       });
     });
@@ -1925,7 +1925,7 @@
         out.push(Object.assign(row, venues ? { title: 'Tick In use on ' + name, sub: 'The Engine runs on it, but ' + at + ' has In use unticked, so the Engine is sent no games.' }
           : { title: 'Pick the Venue of ' + name, sub: 'The Engine runs on it, but ' + at + ' has no Venue, so the Engine is sent no games.' }));
       } else if (boards) {
-        out.push(Object.assign(row, { title: 'Tick the scoreboards ' + name + ' serves', sub: 'The Engine runs on it, but ' + at + ' has no scoreboard ticked under Serves, so the Engine is sent nothing.' }));
+        out.push(Object.assign(row, { title: 'Tick the displays ' + name + ' serves', sub: 'The Engine runs on it, but ' + at + ' has no display ticked under Serves, so the Engine is sent nothing.' }));
       } else if (!inPlan[str(m.id)]) {
         if (boardKindOf(b.kind) === ENGINE_SYSTEM_KIND) return;  // bug-check: not a paired Engine installation the plan knows: nothing he can clear here
         out.push(Object.assign(row, { title: 'Set the Kind of ' + name + ' to NDI Playback Engine', sub: 'The Engine runs on it, but ' + at + ' has Kind ' + boardKindOf(b.kind) + ', so the Engine is sent nothing.' }));
@@ -1986,7 +1986,7 @@
     var out = [], L = machines || [];
     if (!M || M.readOnly) return out;
     var nameOf = function (m) { var b = M.boardByKey && M.boardByKey[str(m.board)]; return str(m.name) || (b ? b.name : 'A paired machine'); };
-    var boardName = function (bk) { var b = M.boardByKey && M.boardByKey[str(bk)]; return b ? b.name : 'the board'; };
+    var boardName = function (bk) { var b = M.boardByKey && M.boardByKey[str(bk)]; return b ? b.name : 'the display'; };
     var job = function (j) { return COURIER_JOB_WORDS[str(j)] || 'its files'; };
     var when = function (s) { s = str(s); return /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(s) ? fmtDate(s.slice(0, 10), { weekday: false }) + ', ' + fmtTime(s.slice(11, 16)) : ''; };
     var gb = function (b) { b = +b || 0; return b >= 1e9 ? (Math.round(b / 1e8) / 10) + ' GB' : Math.max(0, Math.round(b / 1e6)) + ' MB'; };
@@ -2011,7 +2011,7 @@
       var serving = L.filter(function (m) { return str(m.board) === bk || (m.health || []).some(function (h) { return h.board === bk; }); });
       if (!serving.length || serving.some(function (m) { return !x.ids[str(m.id)]; })) return;  // report-2.md: only when no machine serving the board takes it
       row(x.m, 'nottaken:' + k, 'No machine at ' + boardName(bk) + ' takes ' + (str(x.p.name) || 'a file'),
-        'None of its machines has a job on for this kind of file, so it never reaches the board. Turn the job on in the courier, or take the file off the board.', x.p.since, bk);
+        'None of its machines has a job on for this kind of file, so it never reaches the display. Turn the job on in the courier, or take the file off the display.', x.p.since, bk);
     });
     return out;
   }
@@ -2348,7 +2348,7 @@
    * spaces closed up, at most max code points, no trailing dot or space. */
   function courierFileSafe(s, max) {
     var t = str(s).replace(/[\x00-\x1f\x7f]+/g, ' ').replace(/[\\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
-    return cpCut(t, max).replace(/[. ]+$/, '').replace(/^ +/, '') || 'Board file';  // a label with nothing usable ("///") still gets a name
+    return cpCut(t, max).replace(/[. ]+$/, '').replace(/^ +/, '') || 'Display file';  // a label with nothing usable ("///") still gets a name
   }
   /** The extension of a file's real type (its MIME type; else its own name's), lower case. */
   function courierExt(mime, name) { return COURIER_EXT[str(mime).toLowerCase()] || ((/\.[A-Za-z0-9]{1,5}$/.exec(str(name)) || [''])[0]).toLowerCase(); }
@@ -2459,9 +2459,9 @@
    * name, eventKeys }], each listed file the courier holds while one of its games is on; absent when nothing was listed) }. */
   function courierBoardList(M, boardKey, o) {
     var bd = M.boardByKey && M.boardByKey[boardKey], left = [], versions = {}, nowMs = +o.nowMs, localOf = o.localOf, eng = boardLogoList(bd) || (!!o.logosOnly && boardDakList(M, bd)), own1 = eng || boardOwnList(bd);  // eng: an Engine's own list, or the old key it reads whose Daktronics isn't paired (o.logosOnly): logos and colours only (its media comes in its catalog); own1: a Switcher's or Replay's own list (docs/engine/courier/machine-list.md)
-    if (!bd || (bd.kind !== 'Board' && !own1 && !boardDakList(M, bd) && !o.last)) return { list: null, why: 'not a board', left: left, versions: Object.assign({}, o.versions || {}) };
+    if (!bd || (bd.kind !== 'Board' && !own1 && !boardDakList(M, bd) && !o.last)) return { list: null, why: 'not a display', left: left, versions: Object.assign({}, o.versions || {}) };
     var name = str(bd.name);
-    if (!courierNameOk(name)) return { list: null, why: 'the board’s name', left: left, versions: Object.assign({}, o.versions || {}) };
+    if (!courierNameOk(name)) return { list: null, why: 'the display’s name', left: left, versions: Object.assign({}, o.versions || {}) };
     var today = str(localOf(nowMs)).slice(0, 10), soonDay = addDays(today, COURIER_LIMITS.soon);
     // The whole season (docs/engine/courier/season-list.md): every game from today on. soon: a game in the next 7 days, whose files are looked at
     // in Drive on every run and whose small print (what is left out, buttons to make) he is told; a later game's is told once it is near.
@@ -2657,9 +2657,9 @@
   }
   /** P1: the plain words for an entry left out by the check. */
   function courierLeftWords(p) {
-    return /^button/.test(p) ? 'its Daktronics button’s name or file name can’t be used on the board computer' : /^suggestedFileName/.test(p) ? 'its name can’t be a file name on the board computer'
-      : /^drivePath/.test(p) ? 'a folder or file name on its way in Drive can’t be used on the board computer' : /^teamCode|logo/.test(p) ? 'the school’s Shorthand can’t be a logo’s name'
-      : /^size/.test(p) ? 'Drive gives it no size (empty, or over 1 TiB)' : /^md5/.test(p) ? 'Drive gives it no checksum' : 'it doesn’t fit the board list (' + p + ')';
+    return /^button/.test(p) ? 'its Daktronics button’s name or file name can’t be used on the playback computer' : /^suggestedFileName/.test(p) ? 'its name can’t be a file name on the playback computer'
+      : /^drivePath/.test(p) ? 'a folder or file name on its way in Drive can’t be used on the playback computer' : /^teamCode|logo/.test(p) ? 'the school’s Shorthand can’t be a logo’s name'
+      : /^size/.test(p) ? 'Drive gives it no size (empty, or over 1 TiB)' : /^md5/.test(p) ? 'Drive gives it no checksum' : 'it doesn’t fit the display list (' + p + ')';
   }
   /** What makes a list new (S-f): everything but its listSequence and publishedAt. */
   function courierListBare(list) { var c = Object.assign({}, list); delete c.listSequence; delete c.publishedAt; return engineSha256(engineJcs(c)); }

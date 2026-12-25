@@ -64,7 +64,7 @@ test('the server writes a TriCaster’s list only once it is paired, and takes r
   [['Event Feed Folder ID', ex.id], [C.DRIVE_MAIN_KEY, pi.id]].forEach(([k, v]) => { const b = w.row('Settings', k) || null; w.save({ table:'Settings', key:k, before:b, after:{ Setting:k, Notes:'', ...b, Value:v } }); });
   const lists = () => Object.values(w.items).filter(x => x.kind === 'file' && x.name === 'list.json').map(x => w.where(x).split(' › ').pop()).sort();
   assert.equal(w.gas.feedBoardsRun_(0, 'BD0012').boards, 0); assert.ok(w.gas.feedBoardsRun_(), 'the feed is on'); assert.deepEqual(lists(), ['BD0001'], 'not paired: as before');
-  assert.throws(() => w.gas.apiMachinePair({ board:'BD0001' }), /not a scoreboard/);
+  assert.throws(() => w.gas.apiMachinePair({ board:'BD0001' }), /not a display/);
   const r = clone(w.gas.apiMachinePair({ board:'BD0012' })); assert.equal(r.keyId, 'k1'); assert.deepEqual(lists(), ['BD0001', 'BD0012'], 'there at once, for the courier’s Setup'); assert.ok(!Object.values(w.items).some(x => x.name === 'colours.json' && /BD0012/.test(w.where(x))));
   const me = r.machines.find(m => m.board === 'BD0012'); assert.deepEqual([me.files.have, me.newButtons], [0, []]); assert.equal(me.upd.product, 'courier');
   const serves = w.gas.feedServesFn_({ id:PC, board:'BD0012' }, src.Boards); assert.deepEqual([clone(serves(PC)), clone(serves('other'))], [['BD0012'], []]);

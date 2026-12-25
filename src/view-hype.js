@@ -211,7 +211,7 @@ const HYPEP = {
     const foot = f.folders.length ? f.folders.map(x => '<a href="' + esc(C.hypeFolderUrl(x.id)) + '" target="_blank" rel="noopener">' + esc(x.name || 'Footage') + '</a>').join(', ') + ' <span class="muted">shared with ' + esc(who.kody.first) + ', view only</span>'
       : '<span class="muted">' + esc(f.none && f.at ? 'No footage: last season’s games weren’t filmed.' : C.hypeKodyShareOn(App.M.settings) ? 'The app shares it within the hour.' : 'Shared with ' + who.kody.first + ' once you press Share with ' + who.kody.first + '… in Settings › General › Places › Hype videos.') + '</span>';
     return '<div data-hp-files><div style="font-weight:600">From Tang Drop Off</div><div class="stack ds-2" style="gap:4px">' +
-      '<div data-hp-final><span class="muted">For the board (without logo):</span> ' + file(d.final, 'Not in yet') + '</div>' +
+      '<div data-hp-final><span class="muted">For the display (without logo):</span> ' + file(d.final, 'Not in yet') + '</div>' +
       '<div data-hp-logo><span class="muted">To post (with logo, shared with the coaches):</span> ' + file(d.logo, 'Not in yet') + '</div>' +
       '<div data-hp-footage><span class="muted">Last season’s footage:</span> ' + foot + '</div>' + HYPEP.invHtml(p) + '</div></div>';
   },

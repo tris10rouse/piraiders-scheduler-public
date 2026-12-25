@@ -1168,9 +1168,9 @@
       { id: 'improved', title: 'Most Improved', rule: 'Most moves up a skill level', stat: 'movedUp', unit: ['move up', 'moves up'], need: 'levels' },
       { id: 'rookie', title: 'Rookie of the Year', rule: 'First-year student with the most shifts', stat: 'shifts', unit: ['shift', 'shifts'], firstYear: true },
       { id: 'lone', title: 'Lone Ranger', rule: 'Most games filmed alone', stat: 'ind', unit: ['game filmed alone', 'games filmed alone'] },
-      { id: 'board', title: 'Board Boss', rule: 'Most Graphics shifts on games whose board was loaded', stat: 'board', unit: ['board load', 'board loads'] }
+      { id: 'board', title: 'Display Boss', rule: 'Most Graphics shifts on games whose display was loaded', stat: 'board', unit: ['display load', 'display loads'] }
     ];
-    var SR_STAT_WORDS = { shifts: 'shifts', hours: 'hours', positions: 'positions', movedUp: 'moves up', ind: 'games alone', covers: 'taken after posting', board: 'board loads' };
+    var SR_STAT_WORDS = { shifts: 'shifts', hours: 'hours', positions: 'positions', movedUp: 'moves up', ind: 'games alone', covers: 'taken after posting', board: 'display loads' };
     /** The per-year setting (3476): { out: [Student Keys left out of the show], lines: { slide id: your words } }. */
     function seasonSetting(settings, year) {
       var v = {}; try { v = JSON.parse(str((settings || {})[SR_KEY + year]) || '{}') || {}; } catch (e) { v = {}; }
@@ -1275,7 +1275,7 @@
       num('positions', x.positions, 'Students worked', x.positions === 1 ? 'position' : 'different positions', x.multi ? P(x.multi, 'student') + ' learned more than one.' : '');
       num('moved', x.movedUp, 'Students moved up', x.movedUp === 1 ? 'skill level' : 'skill levels', x.movers ? P(x.movers, 'student') + ' moved up at least once.' : '');
       num('alone', x.alone, 'Students filmed', x.alone === 1 ? 'game on their own' : 'games on their own', x.aloneOf ? 'Out of ' + P(x.aloneOf, 'game') + ' offered.' : '');
-      num('board', x.board, 'The crew loaded the board for', x.board === 1 ? 'game' : 'games', x.boardOf ? 'Out of ' + P(x.boardOf, 'game') + ' with a board.' : '');
+      num('board', x.board, 'The crew loaded the display for', x.board === 1 ? 'game' : 'games', x.boardOf ? 'Out of ' + P(x.boardOf, 'game') + ' with a display.' : '');
       (aw || []).filter(function (a) { return a.confirmed && !a.hidden && a.names && a.names.length; }).forEach(function (a) {
         var counts = (a.count || []).filter(function (v, i, l) { return l.indexOf(v) === i; }), cnt = a.unit && counts.length ? counts.map(function (v) { return K.plural(v, a.unit[0], a.unit[1]); }).join(' and ') : '';
         add({ id: 'aw-' + a.id, kind: 'award', award: a.id, title: a.title, pre: a.rule && !a.own ? a.rule : '', names: a.names.slice(), n: counts.length === 1 ? counts[0] : 0, steps: 2,

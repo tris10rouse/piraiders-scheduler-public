@@ -328,7 +328,7 @@ const BYEV = {
       '<input class="inp" type="search" placeholder="Find media" aria-label="Find media" data-input="byevQ" data-fid="byev-q" value="' + esc(s.q) + '">' + kinds + where + how +
       '<p class="muted" style="font-size:12px" data-byev-can>' + esc(p ? 'What ' + p.name + '’s playback systems can play' : 'What your playback systems can play') + '</p>' +
       BYEV.folderBar(F) + MFOLD.note() +
-      '<ul class="byev-ml" data-byev-list>' + BYEV.logos(s, q, onlyIds) + (BYEV.folderList(F, L, held, li) || '<li class="muted">' + esc(all.length ? (F.archived ? 'Only archived media matches. Show the archive to see it.' : 'Nothing matches.') : p ? 'Nothing in the Library that ' + p.name + '’s playback systems can play.' : 'No media in the Library yet. Add some with Import media and scripts… on Library › Media, or on a game’s Board tab.') + '</li>') + '</ul>' +
+      '<ul class="byev-ml" data-byev-list>' + BYEV.logos(s, q, onlyIds) + (BYEV.folderList(F, L, held, li) || '<li class="muted">' + esc(all.length ? (F.archived ? 'Only archived media matches. Show the archive to see it.' : 'Nothing matches.') : p ? 'Nothing in the Library that ' + p.name + '’s playback systems can play.' : 'No media in the Library yet. Add some with Import media and scripts… on Library › Media, or on a game’s Display tab.') + '</li>') + '</ul>' +
       '<p class="muted" style="font-size:12px">' + esc((L.length - (held ? 1 : 0) - F.archived) + ' of ' + plural(all.length, 'media', 'media')) + '</p></div></aside>';
   },
   logos(s, q, onlyIds) {

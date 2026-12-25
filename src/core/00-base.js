@@ -256,7 +256,7 @@ var Core = (function () {
     var ts = db['Event Types'] = db['Event Types'] || [];
     if (ts.some(function (t) { return unstaffedMode(t['Staffing Mode']) || norm(t['Event Type']) === 'board only' || norm(t['Event Type']) === 'unstaffed'; })) return false;
     ts.push({ 'Event Type': BOARD_MODE, 'Staffing Mode': BOARD_MODE, 'Default Timing': 'Event times', 'Work Before (min)': 0, 'Work After (min)': 0, 'Broadcast Lead (min)': 0, 'Broadcast Tail (min)': 0,
-      'Broadcast Fixed End': '', 'Broadcast By Default': false, 'Availability Form': 'Auto', 'Low Stakes': 'No', 'Has Opponent': false, 'Rolls Over': '', Notes: 'Events with nothing but board work: graphics or videos you load on a board for someone else to push (the Media Router).' });
+      'Broadcast Fixed End': '', 'Broadcast By Default': false, 'Availability Form': 'Auto', 'Low Stakes': 'No', 'Has Opponent': false, 'Rolls Over': '', Notes: 'Events with nothing but display work: graphics or videos you load on a display for someone else to push (the Media Router).' });
     return true;
   }
   /** The tables that make up your setup (Setup tab), as opposed to students, events and crews. */

@@ -185,7 +185,7 @@ Views.home = {
       '<button class="btn sm ghost" data-act="hcToday"' + dc + '>Today</button></div>';
     // In view: what each kind's count means is the visible range (this month's grid, or this week).
     const n = k => cal.counts[k];
-    const LAYERS = { crew: ['Crew events', 'hc-sw-crew'], ind: ['Independent games', 'hc-sw-ind'], int: ['Interviews', 'hc-sw-int'], hdate: ['Hiring dates', 'hc-sw-hdate'], slot: ['Open interview times', 'hc-sw-slot'], kit: ['Kits due back', 'hc-sw-kit'], board: ['Board events', 'hc-sw-board'] };
+    const LAYERS = { crew: ['Crew events', 'hc-sw-crew'], ind: ['Independent games', 'hc-sw-ind'], int: ['Interviews', 'hc-sw-int'], hdate: ['Hiring dates', 'hc-sw-hdate'], slot: ['Open interview times', 'hc-sw-slot'], kit: ['Kits due back', 'hc-sw-kit'], board: ['Display events', 'hc-sw-board'] };
     const layer = k => can.indexOf(k) >= 0 && avail[k] ? '<label class="check hc-layer"><input type="checkbox" data-change="hcSet" data-k="' + esc(k) + '" data-fid="hc-' + esc(k) + '"' + dc + (o[k] ? ' checked' : '') + '><i class="hc-sw ' + LAYERS[k][1] + '"></i>' + esc(LAYERS[k][0]) + (o[k] ? ' <span class="faint tnum">' + n(k) + '</span>' : '') + '</label>' : '';
     // 2.19.0: View settings is a small pop-out by the arrows (a sheet across the panel on a phone), so the calendar doesn't jump.
     const opts = (can.indexOf('crew') >= 0 ? '<label class="check"><input type="checkbox" data-change="hcSet" data-k="shifts" data-fid="hc-shifts"' + dc + (o.shifts ? ' checked' : '') + '>Shifts under each crew event (Week)</label>' : '') +

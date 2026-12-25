@@ -27,7 +27,7 @@
     ['schoolNames', 'School names', 'Clean up names with Claude… (Library › Schools): reads your schools’ names, other spellings, mascots, codes and the sports that play them (never a student or a game) and suggests fixes you tick. About 2¢ (R-158).', 'claude-sonnet-5-5', 'low'],
     ['logo', 'Logo finder', 'Finds a school’s logo online where the app’s own rules can’t (Library › Schools › Find logos online…): the Texas HS Logo Project first, then the school’s own sites; it then looks at the picture. Only the school’s name and mascot go to Claude. At most about 30¢ a school (R-172).', 'claude-sonnet-5-5', 'low'],  // R-172 (3130)
     ['copyDates', 'Roll-over dates', 'Ask Claude about the copies left in Find dates for last year’s copies (after the roll-over): reads each copy’s name and the events around it last year and this year (names, types, dates and notes; never a crew or a student) and suggests a date you tick. About 1¢ a copy (R-109).', 'claude-sonnet-5-5', 'low'],  // R-109 part 2 (3050, 3059)
-    ['boardLook', 'Board pictures', 'Check with Claude… on recurring media or a sponsor’s ad (never an event’s own pictures, never a video): Claude looks at the picture at the board’s size and lists small print, low contrast, anything cut off and misspellings. It never changes the picture. About 1¢ a picture (R-94).', 'claude-haiku-5-5', 'low'],  // R-94 part 3 (3497, 3498)
+    ['boardLook', 'Display pictures', 'Check with Claude… on recurring media or a sponsor’s ad (never an event’s own pictures, never a video): Claude looks at the picture at the display’s size and lists small print, low contrast, anything cut off and misspellings. It never changes the picture. About 1¢ a picture (R-94).', 'claude-haiku-5-5', 'low'],  // R-94 part 3 (3497, 3498)
     ['send', 'Import with Claude', 'Send to PiRaiders (⇪ Send, or a file dropped on the app): when the app’s own rules can’t tell what a file is, Claude looks (a PDF’s first page, a photo, a Doc’s first 2,000 characters or a sheet’s first rows; names, emails, phones and links out first) and picks where it goes from the app’s own list. Never a roster or a file with phones or IDs. About 1¢ a file (R-114).', 'claude-haiku-5-5', 'low'],  // R-114 part 1 (3239, 3240, 3249)
     ['season', 'Season in review words', 'Polish the words with Claude in Extras › Season in review › Edit the words…: reads the show’s lines (numbers and the app’s words; students’ names taken out first) and suggests livelier ones you Use one by one. Under 1¢ (R-22).', 'claude-sonnet-5-5', 'low']
   ];
@@ -1573,7 +1573,7 @@
     if (/^video\//.test(mime) || /\.(mp4|mov|m4v|avi|webm|mkv)$/i.test(name)) return 'Claude doesn’t look at videos.';
     if (/presentation|slides|pdf/.test(mime) || /\.(pptx?|key|pdf)$/i.test(name)) return 'That’s a slide deck: make it pictures first (Slides to pictures…).';
     if (mime && BOARD_FIT_DRAWS.indexOf(mime) < 0) return 'That isn’t a picture Claude can read (JPG, PNG, GIF, WebP or BMP).';
-    if (!mime && !/\.(jpe?g|png|gif|webp|bmp)$/i.test(name)) return 'The app doesn’t know yet that it’s a picture: open the board once so Google Drive says what it is, then try again.';
+    if (!mime && !/\.(jpe?g|png|gif|webp|bmp)$/i.test(name)) return 'The app doesn’t know yet that it’s a picture: open the display once so Google Drive says what it is, then try again.';
     return '';
   }
   /** The text that goes with the picture: the board's size and the button's name (names already scrubbed by the server). */

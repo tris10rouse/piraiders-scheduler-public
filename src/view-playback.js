@@ -109,7 +109,7 @@ const PBS = {
   healthPart(b, named) {
     const busy = !!App.tmp.healthChecking;
     return '<div class="stack pbs-part" style="gap:8px" data-pbs-check="' + esc(b.key) + '"><div class="row" style="gap:8px;align-items:baseline;flex-wrap:wrap"><h3 class="byev-h3">Health check</h3>' +
-      '<span class="muted ds-2">What this machine has, scoreboard by scoreboard</span><span class="grow"></span>' +
+      '<span class="muted ds-2">What this machine has</span><span class="grow"></span>' +
       '<button class="btn sm" data-act="bdHealthCheck" data-fid="pbs-health-check' + (named ? '-' + esc(b.key) : '') + '"' + (busy ? ' disabled' : '') + ' title="Reads what the machines sent just now (the app reads them every 10 minutes by itself)">' + icon('refresh', 'ico-sm') + (busy ? 'Checking…' : 'Check now') + '</button></div>' +
       BOARD.healthErr(App.tmp.machines) + BOARD.healthMachine(b, BOARD.healthInUse(MACH.list()), { bare: !named }) + '</div>';
   },
@@ -197,7 +197,7 @@ const PBS = {
   gameMedia(ev) {
     const M = App.M, w = C.boardWork(M, ev), n = w.buttons.length, open = n && PBS.st().setOpen === ev.key, by = C.boardLoadBy(M, ev);
     const due = n && w.dak && !w.loaded && by && !ev.cancelled && ev.date >= M.now.slice(0, 10) ? ' · load by ' + C.fmtDate(by) : '';
-    const pick = '<label class="ds-2 pbs-for">Scoreboard ' + BOARD.boardPick(ev.boardKey, 'data-change="bdBoard" data-event="' + esc(ev.key) + '" data-fid="pbs-board" aria-label="Scoreboard"' + (App.readOnly() ? ' disabled' : '')) + '</label>';
+    const pick = '<label class="ds-2 pbs-for">Playback system ' + BOARD.boardPick(ev.boardKey, 'data-change="bdBoard" data-event="' + esc(ev.key) + '" data-fid="pbs-board" aria-label="Playback system"' + (App.readOnly() ? ' disabled' : '')) + '</label>';
     return '<div class="stack pbs-part" style="gap:8px" data-pbs-own="' + esc(ev.key) + '"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><h3 class="byev-h3">This ' + (ev.boardOnly ? 'event' : 'game') + '’s own media</h3><span class="muted ds-2">' +
       esc(!n ? 'None yet' : plural(n, 'piece') + (w.dak ? ' · ' + (w.loaded ? w.dak : w.dak - w.left) + ' of ' + w.dak + ' loaded' : '') + due) + '</span><span class="grow"></span>' + pick + BOARD.tools(ev, w) + (n ? PBS.openBtn(ev.key, 'the media') : '') + (open ? '' : PBS.addBtn(ev)) +
       (!n && ev.boardKey && !ev.boardOnly ? BOARD.noWork(ev) : '') + '</div>' +
@@ -208,7 +208,7 @@ const PBS = {
   apart(B) {
     const A = C.playbackApart(App.M);
     const html = PBS.load('', B) + PBS.logos(A.boards) + A.systems.map(b => PBS.load(b.key, B) + PBS.healthPart(b, true) + PBS.logos(C.playbackScoreboards(App.M, b.key))).join('');
-    return !html ? '' : '<section class="panel" data-pbs-apart><div class="panel-b stack" style="gap:24px"><div class="row" style="gap:8px;align-items:baseline;flex-wrap:wrap"><h2 class="ds-h2">Other scoreboards and machines</h2><span class="muted ds-2">Not under any venue’s playback systems above</span></div>' + html + '</div></section>';
+    return !html ? '' : '<section class="panel" data-pbs-apart><div class="panel-b stack" style="gap:24px"><div class="row" style="gap:8px;align-items:baseline;flex-wrap:wrap"><h2 class="ds-h2">Other displays and machines</h2><span class="muted ds-2">Not under any venue’s playback systems above</span></div>' + html + '</div></section>';
   },
   /** Q-172 step 5: every game and event with board work or a sport's set, at any venue (its scoreboard and Loaded change in place), then the sets
    * of the finished seasons. Both are drawn only once opened (App.ui.pbsAll, pbsDone). */
@@ -217,7 +217,7 @@ const PBS = {
     if (!B.all.length && !B.other.length) return '';
     const head = (k, title, sub, find) => '<div class="row" style="gap:8px;align-items:baseline;flex-wrap:wrap"><h2 class="ds-h2">' + title + '</h2><span class="muted ds-2">' + esc(sub) + '</span><span class="grow"></span>' + (u[k] ? find : '') +
       '<button class="btn sm" data-act="pbsShow" data-k="' + k + '" aria-expanded="' + !!u[k] + '" data-fid="pbs-show-' + k + '">' + (u[k] ? 'Hide' : 'Show') + '</button></div>';
-    return '<section class="panel" data-pbs-all><div class="panel-b stack" style="gap:8px">' + head('pbsAll', 'All board work', waits.length ? waits.join(' and ') + ' to load' : 'Nothing left to load', FIND.box('board', 'a game or event')) + (u.pbsAll ? BOARD.grid(B, !!u.pbsHide) : '') + '</div></section>' +
+    return '<section class="panel" data-pbs-all><div class="panel-b stack" style="gap:8px">' + head('pbsAll', 'All display work', waits.length ? waits.join(' and ') + ' to load' : 'Nothing left to load', FIND.box('board', 'a game or event')) + (u.pbsAll ? BOARD.grid(B, !!u.pbsHide) : '') + '</div></section>' +
       (B.done.length ? '<section class="panel" data-pbs-done><div class="panel-b stack" style="gap:8px">' + head('pbsDone', 'Finished seasons', plural(B.done.length, 'sport') + ' with no home game to come', '') + (u.pbsDone ? '<ul class="pbs-gl">' + B.done.map(x => PBS.ldSet(x, '', true)).join('') + '</ul>' : '') + '</div></section>' : '');
   },
   /** Q-172 step 5: where something Library › Board used to show is now, as UI.goTo's spec. w: { event } its game or event opened, { sport, button? }
@@ -287,7 +287,7 @@ const PBS = {
     return '<aside class="panel byev-aside" aria-label="Media"><div class="panel-b stack" style="gap:8px"><h2 class="ds-h2">Media</h2>' +
       '<p class="muted">' + esc(ro ? 'This school year is closed.' : 'Drag onto a playback system or into a game. Or press media, then press where it goes.') + '</p>' +
       '<input class="inp" type="search" placeholder="Find media" aria-label="Find media" data-input="pbsQ" data-fid="pbs-q" value="' + esc(s.q) + '">' + kinds + where + how +
-      '<ul class="byev-ml" data-pbs-list>' + (L.map(li).join('') || '<li class="muted">' + esc(all.length ? 'Nothing matches.' : 'No media on a game yet. Add some on a game’s Board tab, or with Import media and scripts… on Library › Media.') + '</li>') + '</ul>' +
+      '<ul class="byev-ml" data-pbs-list>' + (L.map(li).join('') || '<li class="muted">' + esc(all.length ? 'Nothing matches.' : 'No media on a game yet. Add some on a game’s Display tab, or with Import media and scripts… on Library › Media.') + '</li>') + '</ul>' +
       '<p class="muted" style="font-size:12px">' + esc(L.length + ' of ' + plural(all.length, 'media', 'media')) + '</p></div></aside>';
   },
   /** A zone → the game and system it means; 'pick|<system>' is the game picked under its drop box, else its next coming game. */

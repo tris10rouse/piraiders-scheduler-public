@@ -690,7 +690,7 @@
       var w = boardWork(M, ev), item = 'BOARD-' + ev.key, due = boardLoadBy(M, ev), st = stateOf(item, due);
       // R-180 part 1 (3869): a game with no buttons of its own plays its sport's set: no To-do of its own (the set's item asks for the set)
       if (!ev.boardOnly && !w.buttons.length && !w.ticked && w.season.length && !st && boardSportGame(M, ev)) return;  // bug-check: a JV or other game that is no sport's keeps its item
-      out.push({ id: item + '|' + due, item: item, source: 'board', group: 'prep', title: 'Load ' + ev.name + ' on the ' + (w.board ? w.board.name : 'board') + ' (' + fmtDate(ev.date, { weekday: false }) + ')', due: due,
+      out.push({ id: item + '|' + due, item: item, source: 'board', group: 'prep', title: 'Load ' + ev.name + ' on the ' + (w.board ? w.board.name : 'display') + ' (' + fmtDate(ev.date, { weekday: false }) + ')', due: due,
         state: st || (w.loaded ? 'auto' : ''), auto: true, autoText: 'all its media is ticked Loaded, or you tick Loaded on the playback system',
         note: !st && !w.loaded ? (w.buttons.length ? w.left + ' media not loaded' : 'no media yet') : '', go: 'board:' + ev.key, key: ev.key, superseded: ev.date < today });
       // R-96 (row 24g): once it's loaded, email whoever pushes the buttons (due the load-by day); it ticks itself once sent.
@@ -727,7 +727,7 @@
     if (usual.length) {
       var uNames = usual.map(function (u) { return u.name; }), uItem = 'BOARDUSUAL-' + hashText(usual.map(function (u) { return u.event; }).join(',')).slice(0, 8), uSt = '';
       (db['To-do Log'] || []).forEach(function (r) { if (str(r['School Year']) === M.year && str(r.Item) === uItem) uSt = str(r.State) === 'Skipped' ? 'skipped' : 'done'; });
-      out.push({ id: uItem + '|' + today, item: uItem, source: 'board', group: 'prep', title: plural(usual.length, 'event') + ' usually ' + (usual.length === 1 ? 'has' : 'have') + ' board work', due: today, byItem: true,
+      out.push({ id: uItem + '|' + today, item: uItem, source: 'board', group: 'prep', title: plural(usual.length, 'event') + ' usually ' + (usual.length === 1 ? 'has' : 'have') + ' display work', due: today, byItem: true,
         state: uSt, auto: true, autoText: 'each has its media, or you said Not this year', note: uNames.slice(0, 3).join(', ') + (uNames.length > 3 ? ' and ' + (uNames.length - 3) + ' more' : ''),
         go: 'boardusual', key: uItem, superseded: false });
     }

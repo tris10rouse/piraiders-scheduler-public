@@ -30,7 +30,7 @@ T('Q-096: the line stays exactly where it is true: an Engine on the old game lis
   const db = hisDb(); db.Events.find(e => e['Event Key'] === 'EV9701').Board = 'BD0009';
   assert.deepEqual(C.engineServesNothingRows(model(db), eng({ catalog2: false }), NOW), [], 'a coming game on its own row');
   const db2 = hisDb(); db2.Boards.push(C.boardRow({ key: 'BD0001', name: 'Video board', venue: 'Test Stadium' }));
-  assert.equal(C.engineServesNothingRows(model(db2), eng({ catalog2: false }), NOW)[0].title, 'Tick the scoreboards Stadium NDI serves');
+  assert.equal(C.engineServesNothingRows(model(db2), eng({ catalog2: false }), NOW)[0].title, 'Tick the displays Stadium NDI serves');
   const db3 = hisDb(); db3.Boards[0].Venue = '';
   const nv = C.engineServesNothingRows(model(db3), eng(), NOW);
   assert.deepEqual(nv.map(r => r.title), ['Pick the Venue of Stadium NDI']); assert.match(nv[0].sub, /no Venue/);

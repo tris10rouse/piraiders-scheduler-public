@@ -10,7 +10,7 @@ const SCH = {
   noBoardBtn() {
     const H = C.schoolNoBoard(App.M); if (!H.sports.length) return '';
     const on = !App.ui.schNoBoard, what = H.sports.join(', ') + (H.count ? ' · ' + plural(H.count, 'school') : '');
-    return '<button class="btn sm' + (on ? ' on' : '') + '" data-act="schNoBoard" aria-pressed="' + on + '" data-fid="sch-noboard" title="' + esc((on ? 'Hidden: ' : 'Shown: ') + what + '. No game of ' + (H.sports.length === 1 ? 'this sport' : 'these sports') + ' plays in front of a scoreboard.') + '">Hide sports with no scoreboard</button>' +
+    return '<button class="btn sm' + (on ? ' on' : '') + '" data-act="schNoBoard" aria-pressed="' + on + '" data-fid="sch-noboard" title="' + esc((on ? 'Hidden: ' : 'Shown: ') + what + '. No game of ' + (H.sports.length === 1 ? 'this sport' : 'these sports') + ' plays in front of a display.') + '">Hide sports with no display</button>' +
       (on && H.count ? '<span class="muted" data-sch-hidden>' + esc(plural(H.count, 'school') + ' hidden') + '</span>' : '');
   },
   /** R-136 part 2 (decisions 3437–3450): a school's box drawn as a cell you edit in place (CELL, app-base.js): plain text; a click opens
@@ -48,7 +48,7 @@ const SCH = {
     if (fresh.length) out.push('<div class="note warn row" data-sc-new><span class="grow"><b>' + esc(plural(fresh.length, 'school') + ' on this season’s games ' + (fresh.length === 1 ? 'isn’t' : 'aren’t') + ' on the list:') + '</b> ' +
       esc(fresh.map(f => f.from ? f.name + ' (the schedule says “' + f.from + '”)' : f.name).join(', ')) + '. ' + (fresh.length === 1 ? 'It comes' : 'They come') + ' in with a blank Mascot and Shorthand for you to type.</span>' +
       (ro ? '' : '<button class="btn sm" data-act="scAddNew" data-fid="sc-add-new">Add ' + (fresh.length === 1 ? 'it' : 'them') + '</button>') + '</div>');
-    if (missing.length) out.push('<div class="note warn row" data-sc-missing><span class="grow">' + esc(C.schoolMissingText(missing).join(' ') + (hid ? ' ' + (hid === 1 ? 'One is' : hid + ' are') + ' hidden by Hide sports with no scoreboard but still on the print.' : '')) + '</span>' +
+    if (missing.length) out.push('<div class="note warn row" data-sc-missing><span class="grow">' + esc(C.schoolMissingText(missing).join(' ') + (hid ? ' ' + (hid === 1 ? 'One is' : hid + ' are') + ' hidden by Hide sports with no display but still on the print.' : '')) + '</span>' +
       (ro ? '' : '<button class="btn sm" data-act="scFill" data-fid="sc-fill">Fill ' + (missing.length === 1 ? 'it' : 'them') + ' in</button>') + '</div>');
     return out.join('') + LF.strip(M, ro);
   },
@@ -60,7 +60,7 @@ const SCH = {
       all.map(s => this.row(s, on, ro)).join('') + '</tbody></table></div>'
       : '<div class="empty">No schools yet. Add one, or paste your list with Paste rows….</div>';
     return '<section class="panel" data-sc-section><div class="panel-b stack" style="gap:8px"><div class="row" style="gap:8px;flex-wrap:wrap"><b>' + esc(plural(all.length, 'school')) + '</b><span class="grow"></span>' + btns('') + (noFind ? '' : FIND.box('schools', 'a school')) + '</div>' + body + btns('-2') +
-      '<div class="note" style="font-size:13px"><b>Shorthand</b> is the school’s logo code on the Daktronics scoreboard. <b>Also called</b> is how a schedule may spell it (Flower Mound, Pearce, High): a game’s opponent matches a school only by its whole name or one of these, so Garland never matches North Garland. The print lists every school with a mascot and a Shorthand, A to Z, on half a Letter page (print 2 per sheet, landscape).</div></div></section>';
+      '<div class="note" style="font-size:13px"><b>Shorthand</b> is the school’s logo code on the Daktronics display. <b>Also called</b> is how a schedule may spell it (Flower Mound, Pearce, High): a game’s opponent matches a school only by its whole name or one of these, so Garland never matches North Garland. The print lists every school with a mascot and a Shorthand, A to Z, on half a Letter page (print 2 per sheet, landscape).</div></div></section>';
   },
   /** Add a school…, Paste rows…, Import logos from Drive…, Find logos online…, Reload logos, Organize logos…, Download all logos (n: '' on top, '-2' under the list). */
   btns(n) {
@@ -82,13 +82,13 @@ const SCH = {
   printSel(pf) {
     const list = C.schoolPrintChoices(App.M, SCH.hideOpt()), cur = pf.id, grp = name => list.filter(c => c.group === name).map(c => opt(c.id, c.label, cur)).join('');
     const og = (name, inner) => inner ? '<optgroup label="' + esc(name) + '">' + inner + '</optgroup>' : '';
-    return '<label class="sr" for="scPrintFor">What to print</label><select id="scPrintFor" class="sel" data-change="scPrintFor" data-fid="sc-print-for" title="Which venue’s scoreboard (or sport) the print is for">' +
+    return '<label class="sr" for="scPrintFor">What to print</label><select id="scPrintFor" class="sel" data-change="scPrintFor" data-fid="sc-print-for" title="Which venue’s display (or sport) the print is for">' +
       opt('all', 'Every school', cur) + og('Venues', grp('Venues')) + og('Sports', grp('Sports')) + '</select>';
   },
   printFrom(g) {
     if (g && g.kind === 'board') return { id: g.id, o: { board: g.key }, label: 'Print for the ' + g.name, title: 'Half a Letter page for the operators at ' + (g.venue || g.name) + ': its schools, Mascot, Shorthand, A to Z' };
     if (g && g.kind === 'sport') return { id: g.id, o: { sport: g.key }, label: 'Print for ' + g.name, title: 'Half a Letter page: the schools ' + g.name + ' plays, Mascot, Shorthand, A to Z' };
-    return { id: 'all', o: {}, label: 'Print for the scoreboard', title: 'Half a Letter page for the scoreboard operators: School, Mascot, Shorthand, A to Z' };
+    return { id: 'all', o: {}, label: 'Print for the display', title: 'Half a Letter page for the display operators: School, Mascot, Shorthand, A to Z' };
   },
   /** Print for the scoreboard (2697–2700): at once when every school is ready; otherwise a window names the rows left off first.
    * R-158 part 3a: for the picked board or sport (its schools only), A to Z and Needs work print every school. */
@@ -136,9 +136,9 @@ const SCH = {
   },
   left(st) {
     const sec = (title, items) => items.length ? '<div class="lib-lg" data-find-group><div class="lib-lgh muted">' + esc(title) + '</div>' + items.join('') + '</div>' : '';
-    const gi = g => SCH.item({ id: g.id, on: g.id === st.pick, name: g.name, icon: g.kind === 'none' ? 'info' : g.kind === 'sport' ? 'cal' : 'board', sub: (g.kind === 'board' ? g.chips.map(c => c.label).join(', ') || 'No games yet' : g.kind === 'sport' ? g.sub : 'Places with no board') + ' · ' + plural(g.schools.length, 'school'),
+    const gi = g => SCH.item({ id: g.id, on: g.id === st.pick, name: g.name, icon: g.kind === 'none' ? 'info' : g.kind === 'sport' ? 'cal' : 'board', sub: (g.kind === 'board' ? g.chips.map(c => c.label).join(', ') || 'No games yet' : g.kind === 'sport' ? g.sub : 'Places with no display') + ' · ' + plural(g.schools.length, 'school'),
       status: g.status, level: g.status === 'Ready' ? 'ok' : g.status === 'No games yet' ? 'outline' : 'warn', names: g.schools.map(x => x.name) });
-    if (st.show === 'board') return sec('Boards', st.B.boards.map(gi)) + sec('Other', st.B.none ? [gi(st.B.none)] : []) || '<div class="empty">No scoreboards yet. Add one in Settings › General › Playback Systems.</div>';
+    if (st.show === 'board') return sec('Displays', st.B.boards.map(gi)) + sec('Other', st.B.none ? [gi(st.B.none)] : []) || '<div class="empty">No displays yet. Add a playback system in Settings › General › Playback Systems.</div>';
     if (st.show === 'sport') return sec('Sports', st.B.sports.map(gi)) || '<div class="empty">No games with an opponent this season yet.</div>';
     const ni = g => SCH.item({ id: g.id, on: g.id === st.pick, name: g.label, icon: SCH.NEEDS_ICON[g.id] || 'warn', sub: g.id === 'found' ? 'Logos the app found online · check them' : plural(g.schools.length, 'school'),
       status: String(g.schools.length), level: g.schools.length ? (g.id === 'found' ? 'outline' : 'warn') : 'ok', names: g.schools.map(x => x.name) });
@@ -147,9 +147,9 @@ const SCH = {
   /** The right pane for a board or sport: its head, the chips (a board's sports, a sport's boards), the schools with Plays here and Next game. */
   pane(st) {
     const M = App.M, ro = App.readOnly(), g = st.group, back = SCH.back(st);
-    if (!g) return '<section class="panel lib-pane"><div class="panel-b">' + back + '<div class="empty">Pick a board on the left.</div></div></section>';
+    if (!g) return '<section class="panel lib-pane"><div class="panel-b">' + back + '<div class="empty">Pick a display on the left.</div></div></section>';
     const chipOk = g.chips.some(c => c.label === App.ui.schChip), chip = chipOk ? App.ui.schChip : 'all';
-    const chips = g.chips.length > 1 ? '<div data-sch-chips>' + UI.rangeSeg('schChip', 'schChip', chip, [['all', 'All ' + g.schools.length]].concat(g.chips.map(c => [c.label, c.label + ' ' + c.count])), g.kind === 'board' ? 'Sport' : 'Board') + '</div>' : '';
+    const chips = g.chips.length > 1 ? '<div data-sch-chips>' + UI.rangeSeg('schChip', 'schChip', chip, [['all', 'All ' + g.schools.length]].concat(g.chips.map(c => [c.label, c.label + ' ' + c.count])), g.kind === 'board' ? 'Sport' : 'Display') + '</div>' : '';
     const list = g.schools.filter(x => chip === 'all' || x.plays.indexOf(chip) >= 0);
     const box = (s, f, label, w) => SCH.cell(s, f, f === 'Mascot' ? s.mascot : s.code, label, '<input class="inp sm sc-' + f.toLowerCase() + '" value="' + esc(f === 'Mascot' ? s.mascot : s.code) + '" data-change="scField" data-key="' + esc(s.key) + '" data-k="' + esc(f) + '" aria-label="' + esc(s.name + ': ' + label) + '" maxlength="' + (f === 'Mascot' ? 60 : 12) + '"' + (w ? ' style="width:' + w + '"' : '') + ((f === 'Mascot' ? s.mascot : s.code) ? '' : ' placeholder="Type it"') + (f === 'Shorthand' ? ' spellcheck="false" autocapitalize="characters"' : '') + '>', { need: s.active });
     const row = x => {
@@ -158,8 +158,8 @@ const SCH = {
       return '<tr data-sc-row="' + esc(s.key) + '"' + (s.active ? '' : ' class="off"') + '><td><div class="sc-name">' + SCH.logoBtn(s, ro) + '<b>' + esc(s.name) + '</b></div><div class="sc-sub">' + (x.ours ? tag('our school', 'outline') : '') + (/^new this year/i.test(s.notes) && x.need.length ? tag('New this year', 'warn') : '') + LF.tag(s) +
         (s.also.length ? '<span class="muted">Also called: ' + esc(s.also.join('; ')) + '</span>' : '') + '</div></td><td>' + box(s, 'Mascot', 'Mascot') + '</td><td>' + box(s, 'Shorthand', 'Shorthand', '7.5em') + '</td><td>' + SCH.swatches(s, ro) + '</td><td>' + esc(x.plays.join(', ')) + '</td><td>' + esc(next) + '</td></tr>';
     };
-    const body = list.length ? '<div class="scroll-x" data-find-scope="schools"><table class="tbl sc-tbl" data-sch-table><thead><tr><th>School</th><th>Mascot</th><th>Shorthand</th><th>Colours</th><th>' + (g.kind === 'sport' ? 'Board' : 'Plays here') + '</th><th>Next game</th></tr></thead><tbody>' + list.map(row).join('') + '</tbody></table></div>'
-      : '<div class="empty">' + (g.kind === 'board' ? 'No games on this board this season yet.' : 'No schools here yet.') + '</div>';
+    const body = list.length ? '<div class="scroll-x" data-find-scope="schools"><table class="tbl sc-tbl" data-sch-table><thead><tr><th>School</th><th>Mascot</th><th>Shorthand</th><th>Colours</th><th>' + (g.kind === 'sport' ? 'Display' : 'Plays here') + '</th><th>Next game</th></tr></thead><tbody>' + list.map(row).join('') + '</tbody></table></div>'
+      : '<div class="empty">' + (g.kind === 'board' ? 'No games on this display this season yet.' : 'No schools here yet.') + '</div>';
     return '<section class="panel lib-pane' + (App.tmp.schSwap ? ' lib-swap' : '') + '" data-sch-pane="' + esc(g.id) + '"><div class="panel-b stack" style="gap:12px">' + back +
       '<div class="lib-ph"><div class="lib-ph-t"><h2 class="lib-h2">' + esc(g.name) + '</h2><span class="muted">' + esc(g.sub) + '</span></div></div>' + chips + body + SCH.btns('-2') + '</div></section>';
   },
@@ -174,12 +174,12 @@ const SCH = {
     const sub = g.id === 'found' ? 'Logos the app linked from online: check each one' : g.schools.length ? 'Soonest game first' : 'Nothing here: every school has one.';
     return '<section class="panel lib-pane' + (App.tmp.schSwap ? ' lib-swap' : '') + '" data-sch-pane="' + esc(g.id) + '"><div class="panel-b stack" style="gap:12px">' + back +
       '<div class="lib-ph"><div class="lib-ph-t"><h2 class="lib-h2">' + esc(g.label) + '</h2><span class="muted">' + esc(sub) + '</span></div></div>' +
-      (rows ? '<div class="scroll-x" data-find-scope="schools"><table class="tbl sc-tbl" data-sch-table><thead><tr><th>School</th><th>Boards</th><th>Next game</th><th><span class="sr">Fix</span></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+      (rows ? '<div class="scroll-x" data-find-scope="schools"><table class="tbl sc-tbl" data-sch-table><thead><tr><th>School</th><th>Displays</th><th>Next game</th><th><span class="sr">Fix</span></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
         : '<div class="empty">' + (g.id === 'found' ? 'Logos the app finds online show up here to check, with a Found online mark.' : 'Nothing to do here.') + '</div>') + '</div></section>';
   },
   /** On a phone: back to the list, a real button that names it (5-second test: a thin "‹ Schools" link was missed 4 of 4). */
   back(st) {
-    const to = st.show === 'sport' ? 'All sports' : st.show === 'needs' ? 'Needs work' : 'All boards';
+    const to = st.show === 'sport' ? 'All sports' : st.show === 'needs' ? 'Needs work' : 'All displays';
     return '<button class="btn sm lib-back sch-back" data-act="schBack" data-fid="sch-back">' + icon('left', 'ico-sm') + esc(to) + '</button>';
   },
   /** The line under the strip: what the pick means. */
@@ -187,9 +187,9 @@ const SCH = {
     const g = st.group;
     if (st.show === 'needs') { const n = st.N.count, by = st.N.groups.filter(x => x.id !== 'found' && x.schools.length).map(x => x.schools.length + ' ' + ({ logo: x.schools.length === 1 ? 'logo' : 'logos', code: x.schools.length === 1 ? 'Shorthand code' : 'Shorthand codes', mascot: x.schools.length === 1 ? 'mascot' : 'mascots' })[x.id]); return n ? plural(n, 'school') + ' ' + (n === 1 ? 'needs' : 'need') + ' work: ' + by.join(', ') + ' to fill. The games coming soonest are first.' : 'Every school has a logo, a Shorthand code and a mascot.'; }
     if (st.show === 'az') return 'Every school A to Z, ● beside this season’s opponents.';
-    if (!g) return st.show === 'board' ? 'No scoreboards yet: add one in Settings › General › Playback Systems, or show the schools A to Z.' : 'No games with an opponent this season yet.';
+    if (!g) return st.show === 'board' ? 'No displays yet: add a playback system in Settings › General › Playback Systems, or show the schools A to Z.' : 'No games with an opponent this season yet.';
     const nx = g.schools.map(x => x.next).filter(Boolean).sort()[0], left = g.toFill || C.schoolPrint(App.M, SCH.printFrom(g.kind === 'none' ? null : g).o).missing.length;
-    return (nx ? 'Next game ' + (g.kind === 'board' ? 'on the ' : 'of ') + g.name + ': ' + C.fmtDate(nx, { weekday: true }) + '. ' : g.name + ': ') + (g.toAdd ? plural(g.toAdd, 'school') + ' to add' + (g.toFill ? ', ' + g.toFill + ' to fill' : '') + '.' : left ? plural(left, 'school') + ' to fill in before the print.' : g.schools.length ? (nx ? 'Every' : 'every') + ' school is ready to print.' : 'no games this season yet.') + ' Pick a ' + (st.show === 'board' ? 'board' : 'sport') + ' to see its schools.';
+    return (nx ? 'Next game ' + (g.kind === 'board' ? 'on the ' : 'of ') + g.name + ': ' + C.fmtDate(nx, { weekday: true }) + '. ' : g.name + ': ') + (g.toAdd ? plural(g.toAdd, 'school') + ' to add' + (g.toFill ? ', ' + g.toFill + ' to fill' : '') + '.' : left ? plural(left, 'school') + ' to fill in before the print.' : g.schools.length ? (nx ? 'Every' : 'every') + ' school is ready to print.' : 'no games this season yet.') + ' Pick a ' + (st.show === 'board' ? 'display' : 'sport') + ' to see its schools.';
   }
 };
 Views['e-schools'] = {
@@ -246,7 +246,7 @@ Object.assign(Act, {
       '<input class="inp sm" value="' + esc(v) + '" data-input="scColHex" data-k="' + esc(k) + '" maxlength="7" spellcheck="false" placeholder="#C8102E" aria-label="' + esc(label + ' colour: type or paste it') + '" data-fid="' + esc('sc-col-' + k + '-hex') + '" style="width:7.5em">' +
       '<button class="btn sm" data-act="scColClear" data-k="' + esc(k) + '" data-fid="' + esc('sc-col-' + k + '-clear') + '">Clear</button></div>';
     UI.modal('<div class="modal-h"><div class="modal-t">' + esc(s.name + '’s colours') + '</div><button class="icon-btn" data-act="closeModal" aria-label="Close">' + icon('x') + '</button></div>' +
-      '<div class="modal-b stack" data-sc-colours><div>Pick each colour, or paste its code (like #C8102E). They show next to the Shorthand here and on the scoreboard print.</div>' +
+      '<div class="modal-b stack" data-sc-colours><div>Pick each colour, or paste its code (like #C8102E). They show next to the Shorthand here and on the display print.</div>' +
       line('primary', 'Primary', s.primary) + line('secondary', 'Secondary', s.secondary) + '<div class="muted" data-sc-col-why aria-live="polite"></div></div>' +
       '<div class="modal-f"><span class="grow"></span><button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="scColGo" data-fid="sc-col-go">Save colours</button></div>', { sticky: true });
     const f = $('#overlay [data-fid="sc-col-primary-hex"]'); if (f) f.focus();
@@ -314,7 +314,7 @@ Object.assign(Act, {
     UI.modal('<div class="modal-h"><div class="modal-t">Add a school</div><button class="icon-btn" data-act="closeModal" aria-label="Close">' + icon('x') + '</button></div>' +
       '<div class="modal-b stack" data-sc-add><label class="field">School<input class="inp" data-sc-new="school" maxlength="60" placeholder="Allen" data-fid="sc-new-school"></label>' +
       '<label class="field">Mascot<input class="inp" data-sc-new="mascot" maxlength="60" placeholder="Eagles" data-fid="sc-new-mascot"></label>' +
-      '<label class="field">Shorthand<input class="inp" data-sc-new="code" maxlength="12" spellcheck="false" placeholder="The scoreboard’s logo code" data-fid="sc-new-code"></label>' +
+      '<label class="field">Shorthand<input class="inp" data-sc-new="code" maxlength="12" spellcheck="false" placeholder="The display’s logo code" data-fid="sc-new-code"></label>' +
       '<div class="muted" data-sc-add-why aria-live="polite"></div></div>' +
       '<div class="modal-f"><span class="grow"></span><button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="scAddGo" data-fid="sc-add-go">Add the school</button></div>', { sticky: true });
   },
@@ -1070,7 +1070,7 @@ const SCN = {
       return '<label class="check scn-row" data-scn-row="' + esc(r.id) + '"><input type="checkbox" data-change="scnTick" data-id="' + esc(r.id) + '" data-fid="scn-' + esc(r.id.replace(/\W+/g, '-')) + '"' + (t.on[r.id] ? ' checked' : '') + '>' +
         '<span><b>' + esc(r.from) + '</b> → <b>' + esc(r.to) + '</b>' + (r.ours ? ' ' + tag('our school', 'outline') : '') + (note ? ' <span class="muted">' + esc(note) + '</span>' : '') + '</span></label>';
     };
-    const group = g => '<fieldset class="lf-group" data-scn-group="' + esc(g.id) + '"><legend><b>' + esc(g.label) + '</b> <span class="muted">· ' + g.rows.length + (g.id === 'code' ? ' · not ticked: check them against the board first' : '') + '</span></legend>' +
+    const group = g => '<fieldset class="lf-group" data-scn-group="' + esc(g.id) + '"><legend><b>' + esc(g.label) + '</b> <span class="muted">· ' + g.rows.length + (g.id === 'code' ? ' · not ticked: check them against the display first' : '') + '</span></legend>' +
       '<div class="stack" style="gap:4px">' + g.rows.map(line).join('') + '</div></fieldset>';
     const body = !rows.length ? '<div class="empty" data-scn-empty>Nothing to clean up: Claude found nothing to fix in your ' + esc(plural(t.read || App.M.schools.length, 'school')) + '.</div>'
       : '<div data-scn-lead>Claude read your ' + esc(plural(t.read || App.M.schools.length, 'school')) + ' and suggests ' + esc(plural(rows.length, 'change')) + '. ' + rows.filter(r => r.tick).length + ' ' + (rows.filter(r => r.tick).length === 1 ? 'is' : 'are') + ' ticked. Nothing changes until you press Apply; one Undo brings it all back.</div>' +

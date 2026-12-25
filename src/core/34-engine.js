@@ -1966,7 +1966,7 @@
     var out = [], rows = {}; if (!M || M.readOnly) return out;
     (machines || []).filter(Boolean).forEach(function (m) {
       var b = M.boardByKey ? M.boardByKey[str(m.board)] : null;
-      if (!m.paired || m.engine || !b || b.active === false || norm(b.venue) || !boardDakList(M, b)) return;
+      if (!m.paired || m.engine || !b || b.active === false || systemVenues(M, b).length || !boardDakList(M, b)) return;
       var r = rows[b.key];
       if (!r) {
         r = rows[b.key] = { id: 'dak-serves:' + b.key, ws: 'crew', level: 'bad', machine: str(m.id), board: b.key, blocked: [], due: dayOf(now),
@@ -2458,7 +2458,7 @@
    * kind, name, fileName }], the stills and videos with no button yet; absent when nothing was listed), holds (Q-056: [{ fileKey, version, kind,
    * name, eventKeys }], each listed file the courier holds while one of its games is on; absent when nothing was listed) }. */
   function courierBoardList(M, boardKey, o) {
-    var bd = M.boardByKey && M.boardByKey[boardKey], left = [], versions = {}, nowMs = +o.nowMs, localOf = o.localOf, eng = boardLogoList(bd), own1 = eng || boardOwnList(bd);  // eng: an Engine's own list, logos and colours only (its media comes in its catalog); own1: a Switcher's or Replay's own list (docs/engine/courier/machine-list.md)
+    var bd = M.boardByKey && M.boardByKey[boardKey], left = [], versions = {}, nowMs = +o.nowMs, localOf = o.localOf, eng = boardLogoList(bd) || (!!o.logosOnly && boardDakList(M, bd)), own1 = eng || boardOwnList(bd);  // eng: an Engine's own list, or the old key it reads whose Daktronics isn't paired (o.logosOnly): logos and colours only (its media comes in its catalog); own1: a Switcher's or Replay's own list (docs/engine/courier/machine-list.md)
     if (!bd || (bd.kind !== 'Board' && !own1 && !boardDakList(M, bd) && !o.last)) return { list: null, why: 'not a board', left: left, versions: Object.assign({}, o.versions || {}) };
     var name = str(bd.name);
     if (!courierNameOk(name)) return { list: null, why: 'the board’s name', left: left, versions: Object.assign({}, o.versions || {}) };

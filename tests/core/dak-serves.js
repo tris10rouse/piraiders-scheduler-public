@@ -28,6 +28,7 @@ T('a paired Daktronics gets its own files with no scoreboard row; only one with 
   assert.deepEqual(rows(db, [mach('BD0010')]), [], 'an older setup: it takes its place from the scoreboard it serves');
   assert.deepEqual(C.boardLists(model(db), 'BD0010'), ['BD0001']);
   db.Boards[3].Active = false; assert.deepEqual(C.boardLists(model(db), 'BD0010'), ['BD0010', 'BD0001'], 'that scoreboard not in use: its own list');
+  assert.deepEqual(rows(db, [mach('BD0010')]), [], 'its games still come by that scoreboard’s venue');
 });
 
 T('Q-107: the machine’s Playback Systems status counts the line as a problem', () => {

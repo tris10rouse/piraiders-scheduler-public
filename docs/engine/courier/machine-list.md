@@ -30,7 +30,7 @@ a list of its own.
   - An NDI Playback Engine has a list of its own with every active school's logo and the colours file, and no media: its media comes in its
     catalog. `windows` has the games at its venue.
   - An Engine set up under a scoreboard key whose row has since become a Daktronics Playback, still named in the Engine's Serves, goes on
-    reading that key: the Scheduler writes that list while the Engine is paired, with every active school's logo.
+    reading that key: the Scheduler writes that list while the Engine is paired, with every active school's logo. While that Daktronics isn't paired, it has only the logos and the colours.
 
 Before the first real delivery, check on each machine which folder its software reads, which file types it takes, and that
 it is not disturbed while running. Until its folders are picked in Setup, the courier copies nothing.

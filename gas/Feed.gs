@@ -998,12 +998,12 @@ function feedHealth_(x, m, status) {
  * and Wait until after presses. A read that fails gives null (then nothing to show, never an error). */
 function feedServed_(F, rows) {
   try {
-    var st = feedBoardsStateRead_(F.exchange), serves = {}, B = dbRead_(['Boards']), M = { boards: Core.boardList(B), boardByKey: {} }, told = {}, couriers = Core.engineCourierStatus(rows).couriers;
+    var st = feedBoardsStateRead_(F.exchange), serves = {}, engines = {}, B = dbRead_(['Boards']), M = { boards: Core.boardList(B), boardByKey: {} }, told = {}, couriers = Core.engineCourierStatus(rows).couriers;
     M.boards.forEach(function (b) { M.boardByKey[b.key] = b; });
     feedPcs_().forEach(function (q) { var c = couriers[String(q.id)]; if (c && q.board) told[String(q.board)] = Object.keys(c.boards); });
-    M.boards.forEach(function (b) { serves[b.key] = Core.boardListsRead(M, b.key, told[b.key]); });
+    M.boards.forEach(function (b) { serves[b.key] = Core.boardListsRead(M, b.key, told[b.key]); if (Core.boardLogoList(b)) engines[b.key] = told[b.key] || []; });
     var use = Core.boardHealthRows(M).map(function (b) { return b.key; });  // Q-096 review 6: Health check's scoreboards, and the playback systems' own lists
-    return { st: st, copied: Core.courierCopied(rows, st), serves: serves, use: use, presses: feedGet_(FEED_P_HOLDS_) || {} };
+    return { st: st, copied: Core.courierCopied(rows, st), serves: serves, engines: engines, use: use, presses: feedGet_(FEED_P_HOLDS_) || {} };
   } catch (e) { return null; }
 }
 /** Q-055 (decision N): per Playback machine row, the stills and videos its boards' last lists carry with no Daktronics button yet: { board,
@@ -1012,7 +1012,7 @@ function feedNewButtons_(x) {
   if (!x) return function () { return []; };
   var st = x.st, copied = x.copied, serves = x.serves;
   return function (machine) {
-    var out = [];
+    var out = []; if (x.engines[String(machine || '')]) return out;  // an Engine has no Daktronics buttons to make
     (serves[String(machine || '')] || []).forEach(function (bk) {
       var b = st.boards[bk]; if (!b || b.off) return;
       (b.fresh || []).forEach(function (x) { var c = copied[bk] && copied[bk][x.fileKey]; out.push({ board: bk, fileKey: String(x.fileKey), version: +x.version || 0, kind: String(x.kind), name: String(x.name), fileName: String(x.fileName), copied: !!(c && c.got >= (+x.version || 0)) }); });
@@ -1025,8 +1025,9 @@ function feedNewButtons_(x) {
 function feedHeld_(x, nowMs) {
   if (!x) return function () { return []; };
   return function (machine) {
-    var out = [];
+    var out = [], told = x.engines[String(machine || '')];  // an Engine holds files only of the lists it says it reads
     (x.serves[String(machine || '')] || []).forEach(function (bk) {
+      if (told && told.indexOf(bk) < 0) return;
       Core.courierHeld(x.st.boards[bk], x.copied[bk] || {}, x.presses[bk] || {}, nowMs).forEach(function (h) { out.push(Object.assign({ board: bk }, h)); });
     });
     return out;
@@ -1324,7 +1325,7 @@ function feedBoardsRun_(nowMs, only) {
       // Q-056 (decision G): his Send now presses ride on the version he pressed them for, until that game ends (courierBoardList checks both).
       var mine = presses[bd.key] || {}, sends = {};
       Object.keys(mine).forEach(function (k) { if (mine[k] && mine[k].send === true) sends[k] = mine[k]; });
-      var r = Core.courierBoardList(M, bd.key, { localOf: feedLocalOf_, nowMs: nowMs, listSequence: 1, drive: drive, colours: colours, versions: b.versions || {}, journal: journal, sendNow: sends, last: last });
+      var r = Core.courierBoardList(M, bd.key, { localOf: feedLocalOf_, nowMs: nowMs, listSequence: 1, drive: drive, colours: colours, versions: b.versions || {}, journal: journal, sendNow: sends, last: last, logosOnly: !pairedOn[bd.key] });
       if (!r.list) { b.why = r.why; st.boards[bd.key] = b; return; }
       var kept = Core.courierHoldKeep(mine, r.versions, nowMs);
       Object.keys(mine).forEach(function (k) { if (!kept[k]) stale.push([bd.key, k, mine[k] && mine[k].at]); });  // a newer version or the game's end clears it

@@ -198,9 +198,15 @@ test('a Daktronics with no scoreboard has its own list: its venue’s media, its
   const lists = () => Object.values(w.items).filter(x => x.kind === 'file' && x.name === 'list.json').map(x => w.where(x).split(' › ').pop()).sort(), colours = () => Object.values(w.items).some(x => x.name === 'colours.json' && /BD0010/.test(w.where(x)));
   w.gas.feedBoardsRun_(); assert.deepEqual(lists(), [], 'nothing paired: none');
   w.gas.apiMachinePair({ board:'BD0020' }); w.gas.feedBoardsRun_(); assert.deepEqual(lists(), ['BD0010', 'BD0020'], 'the Engine’s, and the one it was set up with'); assert.ok(colours());
+  assert.ok(Object.values(w.items).filter(x => x.name === 'list.json').every(x => JSON.parse(x.text).files.every(f => f.kind === 'logo' || f.kind === 'data')), 'no media until the Daktronics is paired');
   const b = w.row('Boards', 'BD0020'); w.save({ table:'Boards', key:'BD0020', before:b, after:{ ...b, Serves:'' } }); w.gas.feedBoardsRun_();
   const json = () => JSON.parse(Object.values(w.items).find(x => x.name === 'list.json' && /BD0010/.test(w.where(x))).text); assert.deepEqual(json().files, [], 'nobody reads it now');
   const p = clone(w.gas.apiMachinePair({ board:'BD0010' })); assert.ok(json().files.some(f => f.fileKey === 'BD0010-COLOURS'), 'paired: there at once');
   assert.deepEqual(p.machines.find(m => m.board === 'BD0010').health.map(h => h.board), ['BD0010']);
+  const x = { serves:{ BD0010:['BD0010'], BD0020:['BD0010'] }, engines:{ BD0020:[] }, copied:{}, presses:{}, st:{ boards:{ BD0010:{ fresh:[{ fileKey:'EF0001', version:1, kind:'picture', name:'Intro', fileName:'Intro.png' }],
+    holds:[{ fileKey:'EF0001', version:1, kind:'picture', name:'Intro', eventKeys:['EV9701'] }], windows:[{ eventKey:'EV9701', start:'2026-10-09T19:00:00-05:00', end:'2026-10-09T22:00:00-05:00' }], versions:{ EF0001:{ version:1 } } } } } };
+  const at = Date.parse('2026-10-10T01:00:00Z'), n = f => ['BD0010', 'BD0020'].map(k => f(k).length);
+  assert.deepEqual(n(w.gas.feedNewButtons_(x)), [1, 0], 'no Daktronics button to make on an Engine');
+  assert.deepEqual(n(w.gas.feedHeld_(x, at)), [1, 0], 'an Engine that hasn’t said it reads the list holds nothing'); x.engines.BD0020 = ['BD0010']; assert.deepEqual(n(w.gas.feedHeld_(x, at)), [1, 1]);
   assert.equal(w.errors.length, 0, w.errors.join('\n'));
 });

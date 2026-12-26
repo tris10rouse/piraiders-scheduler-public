@@ -1883,13 +1883,12 @@
    * that version). → [{ id, ws, level, title, sub, due, machine, board }]. Never in a closed year. */
   /** Q-069: Today › Needs you: an Engine machine that is sent nothing. machines: every machine apiMachines lists (as engineServedBoards';
    * name: as the page names it; paired; catalog2: its signed capabilities file says it reads catalog version 2). Pass them all: the catalog
-   * version is decided over every paired machine, as the server's feedCatalogPlan_ does. → [{ id, ws, level, machine, board, title, sub, due,
-   * blocked: [ids of the machines sent nothing because of the machine the line is about] (Q-096 review 2: every one of them) }], by id.
+   * version is decided over every paired machine, as the server's feedCatalogPlan_ does. → [{ id, ws, level, machine, board, title, sub, due }], by id.
+   * An old Engine beside one that reads version 2 always gets a line: it can't read the catalog that goes out. The others are never held back by it.
    * Q-096: only when that is true (EVENT_CATALOG_2.md section 4). Its row serves no scoreboard and no coming game or recurring media is on the
    * row itself, and either the catalog is version 2, its machine is in a systems entry (every game at its venue, Q-073) but its row belongs to
    * no venue (a machine in no systems entry keeps everything version 2 sends: never a line), or it is version 1 and that whole catalog is
-   * empty (every machine keeps all of it: what any Engine row serves reaches every machine). Q-096 review: version 1 because another Engine machine doesn't read version 2 (an old Engine)
-   * names that machine, so a line always says why and what to do. One never heard from holds nothing back and gets no line. */
+   * empty (every machine keeps all of it: what any Engine row serves reaches every machine). One never heard from gets no line. */
   function engineServesNothingRows(M, machines, now) {
     var out = []; if (!M || M.readOnly) return out;
     var L = (machines || []).filter(Boolean), today = dayOf(now), boards = boardScoreboardsInUse(M).length, at = 'its row in Settings › General › Playback Systems';
@@ -1897,7 +1896,7 @@
     var plan = enginePagePlan(M, paired), inPlan = {};
     plan.systems.forEach(function (x) { x.installationIds.forEach(function (id) { inPlan[id] = 1; }); });
     var nameOf = function (m) { var b = M.boardByKey ? M.boardByKey[str(m.board)] : null; return str(m.name) || (b ? b.name : '') || 'its machine'; };
-    var held = {}, v2 = plan.version >= 2;
+    var v2 = plan.version >= 2;
     var inUse = function (keys) {  // Q-096 review 5: only a scoreboard row in use is sent anything (boardScoreboardsInUse's rule): a stale tick on an unticked row counts for nothing
       return keys.filter(function (k) { var x = M.boardByKey ? M.boardByKey[k] : null; return !!x && x.kind === 'Board' && x.active !== false; });
     };
@@ -1913,7 +1912,13 @@
       if (served === null || inUse(served).length || served.some(coming)) return out;
     }
     L.forEach(function (m) {
-      var b = m.engine && M.boardByKey ? M.boardByKey[str(m.board)] : null;
+      var b = M.boardByKey ? M.boardByKey[str(m.board)] : null;
+      if (v2 && b && inPlan[str(m.id)] && (m.engine || m.said) && !m.catalog2) {  // an old Engine beside an up-to-date one: whatever its row serves, it can't read the list that goes out
+        out.push({ id: 'engine-serves:' + str(m.id), ws: 'crew', level: 'bad', machine: str(m.id), board: b.key, due: today, title: 'Update the Engine on ' + nameOf(m),
+          sub: 'Its Engine is too old to read the app’s game list, so it gets no new games or changes. The other Engines still get theirs. Press Update now on ' + at + '.' });
+        return;
+      }
+      if (!m.engine) return;
       if (!b || !boardHasCourier(b) || inUse(boardServes(M, b.key)).length) return;  // Q-073 part 3: no Serves to tick on a Switcher or Replay
       if (coming(b.key)) return;
       if (v2 && !inPlan[str(m.id)]) return;  // Q-096 review 3 (section 4): a machine in no systems entry keeps everything version 2 sends
@@ -1929,32 +1934,9 @@
       } else if (!inPlan[str(m.id)]) {
         if (boardKindOf(b.kind) === ENGINE_SYSTEM_KIND) return;  // bug-check: not a paired Engine installation the plan knows: nothing he can clear here
         out.push(Object.assign(row, { title: 'Set the Kind of ' + name + ' to NDI Playback Engine', sub: 'The Engine runs on it, but ' + at + ' has Kind ' + boardKindOf(b.kind) + ', so the Engine is sent nothing.' }));
-      } else if (!m.catalog2) {
+      } else {  // version 1 with this machine in the plan: it doesn’t read version 2
         out.push(Object.assign(row, { title: 'Update the Engine on ' + name, sub: 'Its Engine doesn’t read the app’s new game list yet, so the Engine is sent nothing. Press Update now on ' + at + '.' }));
-      } else {
-        // Q-096 review: it reads the new list, but another Engine machine doesn't, so the app still sends the old one: name that machine
-        L.forEach(function (x) {
-          var xid = str(x.id); if (!inPlan[xid] || !(x.engine || x.said) || x.catalog2 || xid === str(m.id)) return;  // one never heard from holds nothing back (engineCatalogPlan)
-          var h = held[xid] || (held[xid] = { x: x, ms: [] }); if (!h.ms.some(function (y) { return str(y.id) === str(m.id); })) h.ms.push(m);
-        });
       }
-    });
-    // Q-096 review 2: one line per machine holding the list back, carrying every machine it leaves with nothing (blocked: [ids]), so Health
-    // check is bad for each of them; its id stays the same whichever machines it blocks, so his tick sticks. Its own "Update the Engine" line
-    // (id engine-serves:<it>) carries them instead. Sorted, so the order apiMachines lists machines in never matters.
-    var byName = function (a, b) { var p = nameOf(a), q = nameOf(b); return p < q ? -1 : p > q ? 1 : str(a.id) < str(b.id) ? -1 : str(a.id) > str(b.id) ? 1 : 0; };
-    Object.keys(held).sort().forEach(function (xid) {
-      var x = held[xid].x, ms = held[xid].ms.sort(byName), one = ms.length === 1, xn = nameOf(x), names = joinAnd(ms.map(nameOf));
-      var ids = ms.map(function (y) { return str(y.id); }).sort(), them = one ? names + ' is' : names + ' are';
-      var own = out.filter(function (r) { return r.machine === xid && /^Update the Engine on /.test(r.title); })[0];
-      if (own) {
-        own.blocked = ids;
-        own.sub = own.sub.replace(/ Press Update now on /, ' Until it does, ' + them + ' sent nothing too, though ' + (one ? 'its Engine reads' : 'their Engines read') + ' the new list. Press Update now on ');
-        return;
-      }
-      var why = (one ? 'The Engine on ' + names + ' reads' : 'The Engines on ' + names + ' read') + ' the app’s new game list, but the app sends that list only once every Engine machine reads it, so ' + them + ' sent nothing. ';
-      var row = { id: 'engine-update:' + xid, ws: 'crew', level: 'bad', machine: xid, board: str(x.board), blocked: ids, due: today };
-      out.push(Object.assign(row, { title: 'Update the Engine on ' + xn, sub: why + 'Press Update now on ' + xn + '’s row in Settings › General › Playback Systems.' }));
     });
     return out.sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
   }

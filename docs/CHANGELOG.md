@@ -1,3 +1,7 @@
+## [2.295.1] – 2026-12-26
+
+**For you:** A slideshow you copy to another game now plays there. The Engine was told it was a slide deck not turned into pictures, even though its pictures were there. Today also stops counting graphics the app already took in as new files in PiRaiders Imports.
+
 ## [2.295.0] – 2026-12-26
 
 **For you:** Library › Schools › Paste rows… now takes each school’s two colours, so you can fill in the whole list at once. The check shows every change before you add it, and a blank changes nothing.

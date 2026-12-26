@@ -196,7 +196,7 @@ test('an Engine is sent each school’s name and mascot beside the colours, and 
   [['Event Feed Folder ID', ex.id], [C.DRIVE_MAIN_KEY, pi.id]].forEach(([k, v]) => { const b = w.row('Settings', k) || null; w.save({ table:'Settings', key:k, before:b, after:{ Setting:k, Notes:'', ...b, Value:v } }); });
   const own = n => JSON.parse(Object.values(w.items).find(x => x.name === n && /BD0020/.test(w.where(x))).text), entry = part => own('list.json').files.find(f => f.fileKey === 'BD0020-' + part);
   w.gas.apiMachinePair({ board:'BD0020' }); assert.deepEqual(own('schools.json').schools, clone(doc.schools)); assert.deepEqual(schemas.check('board-list', own('list.json')), []);
-  const names = entry('SCHOOLS'); assert.deepEqual([names.kind, names.tags, names.suggestedFileName, names.version], ['data', ['colours', 'schools'], 'schools.json', 1]); assert.match(names.drivePath, /BD0020\/schools\.json$/);
+  const names = entry('SCHOOLS'); assert.deepEqual([names.kind, names.tags, names.suggestedFileName, names.version], ['data', ['colours', 'schools'], 'schools-BD0020.json', 1]); assert.match(names.drivePath, /BD0020\/schools\.json$/);
   const b = w.row('Schools', 'SC0002'); w.save({ table:'Schools', key:'SC0002', before:b, after:{ ...b, Mascot:'Rapids' } }); w.gas.feedBoardsRun_();
   assert.equal(own('schools.json').schools.RVB.mascot, 'Rapids'); assert.deepEqual([entry('SCHOOLS').version, entry('COLOURS').version], [2, 1], 'only the file that changed is sent again');
   const seq = own('list.json').listSequence; w.gas.feedBoardsRun_(); assert.equal(own('list.json').listSequence, seq, 'nothing new: nothing written');

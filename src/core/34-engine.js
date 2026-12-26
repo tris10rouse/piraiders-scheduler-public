@@ -2673,8 +2673,9 @@
         drivePath: str(f.drivePath), size: +f.size, md5: str(f.md5), sha256: f.sha256 || null, eventKeys: list.windows.map(function (w) { return w.eventKey; }), sendNow: sendNowOf(key, +f.version), _order: Infinity });
     };
     dataFile('COLOURS', 'colours.json', ['colours'], o.colours);
-    // The school names travel with the colours' tag, so the job that brings the colours brings them too, on every Engine.
-    dataFile('SCHOOLS', 'schools.json', ['colours', 'schools'], o.schools);
+    // The school names travel with the colours' tag, so the job that brings the colours brings them too, on every Engine. Saved under its
+    // list's own name: an Engine that reads two lists keeps both in one folder.
+    dataFile('SCHOOLS', 'schools-' + bd.key + '.json', ['colours', 'schools'], o.schools);
     // P1: every entry checked before it is written; one that would fail is left out, never the whole list.
     files = files.filter(function (e) {
       var tmp = Object.assign({}, e); delete tmp._order;

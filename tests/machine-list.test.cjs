@@ -65,12 +65,13 @@ test('the server writes a TriCaster’s list only once it is paired, and takes r
   const lists = () => Object.values(w.items).filter(x => x.kind === 'file' && x.name === 'list.json').map(x => w.where(x).split(' › ').pop()).sort();
   assert.equal(w.gas.feedBoardsRun_(0, 'BD0012').boards, 0); assert.ok(w.gas.feedBoardsRun_(), 'the feed is on'); assert.deepEqual(lists(), ['BD0001'], 'not paired: as before');
   assert.throws(() => w.gas.apiMachinePair({ board:'BD0001' }), /not a display/);
-  const r = clone(w.gas.apiMachinePair({ board:'BD0012' })); assert.equal(r.keyId, 'k1'); assert.deepEqual(lists(), ['BD0001', 'BD0012'], 'there at once, for the courier’s Setup'); assert.ok(!Object.values(w.items).some(x => x.name === 'colours.json' && /BD0012/.test(w.where(x))));
+  const r = clone(w.gas.apiMachinePair({ board:'BD0012' })); assert.equal(r.keyId, 'k1'); assert.equal(r.code, C.enginePairingCode(C.engineBase32Bytes(r.secret), 'k1'), 'one code to enter'); assert.deepEqual(lists(), ['BD0001', 'BD0012'], 'there at once, for the courier’s Setup'); assert.ok(!Object.values(w.items).some(x => x.name === 'colours.json' && /BD0012/.test(w.where(x))));
   const me = r.machines.find(m => m.board === 'BD0012'); assert.deepEqual([me.files.have, me.newButtons], [0, []]); assert.equal(me.upd.product, 'courier');
   const serves = w.gas.feedServesFn_({ id:PC, board:'BD0012' }, src.Boards); assert.deepEqual([clone(serves(PC)), clone(serves('other'))], [['BD0012'], []]);
   const json = () => JSON.parse(Object.values(w.items).find(x => x.name === 'list.json' && /BD0012/.test(w.where(x))).text), b = w.row('Boards', 'BD0012'), first = json(); assert.equal(first.listSequence, 1);
   w.save({ table:'Boards', key:'BD0012', before:b, after:{ ...b, Kind:'Daktronics Playback', Serves:'BD0001' } }); w.gas.feedBoardsRun_(); assert.deepEqual([json().windows, json().files, json().listSequence], [[], [], 2], 'it reads a scoreboard’s list now: a last, empty list');
   w.gas.feedBoardsRun_(); assert.equal(json().listSequence, 2, 'once');
+  const again = clone(w.gas.apiMachinePair({ board:'BD0012' })); assert.deepEqual([again.kept, again.id, again.code], [true, r.id, C.enginePairingCode(C.engineBase32Bytes(again.secret), 'k2')], 'Pair again: the same folder, the next key in the code');
   assert.equal(w.errors.length, 0, w.errors.join('\n'));
 });
 test('each piece on the TriCaster has a player, picked per game or per group, and its list says which', () => {

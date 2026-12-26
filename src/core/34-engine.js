@@ -1348,6 +1348,16 @@
     var bytes = engineHexBytes(hex.slice(0, 64));
     return { bytes: bytes, hex: hex.slice(0, 64), text: engineBase32(bytes).replace(/(.{4})(?=.)/g, '$1 ') };
   }
+  /** The one code to enter on a machine (contract 8.2, One code): the secret's 13 groups, then a group that carries the key's number and a
+   * check, so nobody sees or types a key number. 20 bits: n of k<n> (14 bits), then the first 6 bits of
+   * SHA-256('piraiders-pairing/1:' + the 52 characters + ':' + keyId). An older Engine or courier takes the first 13 groups and k<n>. */
+  function enginePairingCode(bytes, keyId) {
+    var n = /^k[0-9]{1,4}$/.test(str(keyId)) ? +str(keyId).slice(1) : 0, body = engineBase32(bytes || []), last = '';
+    if (n < 1 || body.length !== 52) throw new Error('not a pairing key');
+    var bits = n * 64 + (parseInt(engineSha256('piraiders-pairing/1:' + body + ':k' + n).slice(0, 2), 16) >> 2);
+    for (var i = 15; i >= 0; i -= 5) last += ENGINE_B32.charAt((bits >> i) & 31);
+    return (body + last).replace(/(.{4})(?=.)/g, '$1 ');
+  }
   /** Strict UTF-8 → a string, or null (a broken sequence, an overlong form, a surrogate, past U+10FFFF). Bytes may be signed (Apps Script). */
   function engineUtf8Strict(bytes) {
     var b = bytes || [], n = b.length, i = 0, s = '';

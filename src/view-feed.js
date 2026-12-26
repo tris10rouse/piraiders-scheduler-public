@@ -344,7 +344,7 @@ const MACH = {
 };
 Object.assign(Act, {
   /** Q-039 (D, the courier's C-019): a fresh folder and a new code for one machine, shown once. Q-071: Pair again (same account) keeps the
-   * machine's folder and makes only a new code with the next key number. */
+   * machine's folder and makes only a new code. The key's number travels inside the code's last group; only an older version asks for it. */
   async machPair(el) {
     const key = el.dataset.key, b = App.M.boardByKey[key]; if (!b) return;
     const m = MACH.onRow(key);
@@ -356,13 +356,14 @@ Object.assign(Act, {
     try { r = await Api.machinePair({ board: key, email: String(email).trim() }); } catch (e) { UI.toast('Couldn’t pair ' + b.name + ': ' + ((e && e.message) || e), 'err'); return; }
     MACH.seen({ made: true, machines: r.machines || [] });
     UI.modal('<div class="modal-h"><div class="modal-t">Pairing code for ' + esc(b.name) + '</div></div><div class="modal-b" data-mach-code>' + (r.kept
-      ? '<p class="muted" style="margin:0 0 8px">On ' + esc(b.name) + ', enter this new code and key number <b data-mach-key>' + esc(r.keyId) + '</b> in the Engine’s (or the courier’s) pairing box. It keeps its folder, so nothing else changes there:</p>' +
+      ? '<p class="muted" style="margin:0 0 8px">On ' + esc(b.name) + ', enter this new code in the Engine’s (or the courier’s) pairing box. It keeps its folder, so nothing else changes there:</p>' +
         '<p style="margin:0 0 12px" data-mach-made><b>Same folder</b> <span class="muted ds-2">· ' + esc(r.folder) + '</span></p>'
       : '<p style="margin:0 0 8px"><b>Pair one machine at a time: finish this one’s setup before pairing the next.</b></p>' +
-        '<p class="muted" style="margin:0 0 8px">On ' + esc(b.name) + ', type this code into the courier’s (or the Engine’s) pairing box (key ' + esc(r.keyId) + '). If it lists several new folders, pick the one made at this time:</p>' +
+        '<p class="muted" style="margin:0 0 8px">On ' + esc(b.name) + ', enter this code in the Engine’s (or the courier’s) pairing box. If it lists several new folders, pick the one made at this time:</p>' +
         '<p style="margin:0 0 12px" data-mach-made><b>Folder made ' + esc(MACH.when(r.made)) + '</b> <span class="muted ds-2">· ' + esc(r.folder) + '</span></p>') +
-      '<div class="feed-code" aria-label="Pairing code">' + esc(r.secret) + '</div><p class="muted ds-2" style="margin:12px 0 0">It is shown only now: when you close this window it is gone. Lost it? Pair again.</p></div>' +
-      '<div class="modal-f"><button class="btn primary" data-act="modalNo" autofocus>Done</button></div>');
+      '<div class="feed-code" aria-label="Pairing code">' + esc(r.code) + '</div><p class="muted ds-2" style="margin:12px 0 0">It is shown only now: when you close this window it is gone. Lost it? Pair again.</p>' +
+      '<details class="muted ds-2" style="margin:8px 0 0" data-mach-older><summary>Does it ask for a key number?</summary><p style="margin:4px 0 0">That computer has an older version. Type <b>' + esc(r.keyId) + '</b> as the key number, and leave the last group (' + esc(r.code.slice(-4)) + ') off the code.</p></details></div>' +
+      '<div class="modal-f"><button class="btn" data-act="copyText" data-text="' + esc(r.code) + '" data-label="The pairing code">Copy the code</button><button class="btn primary" data-act="modalNo" autofocus>Done</button></div>');
   },
   async machLink(el) {
     const id = el.dataset.id, board = el.value, b = App.M.boardByKey[board]; if (!board || !b) return;

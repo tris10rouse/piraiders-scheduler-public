@@ -1023,7 +1023,7 @@
     if (schoolSpellings(name).concat(schoolSpellings(t)).some(function (x) { return set[x]; })) return true;
     try { return !!(M && M.db && crossSchoolOf(M, name, '')); } catch (e) { return false; }
   }
-  var NOT_TEAM_RE = /(^|[^a-z0-9])(alumni|meets?|invitational|invite|relays|tournament|tourney|classic|showcase|jamboree|festival|competition|championships?|clinic|games?|tba|tbd|bye|various|multiple (teams|schools|opponents))([^a-z0-9]|$)/i;
+  var NOT_TEAM_RE = /(^|[^a-z0-9])(alumni|meets?|invitational|invite|relays|tournament|tourney|tourn|round[ -]?robin|triangular|quadrangular|shootout|showdown|tip-?off|classic|showcase|jamboree|festival|competition|championships?|clinic|games?|tba|tbd|bye|various|multiple (teams|schools|opponents))([^a-z0-9]|$)/i;
   /** The set-aside row a name means (whole name or Also called, as written or tidied), or null. */
   function schoolAsideFor(M, name) {
     var ns = schoolSpellings(name).concat(schoolSpellings(tidyOpponent(name))), hit = function (v) { return ns.indexOf(schoolNorm(v)) >= 0; };

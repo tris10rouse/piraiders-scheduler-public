@@ -28,13 +28,28 @@ const SCH = {
     return ro ? '<span class="sc-sws" title="' + esc(say) + '" role="img" aria-label="' + esc(say) + '">' + inner + '</span>'
       : '<button class="sc-sws" data-act="scColours" data-key="' + esc(s.key) + '" data-fid="sc-' + esc(s.key) + '-colours" aria-label="' + esc(say + '. Change colours…') + '" title="' + esc(c.length ? c.join(' · ') + ': change' : 'Add colours') + '">' + inner + '</button>';
   },
+  /** On a row with nothing typed yet: take an event the app didn't spot off the list. */
+  notBtn(s, ro) {
+    return ro || s.mascot || s.code ? '' : '<button class="btn sm" data-act="scNotSchool" data-key="' + esc(s.key) + '" data-fid="sc-not-' + esc(s.key) + '" title="An event, not a school: takes it off the list, the print and the logo search. You can bring it back below the list.">Not a school</button>';
+  },
+  /** Under every view: the rows set aside as events (Alumni Game, a meet), each with its way back. */
+  aside(M, ro) {
+    const list = M.schoolsAside.slice().sort((a, b) => a.name.localeCompare(b.name)); if (!list.length) return '';
+    return '<section class="panel" data-sc-aside><div class="panel-b stack" style="gap:8px"><b>Not schools (' + list.length + ')</b><div class="muted">Events the schedule lists where an opponent goes. They stay off the list, the print and the logo search.</div>' +
+      list.map(s => '<div class="row" data-sc-aside-row="' + esc(s.key) + '"><span class="grow">' + esc(s.name) + '</span>' + (ro ? '' : '<button class="btn sm" data-act="scIsSchool" data-key="' + esc(s.key) + '" data-fid="sc-is-' + esc(s.key) + '" aria-label="' + esc('It’s a school: ' + s.name) + '">It’s a school</button>') + '</div>').join('') + '</div></section>';
+  },
+  mark(key, yes) {
+    const r = Store.get('Schools', key); if (!r || App.readOnly()) return;
+    Store.commit((yes ? 'It’s a school: ' : 'Not a school: ') + r.School, tx => tx.patch('Schools', key, { Notes: C.schoolAnswerNotes(r.Notes, yes), 'Updated At': App.now() }));
+    UI.toast(r.School + (yes ? ' is back on the list.' : ' is off the list. It’s under Not schools, below.'), '', 6000, { label: 'Undo', run: () => Store.undoStep() });
+  },
   /** A school's line on the list. */
   row(s, on, ro) {
     const dis = ro ? ' disabled' : '', need = C.schoolNeeds(s);
     const box = (f, v, label, w, extra, more) => SCH.cell(s, f, v, label, '<input class="inp sm sc-' + f.toLowerCase().replace(/\W+/g, '') + '" value="' + esc(v) + '" data-change="scField" data-key="' + esc(s.key) + '" data-k="' + esc(f) + '" aria-label="' + esc(s.name + ': ' + label) + '"' + (w ? ' style="width:' + w + '"' : '') + (extra || '') + '>', more);
     const newYear = /^new this year/i.test(s.notes) && need.length;
     return '<tr data-sc-row="' + esc(s.key) + '"' + (s.active ? '' : ' class="off"') + '>' +
-      '<td><div class="sc-name">' + SCH.logoBtn(s, ro) + box('School', s.name, 'School', '', ' maxlength="60"', { bold: true }) + '</div><div class="sc-sub">' + (on[s.key] ? '<span class="muted">● on this season’s games</span>' : '') + (newYear ? tag('New this year', 'warn') : '') + LF.tag(s) + '</div></td>' +
+      '<td><div class="sc-name">' + SCH.logoBtn(s, ro) + box('School', s.name, 'School', '', ' maxlength="60"', { bold: true }) + '</div><div class="sc-sub">' + (on[s.key] ? '<span class="muted">● on this season’s games</span>' : '') + (newYear ? tag('New this year', 'warn') : '') + LF.tag(s) + SCH.notBtn(s, ro) + '</div></td>' +
       '<td>' + box('Mascot', s.mascot, 'Mascot', '', ' maxlength="60"' + (s.mascot ? '' : ' placeholder="Type the mascot"'), { need: s.active }) + '</td>' +
       '<td>' + box('Shorthand', s.code, 'Shorthand', '7.5em', ' maxlength="12" spellcheck="false" autocapitalize="characters"' + (s.code ? '' : ' placeholder="Type it"'), { need: s.active }) + '</td>' +
       '<td>' + SCH.swatches(s, ro) + '</td>' +
@@ -155,7 +170,7 @@ const SCH = {
     const row = x => {
       const s = x.key ? M.schoolByKey[x.key] : null, next = x.next ? C.fmtDate(x.next, { weekday: true }) : '—';
       if (!s) return '<tr data-sch-new><td><div class="sc-name"><span class="sc-logo">?</span><b>' + esc(x.name) + '</b></div><div class="sc-sub">' + tag('Not on the list', 'warn') + '</div></td><td colspan="3" class="muted">Add it with Add them, above</td><td>' + esc(x.plays.join(', ')) + '</td><td>' + esc(next) + '</td></tr>';
-      return '<tr data-sc-row="' + esc(s.key) + '"' + (s.active ? '' : ' class="off"') + '><td><div class="sc-name">' + SCH.logoBtn(s, ro) + '<b>' + esc(s.name) + '</b></div><div class="sc-sub">' + (x.ours ? tag('our school', 'outline') : '') + (/^new this year/i.test(s.notes) && x.need.length ? tag('New this year', 'warn') : '') + LF.tag(s) +
+      return '<tr data-sc-row="' + esc(s.key) + '"' + (s.active ? '' : ' class="off"') + '><td><div class="sc-name">' + SCH.logoBtn(s, ro) + '<b>' + esc(s.name) + '</b></div><div class="sc-sub">' + (x.ours ? tag('our school', 'outline') : '') + (/^new this year/i.test(s.notes) && x.need.length ? tag('New this year', 'warn') : '') + LF.tag(s) + (x.ours ? '' : SCH.notBtn(s, ro)) +
         (s.also.length ? '<span class="muted">Also called: ' + esc(s.also.join('; ')) + '</span>' : '') + '</div></td><td>' + box(s, 'Mascot', 'Mascot') + '</td><td>' + box(s, 'Shorthand', 'Shorthand', '7.5em') + '</td><td>' + SCH.swatches(s, ro) + '</td><td>' + esc(x.plays.join(', ')) + '</td><td>' + esc(next) + '</td></tr>';
     };
     const body = list.length ? '<div class="scroll-x" data-find-scope="schools"><table class="tbl sc-tbl" data-sch-table><thead><tr><th>School</th><th>Mascot</th><th>Shorthand</th><th>Colours</th><th>' + (g.kind === 'sport' ? 'Display' : 'Plays here') + '</th><th>Next game</th></tr></thead><tbody>' + list.map(row).join('') + '</tbody></table></div>'
@@ -170,7 +185,7 @@ const SCH = {
       if (g.id === 'code' || g.id === 'mascot') { const f = g.id === 'code' ? 'Shorthand' : 'Mascot'; return SCH.cell(s, f, '', f, '<input class="inp sm" value="" data-change="scField" data-key="' + esc(s.key) + '" data-k="' + esc(f) + '" aria-label="' + esc(s.name + ': ' + f) + '" maxlength="' + (f === 'Mascot' ? 60 : 12) + '" placeholder="Type the ' + (f === 'Mascot' ? 'mascot' : 'code') + '"' + (f === 'Shorthand' ? ' style="width:7.5em" spellcheck="false" autocapitalize="characters"' : '') + '>', { need: true }); }
       return ro ? '' : '<button class="btn sm" data-act="scLogo" data-key="' + esc(s.key) + '" data-fid="sch-fix-' + esc(s.key) + '">' + (g.id === 'found' ? 'Check the logo…' : 'Pick a logo…') + '</button>';
     };
-    const rows = g.schools.map(x => { const s = M.schoolByKey[x.key]; return s ? '<tr data-sc-row="' + esc(s.key) + '"><td><div class="sc-name">' + SCH.logoBtn(s, ro) + '<b>' + esc(s.name) + '</b></div><div class="sc-sub">' + (s.mascot ? '<span class="muted">' + esc(s.mascot) + '</span>' : '') + LF.tag(s) + '</div></td><td>' + esc(x.boards.join(', ') || '—') + '</td><td>' + esc(x.next ? C.fmtDate(x.next, { weekday: true }) : 'No game to come') + '</td><td class="sch-fix">' + fix(s) + '</td></tr>' : ''; }).join('');
+    const rows = g.schools.map(x => { const s = M.schoolByKey[x.key]; return s ? '<tr data-sc-row="' + esc(s.key) + '"><td><div class="sc-name">' + SCH.logoBtn(s, ro) + '<b>' + esc(s.name) + '</b></div><div class="sc-sub">' + (s.mascot ? '<span class="muted">' + esc(s.mascot) + '</span>' : '') + LF.tag(s) + SCH.notBtn(s, ro) + '</div></td><td>' + esc(x.boards.join(', ') || '—') + '</td><td>' + esc(x.next ? C.fmtDate(x.next, { weekday: true }) : 'No game to come') + '</td><td class="sch-fix">' + fix(s) + '</td></tr>' : ''; }).join('');
     const sub = g.id === 'found' ? 'Logos the app linked from online: check each one' : g.schools.length ? 'Soonest game first' : 'Nothing here: every school has one.';
     return '<section class="panel lib-pane' + (App.tmp.schSwap ? ' lib-swap' : '') + '" data-sch-pane="' + esc(g.id) + '"><div class="panel-b stack" style="gap:12px">' + back +
       '<div class="lib-ph"><div class="lib-ph-t"><h2 class="lib-h2">' + esc(g.label) + '</h2><span class="muted">' + esc(sub) + '</span></div></div>' +
@@ -206,7 +221,7 @@ Views['e-schools'] = {
     return '<div class="ds lib-page"><div class="page-head"><h1 class="page-title">Schools</h1><span class="grow"></span>' + clean + '<span class="row sc-print-for" style="gap:8px">' + SCH.printSel(pf) + main + '</span></div>' +
       SCH.strip(M, ro) + '<p class="set-lead lib-lead" data-sch-lead>' + esc(SCH.lead(st)) + '</p>' + by +
       (ro || !M.schools.length ? '' : '<p class="stu-edit" data-cell-hint><b>' + (st.show === 'az' ? 'Click a name, mascot or Shorthand to change it.' : st.show === 'needs' ? 'Click a blank to type it in.' : 'Click a mascot or Shorthand to change it.') + '</b> Enter keeps it, Esc puts it back. <span class="cell-add">Add</span> marks what the print still needs.</p>') +  // R-136 part 2: the 5-second test (0/4 without it)
-      body + '</div>';
+      body + SCH.aside(M, ro) + '</div>';
   },
   after() { App.tmp.schSwap = false; }
 };
@@ -270,6 +285,8 @@ Object.assign(Act, {
     const cur = Store.get('Schools', el.dataset.key); if (!cur) return;
     Store.commit('School ' + (el.checked ? 'on' : 'off') + ' the print: ' + cur.School, tx => tx.patch('Schools', el.dataset.key, { Active: !!el.checked, 'Updated At': App.now() }));
   },
+  scNotSchool(el) { SCH.mark(el.dataset.key, false); },
+  scIsSchool(el) { SCH.mark(el.dataset.key, true); },
   scDel(el) {
     const r = Store.get('Schools', el.dataset.key); if (!r) return;
     Store.commit('Remove school: ' + r.School, tx => tx.del('Schools', el.dataset.key));
@@ -324,7 +341,13 @@ Object.assign(Act, {
     if (!row.School) { if (why) why.textContent = 'Type the school’s name.'; const f = $('#overlay [data-sc-new="school"]'); if (f) f.focus(); return; }
     const other = C.schoolFor(App.M, row.School);
     if (other) { if (why) why.textContent = 'Already on the list: ' + other.name + '.'; return; }
-    row['School Key'] = H.newKey('Schools');
+    const back = C.schoolAsideFor(App.M, row.School);  // set aside as an event: the same row comes back, never a second one
+    if (back) {
+      const p = { School: row.School, Notes: C.schoolAnswerNotes(back.notes, true), 'Updated At': App.now() }; if (row.Mascot) p.Mascot = row.Mascot; if (row.Shorthand) p.Shorthand = row.Shorthand;
+      Store.commit('It’s a school: ' + row.School, tx => tx.patch('Schools', back.key, p));
+      UI.closeModal(); UI.toast(row.School + ' is back on the list.', '', 6000, { label: 'Undo', run: () => Store.undoStep() }); return;
+    }
+    row['School Key'] = H.newKey('Schools'); row.Notes = C.schoolAnswerNotes('', true);
     Store.commit('Add school: ' + row.School, tx => tx.put('Schools', row));
     UI.closeModal(); UI.toast('Added ' + row.School + '.', '', 6000, { label: 'Undo', run: () => Store.undoStep() });
   },
@@ -338,7 +361,7 @@ Object.assign(Act, {
     const t = App.tmp.scPaste; if (!t) return;
     const plan = C.schoolPastePlan(App.M, t.text), adds = plan.filter(r => r.kind === 'new'), chg = plan.filter(r => r.kind === 'change');
     if (!adds.length && !chg.length) return;
-    const used = [], rows = adds.map(r => { const key = H.newKey('Schools', used); used.push(key); return C.schoolRow({ key, school: r.school, mascot: r.mascot, code: r.code, primary: r.primary, secondary: r.secondary, now: App.now() }); });
+    const used = [], rows = adds.map(r => { const key = H.newKey('Schools', used); used.push(key); return C.schoolRow({ key, school: r.school, mascot: r.mascot, code: r.code, primary: r.primary, secondary: r.secondary, notes: C.schoolAnswerNotes('', true), now: App.now() }); });
     Store.commit('Paste schools: ' + [adds.length ? plural(adds.length, 'new school') : '', chg.length ? plural(chg.length, 'change') : ''].filter(Boolean).join(', '), tx => {
       rows.forEach(r => tx.put('Schools', r)); chg.forEach(r => tx.patch('Schools', r.key, Object.assign({}, r.patch, { 'Updated At': App.now() })));
     });
@@ -360,7 +383,7 @@ Object.assign(SCH, {
     const t = App.tmp.scPaste, box = $('#overlay [data-sc-paste-check]'), go = $('#overlay [data-fid="sc-paste-go"]'), why = $('#overlay [data-sc-paste-why]'); if (!t || !box) return;
     const plan = C.schoolPastePlan(App.M, t.text), n = k => plan.filter(r => r.kind === k).length, a = n('new'), c = n('change');
     const order = { problem: 0, new: 1, change: 2, same: 3 }, label = { problem: ['Left out', 'bad'], new: ['New', 'ok'], change: ['Change', 'warn'], same: ['Same', 'outline'] };
-    const what = r => r.kind === 'problem' ? r.why : r.kind === 'change' ? Object.keys(r.patch).map(f => f + ': ' + (r.was[f] || 'blank') + ' → ' + r.patch[f]).join(' · ') : [r.mascot || 'no mascot yet', r.code || 'no Shorthand yet', r.primary, r.secondary].filter(Boolean).join(' · ');
+    const what = r => r.kind === 'problem' ? r.why : r.kind === 'change' ? Object.keys(r.patch).map(f => f === 'Notes' ? 'Back on the list as a school' : f + ': ' + (r.was[f] || 'blank') + ' → ' + r.patch[f]).join(' · ') : [r.mascot || 'no mascot yet', r.code || 'no Shorthand yet', r.primary, r.secondary].filter(Boolean).join(' · ');
     box.innerHTML = plan.length ? '<div class="muted">' + esc([plural(a, 'new school'), plural(c, 'change'), n('same') + ' the same', n('problem') ? n('problem') + ' left out' : ''].filter(Boolean).join(' · ')) + '</div>' +
       '<table class="tbl"><thead><tr><th>Line</th><th>School</th><th></th><th>What happens</th></tr></thead><tbody>' + plan.slice().sort((x, y) => order[x.kind] - order[y.kind] || x.line - y.line).map(r =>
         '<tr><td class="tnum">' + r.line + '</td><td>' + esc(r.school || '–') + '</td><td>' + tag(label[r.kind][0], label[r.kind][1]) + '</td><td>' + esc(what(r)) + '</td></tr>').join('') + '</tbody></table>' : '';
@@ -368,7 +391,7 @@ Object.assign(SCH, {
     if (why) why.textContent = a + c ? '' : plan.length ? 'Nothing new to add or change.' : 'Paste a line to see what it adds.';
   }
 });
-['scField', 'scColours', 'scColGo', 'scActive', 'scDel', 'scAddNew', 'scAdd', 'scAddGo', 'scPaste', 'scPasteType', 'scPasteGo', 'scFill'].forEach(a => EDIT_ACTS.add(a));
+['scField', 'scColours', 'scColGo', 'scActive', 'scNotSchool', 'scIsSchool', 'scDel', 'scAddNew', 'scAdd', 'scAddGo', 'scPaste', 'scPasteType', 'scPasteGo', 'scFill'].forEach(a => EDIT_ACTS.add(a));
 
 /* 2.111.0 (R-125 part 2, decisions 2702–2705, 2722–): each school's logo. A row keeps your Drive file's id (no copy) or an image link. The page
  * gets a Drive logo as a small picture the server read (Api.logoImages), so it shows whatever the browser's cookie settings; an <img> waiting

@@ -4639,7 +4639,7 @@
       if (ev.cancelled) return;
       var g = boardSportGame(M, ev); if (!g || g.board.key !== bd.key) return;
       var t = eventSchools(M, ev), s = t.away, name = str(ev.away).replace(/\s+/g, ' ').trim();
-      if (notATeam(name)) return;
+      if (notATeam(M, name)) return;
       if (s && t.home && t.home.key === s.key) return;
       if (!s && (!name || schoolIsOurs(M, name))) return;
       var key = s ? s.key : 'n:' + norm(name), r = by[key];

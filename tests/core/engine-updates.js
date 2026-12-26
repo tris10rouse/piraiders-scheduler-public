@@ -99,7 +99,15 @@ T('Q-079: his switch starts on Fast and stays where he puts it; the row says whi
   assert.equal(w({ mode: 'safe', running: '1.4.1', newest: { version: '1.4.2' } }).mode, 'Updates: Safe');
   assert.equal(w({ mode: 'fast', running: '1.4.1', newest: { version: '1.4.2' } }).line, 'Engine 1.4.1 · 1.4.2 installs in the next few minutes');
   assert.equal(w({ mode: 'safe', now: true, running: '1.4.1', newest: { version: '1.4.2' } }).line, 'Engine 1.4.1 · 1.4.2 installs in the next few minutes', 'Update now');
-  assert.equal(w({ mode: 'fast', running: '1.4.2', fetching: { version: '1.4.3', done: 5, total: 12 } }).line, 'Engine 1.4.2 · up to date · getting 1.4.3 (5 of 12 parts)');
+  assert.equal(w({ mode: 'fast', running: '1.4.2', fetching: { version: '1.4.3', done: 5, total: 12 } }).line, 'Engine 1.4.2 · getting 1.4.3 (5 of 12 parts)', 'no claim while a newer one is copied');
+  assert.equal(w({ mode: 'fast', running: '1.4.2', newest: { version: '1.4.2' }, fetching: { version: '1.4.3', done: 5, total: 12 } }).line, 'Engine 1.4.2 · getting 1.4.3 (5 of 12 parts)');
+  assert.equal(w({ mode: 'fast', running: '1.4.2' }).line, 'Engine 1.4.2', 'nothing to compare with');
+  assert.equal(w({ mode: 'fast', running: '1.4.1', newest: { version: '1.4.0-build.500' }, fetching: { version: '1.4.1-build.535', done: 5, total: 12 } }).line, 'Engine 1.4.1 · getting 1.4.1-build.535 (5 of 12 parts)');
+  const bare = 'Engine 1.4.1 · it doesn’t say which build, so it may be out of date · 1.4.1-build.535 ready in Drive';
+  for (const now of [false, true]) assert.equal(w({ mode: 'fast', now, running: '1.4.1', newest: { version: '1.4.1-build.535' } }).line, bare);
+  assert.equal(w({ mode: 'fast', running: '1.4.1-build.534', newest: { version: '1.4.1-build.535' } }).line, 'Engine 1.4.1-build.534 · 1.4.1-build.535 installs in the next few minutes');
+  assert.equal(w({ mode: 'fast', running: '1.4.1-build.535', newest: { version: '1.4.1-build.535' } }).line, 'Engine 1.4.1-build.535 · up to date');
+  deq([C.engineBuildUnknown('1.4.1', '1.4.1-build.535'), C.engineBuildUnknown('1.4.10', '1.4.1-build.5'), C.engineBuildUnknown('1.4.2', '1.4.1-build.5'), C.engineBuildUnknown('1.4.1', '1.4.1')], [true, false, false, false]);
   assert.equal(w({ mode: 'fast', running: '', newest: { version: '1.4.2' } }).line, 'Engine version not reported yet · 1.4.2 ready in Drive');
   assert.equal(w({ mode: 'fast', running: '1.4.3', newest: { version: '1.4.2' } }).line, 'Engine 1.4.3 · up to date', 'installed by hand, newer');
   assert.match(w({ mode: 'fast', running: '1.4.2', error: { code: 'PART' } }).problem, /didn’t match its checksum.*fetches it again/);

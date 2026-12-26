@@ -87,3 +87,13 @@ test('nothing is copied before a first release, from another tag, or from a host
   for (const loc of ['https://github.com/someone/else/releases/download/courier-1/x', 'http://github.com/' + C.COURIER_UPD.repo + '/releases/download/t/x', WEB + 'download/a/b/c', ''])
     assert.equal(bad.ctx.curUpdTagOf_(loc), '', loc);
 });
+
+test('Update now stays on for an Engine that does not say which build it runs, until it reports the newest one', () => {
+  const held = { version:'1.4.1-build.535', commit:'c'.repeat(40), kind:'full', msha:'d'.repeat(64), buildSha256:'e'.repeat(64), folderId:'none' };
+  for (const [v, done] of [['1.4.1', []], ['1.4.1-build.534', []], ['1.4.1-build.535', [ID]]]) {
+    const w = world(); w.ctx.feedRptStateRead_ = () => ({ [ID]:{ engineVersion:{ v } } });
+    const st = { held:[held], now:{ [ID]:true }, wrote:{}, pending:null };
+    assert.deepEqual([...w.ctx.engUpdNotes_(st, {}, w.ctx.engUpdMachines_(), {}, w.ctx.engUpdEngine_())], done, v);
+    assert.equal(!!st.now[ID], !done.length, v);
+  }
+});

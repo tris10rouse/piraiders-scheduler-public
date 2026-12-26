@@ -44,12 +44,12 @@ test('a new ad starts with what the sponsor’s other ads say', () => {
 test('playback systems offered can play the file, and start where the old ad plays', () => {
   const list = (M, o) => C.sponsorAdSystems(M, M.sponsorByKey.A, { events:['G1','G2','G3'], ...o }).map(x => [x.key, x.games, x.on]);
   const M = build();
-  assert.deepEqual(list(M, { mime:'video/mp4' }), [['DAK',2,true],['TRI',2,false]]);
+  assert.deepEqual(list(M, { mime:'video/mp4' }), [['NDI',2,false],['DAK',2,true],['TRI',2,false]]);  // a video starts on the Daktronics
   assert.deepEqual(list(M, { mime:'image/png' }), [['NDI',2,true],['DAK',2,true],['TRI',2,false]]);
   assert.deepEqual(list(M, { mime:'application/pdf' }), []);
   assert.deepEqual(list(M, { web:true }), [['TRI',2,false]]);
   const on = build([ad('a1','','Smile',OLD), copy('b1','G1',OLD,{ Data:JSON.stringify({ 'piraiders.plays':['TRI'] }) })]);
-  assert.deepEqual(list(on, { mime:'video/mp4' }), [['DAK',2,false],['TRI',2,true]]);
+  assert.deepEqual(list(on, { mime:'video/mp4' }), [['NDI',2,false],['DAK',2,false],['TRI',2,true]]);
 });
 
 test('an ad goes on the picked systems only, and never twice', () => {

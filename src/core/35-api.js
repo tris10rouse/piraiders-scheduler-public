@@ -210,7 +210,7 @@ tintColor: tintColor, hexColor: hexColor, postCards: postCards, postCardsHtml: p
   // Q-044 (Courier, part 1b): the board lists (To Boards) and the colours file.
   api.COURIER_LIST = COURIER_LIST; api.COURIER_COLOURS = COURIER_COLOURS; api.COURIER_LIMITS = COURIER_LIMITS; api.cpLen = cpLen; api.cpCut = cpCut; api.courierEntryShape = courierEntryShape;
   api.courierListShape = courierListShape; api.courierColoursShape = courierColoursShape; api.courierListRead = courierListRead; api.courierSeveral = courierSeveral; api.courierSavedAs = courierSavedAs;
-  api.courierFileSafe = courierFileSafe; api.courierExt = courierExt; api.courierSchools = courierSchools; api.courierColours = courierColours; api.courierWindow = courierWindow;
+  api.courierFileSafe = courierFileSafe; api.courierExt = courierExt; api.courierSchools = courierSchools; api.courierColours = courierColours; api.courierSchoolNames = courierSchoolNames; api.courierSchoolNamesShape = courierSchoolNamesShape; api.courierDataName = courierDataName; api.COURIER_SCHOOLS = COURIER_SCHOOLS; api.courierWindow = courierWindow;
   api.courierBoardList = courierBoardList; api.courierListBare = courierListBare;
   api.courierEngineBoard = courierEngineBoard; api.courierLogoSchools = courierLogoSchools;  // Q-083: every school's logo on a board the Engine serves
   api.ENGINE_REPORT_3 = ENGINE_REPORT_3; api.engineButtonCheckOver = engineButtonCheckOver; api.courierHealth = courierHealth; api.engineReportPin = engineReportPin;  // Q-057 (contract 1.1, decision J)

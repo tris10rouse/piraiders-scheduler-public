@@ -2223,7 +2223,7 @@
    * Every length here counts code points (P1, 1.0 item 3), never UTF-16 units: boardFileSafe is not reused as it is. */
   /*END SERVER-ONLY*/
   /* Q-055: the page checks a typed File it plays by the same rule (courierFileNameOk). */
-  var COURIER_LIST = 'piraiders-board-list/1', COURIER_COLOURS = 'piraiders-board-colours/1';
+  var COURIER_LIST = 'piraiders-board-list/1', COURIER_COLOURS = 'piraiders-board-colours/1', COURIER_SCHOOLS = 'piraiders-board-schools/1', COURIER_DATA_NAMES = { COLOURS: 'The colours file', SCHOOLS: 'The school names file' };
   var COURIER_LIMITS = { bytes: 1048576, files: 2000, windows: 50, name: 64, file: 120, path: 400, size: 1099511627776, tags: 8, eventKeys: 50, depth: 32, schools: 200, soon: 7, seq: 9999999999, suggest: 60 };
   var COURIER_DEVICE = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i, COURIER_BAD = /[\\\/:*?"<>|\x00-\x1f\x7f]/, COURIER_CTRL = /[\x00-\x1f\x7f]/;
   var COURIER_EXT = { 'video/mp4': '.mp4', 'video/quicktime': '.mov', 'video/x-m4v': '.m4v', 'video/webm': '.webm', 'video/x-msvideo': '.avi', 'video/x-ms-wmv': '.wmv', 'video/x-matroska': '.mkv', 'video/mpeg': '.mpg',
@@ -2301,6 +2301,19 @@
     var bad = Object.keys(s).filter(function (k) { var c = s[k]; return !courierTeamOk(k) || !c || typeof c !== 'object' || Array.isArray(c) || !courierKeys(c, ['primary', 'secondary']) || !hex(c.primary) || !hex(c.secondary); });
     return bad.length ? 'schools/' + bad[0] : '';
   }
+  /** The school names file against school-names.schema.json. → '' or what is wrong. */
+  function courierSchoolNamesShape(d) {
+    if (!d || typeof d !== 'object' || Array.isArray(d) || !courierKeys(d, ['contractVersion', 'boardKey', 'schoolYear', 'schools'])) return 'the file’s fields';
+    if (d.contractVersion !== COURIER_SCHOOLS) return 'contractVersion';
+    if (typeof d.boardKey !== 'string' || !/^BD[0-9]{4,8}$/.test(d.boardKey)) return 'boardKey';
+    if (typeof d.schoolYear !== 'string' || !/^[0-9]{4}-[0-9]{4}$/.test(d.schoolYear)) return 'schoolYear';
+    var s = d.schools; if (!s || typeof s !== 'object' || Array.isArray(s) || Object.keys(s).length > COURIER_LIMITS.schools) return 'schools';
+    var words = function (v) { return typeof v === 'string' && v.length > 0 && cpLen(v) <= 100 && !COURIER_CTRL.test(v) && v === v.trim() && !engineLoneSurrogate(v); };
+    var bad = Object.keys(s).filter(function (k) { var c = s[k]; return !courierTeamOk(k) || !c || typeof c !== 'object' || Array.isArray(c) || !courierKeys(c, ['name', 'mascot']) || !words(c.name) || !(c.mascot === null || words(c.mascot)); });
+    return bad.length ? 'schools/' + bad[0] : '';
+  }
+  /** What he knows a list's data file as (its key is <boardKey>-COLOURS or <boardKey>-SCHOOLS). → '' for any other file. */
+  function courierDataName(fileKey) { return COURIER_DATA_NAMES[str(fileKey).split('-')[1]] || ''; }
   /** Nesting depth as the Engine's bounded JSON counts it (the top value 0, each value inside an object or array one more). */
   function courierDepth(v) {
     if (!v || typeof v !== 'object') return 0;
@@ -2420,6 +2433,17 @@
     if (bd) courierSchools(M, bd).forEach(function (s) { var c = str(s.code).toUpperCase(); if (!engineHas(schools, c)) schools[c] = { primary: colourHex(s.primary) || null, secondary: colourHex(s.secondary) || null }; });
     return { contractVersion: COURIER_COLOURS, boardKey: str(boardKey), schoolYear: str(M.year), schools: schools };
   }
+  /** The names an Engine shows (docs/engine/courier/school-names.md): team code → the school's name and mascot from Library › Schools (null when not
+   * set), for the same schools as the logos. null for a list no Engine reads. */
+  function courierSchoolNames(M, boardKey) {
+    var bd = M.boardByKey && M.boardByKey[boardKey], schools = {};
+    if (!bd || !(boardLogoList(bd) || courierEngineBoard(M, bd.key))) return null;
+    courierLogoSchools(M, bd.key).slice(0, COURIER_LIMITS.schools).forEach(function (s) {
+      var c = str(s.code).toUpperCase(), name = engineShort(s.name, 100);
+      if (name && !engineHas(schools, c)) schools[c] = { name: name, mascot: engineShort(s.mascot, 100) || null };
+    });
+    return { contractVersion: COURIER_SCHOOLS, boardKey: str(boardKey), schoolYear: str(M.year), schools: schools };
+  }
   /** The end of an event's local day, 23:59:59 with its offset. */
   function courierDayEnd(date, localOf) { var r = engineInstant(date + 'T23:59', localOf); return r.instant ? r.instant.replace(/:00(-0[56]:00)$/, ':59$1') : null; }
   /** P6 (S7): an event's window: its start and end as the Engine's timing works them out; no end: the end of its local day; no single start: its
@@ -2470,7 +2494,7 @@
   }
   /** Publish one board's list (P1–P7). o: { localOf, nowMs, listSequence, drive(driveId, later) → { size, md5, sha256, mime, name, path (under
    * PiRaiders, '/'-separated) } or { why } (left out: elsewhere, a shortcut, a Google file, a name twice in its folder, trashed…),
-   * colours: { size, md5, sha256, version, drivePath } (the colours.json just written), versions: { <fileKey>: { version, md5, size } } (what
+   * colours: { size, md5, sha256, version, drivePath } (the colours.json just written), schools: the same for schools.json, versions: { <fileKey>: { version, md5, size } } (what
    * was published before), journal (engineJournalAdd's, for 4.6's recovery of versions), sendNow (Q-056: his Send now presses, { <fileKey>: { at, version, until } }: an
    * entry carries `at` only while it is the version he pressed it for and its game (until) isn't over) }.
    * → { list (null when even the board can't be listed), why, left: [{ fileKey, why }], versions (the new map), fresh (Q-055: [{ fileKey, version,
@@ -2641,9 +2665,16 @@
       files.push({ fileKey: s.key, version: v, kind: 'logo', tags: [], button: null, suggestedFileName: null, teamCode: str(s.code).toUpperCase(),
         drivePath: str(m.path), size: +m.size, md5: str(m.md5), sha256: m.sha256 || null, eventKeys: named(keys), sendNow: sendNowOf(s.key, v), _order: Infinity });
     });
-    // S-a: the colours file, written before this list.
-    if (o.colours && (!own1 || eng)) files.push({ fileKey: bd.key + '-COLOURS', version: +o.colours.version, kind: 'data', tags: ['colours'], button: null, suggestedFileName: 'colours.json', teamCode: null,
-      drivePath: str(o.colours.drivePath), size: +o.colours.size, md5: str(o.colours.md5), sha256: o.colours.sha256 || null, eventKeys: list.windows.map(function (w) { return w.eventKey; }), sendNow: sendNowOf(bd.key + '-COLOURS', +o.colours.version), _order: Infinity });
+    // S-a: the colours file and the school names, written before this list.
+    var dataFile = function (part, saved, tags, f) {
+      if (!f || (own1 && !eng)) return;
+      var key = bd.key + '-' + part;
+      files.push({ fileKey: key, version: +f.version, kind: 'data', tags: tags, button: null, suggestedFileName: saved, teamCode: null,
+        drivePath: str(f.drivePath), size: +f.size, md5: str(f.md5), sha256: f.sha256 || null, eventKeys: list.windows.map(function (w) { return w.eventKey; }), sendNow: sendNowOf(key, +f.version), _order: Infinity });
+    };
+    dataFile('COLOURS', 'colours.json', ['colours'], o.colours);
+    // The school names travel with the colours' tag, so the job that brings the colours brings them too, on every Engine.
+    dataFile('SCHOOLS', 'schools.json', ['colours', 'schools'], o.schools);
     // P1: every entry checked before it is written; one that would fail is left out, never the whole list.
     files = files.filter(function (e) {
       var tmp = Object.assign({}, e); delete tmp._order;
@@ -2668,10 +2699,10 @@
       .map(function (e) { return { fileKey: e.fileKey, version: e.version, kind: e.kind, name: labelOf[e.fileKey], fileName: e.suggestedFileName }; });
     // Q-056 (decision G): what the courier holds while a game is on (L12): each listed file with games, named as he knows it.
     var holds = list.files.filter(function (e) { return e.eventKeys.length; }).map(function (e) {
-      return { fileKey: e.fileKey, version: e.version, kind: e.kind, name: e.kind === 'data' ? 'The colours file' : str(nameOf[e.fileKey]) || e.fileKey, eventKeys: e.eventKeys.slice() };
+      return { fileKey: e.fileKey, version: e.version, kind: e.kind, name: e.kind === 'data' ? courierDataName(e.fileKey) : str(nameOf[e.fileKey]) || e.fileKey, eventKeys: e.eventKeys.slice() };
     });
     // Q-058: every listed file's name as he knows it, so Needs you can name a file a machine couldn't copy.
-    var names = {}; list.files.forEach(function (e) { names[e.fileKey] = e.kind === 'data' ? 'The colours file' : str(nameOf[e.fileKey]) || e.fileKey; });
+    var names = {}; list.files.forEach(function (e) { names[e.fileKey] = e.kind === 'data' ? courierDataName(e.fileKey) : str(nameOf[e.fileKey]) || e.fileKey; });
     return { list: list, why: '', left: left, versions: versions, fresh: fresh, holds: holds, names: names };
   }
   /** P1: the plain words for an entry left out by the check. */

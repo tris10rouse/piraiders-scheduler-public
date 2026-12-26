@@ -1,6 +1,7 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict'), path = require('node:path');
 const { C, base, fileRow, localOf } = require('./core/_engine.js'), { world } = require('./core/_server.js'), { clone } = require('./core/_shared.js');
+const schemas = require('../tools/engine_schemas.js');
 const YEAR = '2026-2027', MS = Date.parse('2026-10-09T15:00:00Z'), PC = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c50';
 const plays = (...k) => ({ Data:JSON.stringify({ 'piraiders.plays':k }) });
 /** A stadium with a scoreboard, its Daktronics, a TriCaster and a 3Play; games tonight, on Wednesday and in three weeks. */
@@ -174,6 +175,33 @@ test('an Engine has its own list with every school’s logo and the colours, nee
   assert.ok(JSON.parse(own('list.json').text).files.some(f => f.fileKey === 'BD0020-COLOURS'));
   assert.deepEqual(p.machines.find(m => m.board === 'BD0020').health.map(h => h.board), ['BD0020']);
   const b = w.row('Boards', 'BD0020'); w.save({ table:'Boards', key:'BD0020', before:b, after:{ ...b, Kind:'Switcher' } }); w.gas.feedBoardsRun_(); assert.deepEqual(JSON.parse(own('list.json').text).files, [], 'its Kind changed: a TriCaster’s list, no logos');
+  assert.equal(w.errors.length, 0, w.errors.join('\n'));
+});
+test('an Engine is sent each school’s name and mascot beside the colours, and the colours file stays as older Engines read it', () => {
+  const src = sheet([], { db:db => {
+    db.Boards.push({ ...C.boardRow({ key:'BD0020', name:'Stadium NDI', kind:'NDI Playback Engine', venue:'Test Stadium' }) });
+    db.Schools = [['Northfield', 'NTH', 'Herons'], ['Riverbend', 'RVB', ''], ['Lakeview', '', 'Otters'], ['Oldtown', 'OLD', 'Owls', false]].map(([School, Shorthand, Mascot, Active = true], i) => ({ 'School Key':'SC000' + (i + 1), School, Shorthand, Mascot, Active }));
+  } });
+  const M = C.buildModel(src, { year:YEAR, now:'2026-10-09T10:00' }), doc = C.courierSchoolNames(M, 'BD0020');
+  assert.deepEqual(clone(doc.schools), { NTH:{ name:'Northfield', mascot:'Herons' }, RVB:{ name:'Riverbend', mascot:null } }, 'only schools in use with a Shorthand, and a mascot that isn’t set is said to be missing');
+  assert.equal(C.courierSchoolNamesShape(doc), ''); assert.deepEqual(schemas.check('school-names', clone(doc)), []);
+  for (const bad of [{ name:'', mascot:null }, { name:' North', mascot:null }, { name:'N'.repeat(101), mascot:null }, { name:'North' }, { name:'North', mascot:'' }, { name:'a\u0001b', mascot:null }]) {
+    const d = clone(doc); d.schools.NTH = bad; assert.equal(C.courierSchoolNamesShape(d), 'schools/NTH'); assert.notDeepEqual(schemas.check('school-names', d), [], JSON.stringify(bad));
+  }
+  assert.equal(C.courierSchoolNames(M, 'BD0010'), null, 'a Daktronics has no use for them'); assert.equal(C.courierSchoolNames(M, 'BD0012'), null);
+  assert.deepEqual(schemas.check('colours', clone(C.courierColours(M, 'BD0020'))), []);
+  const w = world({ drive:true, seed:db => { ['Boards', 'Board Buttons', 'Events', 'Event Files', 'Schools'].forEach(t => { db[t] = src[t]; }); } });
+  const pi = w.folder('PiRaiders'), ex = w.folder('PiRaiders Broadcast Exchange', pi), to = w.folder('To Engine', ex);
+  to.createFile('feed.json', JSON.stringify({ contractVersion:'piraiders-event-feed/1', feedId:'0f1e2d3c-4b5a-4968-a7b6-c5d4e3f2a1b0', epoch:1 }));
+  [['Event Feed Folder ID', ex.id], [C.DRIVE_MAIN_KEY, pi.id]].forEach(([k, v]) => { const b = w.row('Settings', k) || null; w.save({ table:'Settings', key:k, before:b, after:{ Setting:k, Notes:'', ...b, Value:v } }); });
+  const own = n => JSON.parse(Object.values(w.items).find(x => x.name === n && /BD0020/.test(w.where(x))).text), entry = part => own('list.json').files.find(f => f.fileKey === 'BD0020-' + part);
+  w.gas.apiMachinePair({ board:'BD0020' }); assert.deepEqual(own('schools.json').schools, clone(doc.schools)); assert.deepEqual(schemas.check('board-list', own('list.json')), []);
+  const names = entry('SCHOOLS'); assert.deepEqual([names.kind, names.tags, names.suggestedFileName, names.version], ['data', ['colours', 'schools'], 'schools.json', 1]); assert.match(names.drivePath, /BD0020\/schools\.json$/);
+  const b = w.row('Schools', 'SC0002'); w.save({ table:'Schools', key:'SC0002', before:b, after:{ ...b, Mascot:'Rapids' } }); w.gas.feedBoardsRun_();
+  assert.equal(own('schools.json').schools.RVB.mascot, 'Rapids'); assert.deepEqual([entry('SCHOOLS').version, entry('COLOURS').version], [2, 1], 'only the file that changed is sent again');
+  const seq = own('list.json').listSequence; w.gas.feedBoardsRun_(); assert.equal(own('list.json').listSequence, seq, 'nothing new: nothing written');
+  assert.ok(!Object.values(w.items).some(x => x.name === 'schools.json' && !/BD0020/.test(w.where(x))));
+  assert.equal(C.courierDataName('BD0020-SCHOOLS'), 'The school names file'); assert.equal(C.courierDataName('BD0020-COLOURS'), 'The colours file'); assert.equal(C.courierDataName('EF0001'), '');
   assert.equal(w.errors.length, 0, w.errors.join('\n'));
 });
 test('an Engine beside a scoreboard may read either list, and its health follows the one it says it reads', () => {

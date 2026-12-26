@@ -1185,7 +1185,7 @@ function feedRptStatus_(F, pcs, st0) {
 }
 
 /* ---------------------------------------------------------------- Q-044 (Courier, part 1b): the board lists the courier reads
- * PiRaiders Broadcast Exchange › To Boards › <board key> › list.json (piraiders-board-list/1) and colours.json, one whole write each, on the
+ * PiRaiders Broadcast Exchange › To Boards › <board key> › list.json (piraiders-board-list/1), colours.json and (for an Engine) schools.json, one whole write each, on the
  * feed's timed job, under the exchange's lease and fence (S-f): whenever what a board needs changes, and at least once a day. The pure rules are
  * Core's (courierBoardList, courierColours); here Drive's facts about each file (its size and md5, its path under the PiRaiders folder, a name
  * twice in one folder) and the writes. Videos are never copied or hashed. Board lists state.json (beside To Engine, never shared) keeps, per
@@ -1306,24 +1306,29 @@ function feedBoardsRun_(nowMs, only) {
       if (last && b.off) return;
       if (!bd.active && (b.off || !b.seq)) return;  // S-h: a board turned off gets its last list once (only if it ever had one)
       feedRenew_(run); out.boards++;
-      var dir = feedBoardsChild_(top, bd.key, true), have = feedBoardsFileIn_(dir, 'list.json'), haveC = feedBoardsFileIn_(dir, 'colours.json');
-      // S-a: the colours file, its version up with its bytes.
-      var cdoc = Core.courierColours(M, bd.key), ctext = Core.engineJson(cdoc), cbytes = Core.engineUtf8(ctext), cmd5 = feedHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, cbytes));
+      var dir = feedBoardsChild_(top, bd.key, true), have = feedBoardsFileIn_(dir, 'list.json');
       // 4.6's recovery for versions: what Drive's list holds counts too.
       var prior = null; try { prior = have ? JSON.parse(have.getBlob().getDataAsString('UTF-8')) : null; } catch (e) { prior = null; }
       var journal = b.journal || null;
       if (prior && Array.isArray(prior.files) && +prior.listSequence > +((journal && journal.top) || 0)) journal = Core.engineJournalAdd(journal, { listSequence: +prior.listSequence, files: prior.files });
-      // Its version (4.6): the same bytes keep the one they had; new bytes go above every version the state, the journal or Drive's list holds.
-      var ckey = bd.key + '-COLOURS', seenC = ((journal && journal.files && journal.files[ckey]) || []).slice(), cver = 0;
-      if (b.colours) seenC.push({ version: +b.colours.version, md5: b.colours.md5 });
-      seenC.forEach(function (x) { if (x.md5 === cmd5 && +x.version > cver) cver = +x.version; });
-      if (!cver) cver = seenC.reduce(function (m, x) { return Math.max(m, +x.version || 0); }, 0) + 1;
-      var cpath = feedBoardsPath_(dir, rootId, {}), colours = last || Core.boardOwnList(bd) || cpath.why || Core.courierColoursShape(cdoc) ? null :
-        { size: cbytes.length, md5: cmd5, sha256: Core.engineSha256(cbytes), version: cver, drivePath: cpath.path + '/' + 'colours.json' };
+      // S-a: the colours file, and for an Engine the school names. Its version (4.6): the same bytes keep the one they had; new bytes go above every version the state, the journal or Drive's list holds.
+      var cpath = feedBoardsPath_(dir, rootId, {}), dataFile = function (part, name, was, doc, wrong) {
+        if (!doc || last || Core.boardOwnList(bd) || cpath.why || wrong) return null;
+        var text = Core.engineJson(doc), bytes = Core.engineUtf8(text), md5 = feedHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, bytes)), v = 0;
+        var seen = ((journal && journal.files && journal.files[bd.key + '-' + part]) || []).slice(); if (was) seen.push({ version: +was.version, md5: was.md5 });
+        seen.forEach(function (x) { if (x.md5 === md5 && +x.version > v) v = +x.version; });
+        if (!v) v = seen.reduce(function (m, x) { return Math.max(m, +x.version || 0); }, 0) + 1;
+        return { entry: { size: bytes.length, md5: md5, sha256: Core.engineSha256(bytes), version: v, drivePath: cpath.path + '/' + name }, state: { md5: md5, version: v }, write: function () {
+          var there = feedBoardsFileIn_(dir, name); if (there && was && was.md5 === md5) return;
+          if (there) there.setContent(text); else dir.createFile(name, text, 'application/json');
+        } };
+      };
+      var cdoc = Core.courierColours(M, bd.key), sdoc = Core.courierSchoolNames(M, bd.key);
+      var colours = dataFile('COLOURS', 'colours.json', b.colours, cdoc, Core.courierColoursShape(cdoc)), schools = dataFile('SCHOOLS', 'schools.json', b.schools, sdoc, sdoc && Core.courierSchoolNamesShape(sdoc));
       // Q-056 (decision G): his Send now presses ride on the version he pressed them for, until that game ends (courierBoardList checks both).
       var mine = presses[bd.key] || {}, sends = {};
       Object.keys(mine).forEach(function (k) { if (mine[k] && mine[k].send === true) sends[k] = mine[k]; });
-      var r = Core.courierBoardList(M, bd.key, { localOf: feedLocalOf_, nowMs: nowMs, listSequence: 1, drive: drive, colours: colours, versions: b.versions || {}, journal: journal, sendNow: sends, last: last, logosOnly: !pairedOn[bd.key] });
+      var r = Core.courierBoardList(M, bd.key, { localOf: feedLocalOf_, nowMs: nowMs, listSequence: 1, drive: drive, colours: colours && colours.entry, schools: schools && schools.entry, versions: b.versions || {}, journal: journal, sendNow: sends, last: last, logosOnly: !pairedOn[bd.key] });
       if (!r.list) { b.why = r.why; st.boards[bd.key] = b; return; }
       var kept = Core.courierHoldKeep(mine, r.versions, nowMs);
       Object.keys(mine).forEach(function (k) { if (!kept[k]) stale.push([bd.key, k, mine[k] && mine[k].at]); });  // a newer version or the game's end clears it
@@ -1337,10 +1342,10 @@ function feedBoardsRun_(nowMs, only) {
         if (seq > Core.COURIER_LIMITS.seq) throw new Error('The display list numbers ran out for ' + bd.name + '.');
         props[bd.key] = seq; feedSet_(FEED_P_BOARDS_, props);  // the number is saved before it is used (4.6)
         var list = Object.assign({}, r.list, { listSequence: seq });
-        if (colours && (!haveC || !b.colours || b.colours.md5 !== cmd5)) { if (haveC) haveC.setContent(ctext); else dir.createFile('colours.json', ctext, 'application/json'); }  // before the list that points at it
+        [colours, schools].forEach(function (f) { if (f) f.write(); });  // before the list that points at them
         var text = Core.engineJson(list);
         if (have) have.setContent(text); else dir.createFile('list.json', text, 'application/json');
-        b = { seq: seq, bare: bare, day: today, at: nowLocal.slice(0, 16), files: list.files.length, versions: r.versions, journal: Core.engineJournalAdd(journal, list), colours: colours ? { md5: cmd5, version: cver } : b.colours || null,
+        b = { seq: seq, bare: bare, day: today, at: nowLocal.slice(0, 16), files: list.files.length, versions: r.versions, journal: Core.engineJournalAdd(journal, list), colours: colours ? colours.state : b.colours || null, schools: schools ? schools.state : b.schools || null,
           left: r.left, off: !bd.active || last, why: '', fresh: r.fresh || [],  // Q-055 (decision N): its stills and videos with no button yet
           holds: r.holds || [], windows: r.list.windows,  // Q-056 (decision G): what its courier holds while a game is on
           names: r.names || {},  // Q-058: his names for each listed file (Needs you's courier failures)
@@ -1373,7 +1378,7 @@ function feedBoardsStatus_(F, db) {
   (db.Schools || []).forEach(function (r) { names[String(r['School Key'])] = { name: String(r.School || 'A school') + ' logo' }; });
   (db.Boards || []).forEach(function (r) {
     var k = String(r['Board Key']), b = st.boards[k]; if (!b) return;
-    var left = (b.left || []).map(function (x) { var n = names[x.fileKey] || { name: /-COLOURS$/.test(x.fileKey) ? 'The colours file' : x.fileKey }; return { name: n.name, event: n.event || '', why: String(x.why || '') }; });
+    var left = (b.left || []).map(function (x) { var n = names[x.fileKey] || { name: Core.courierDataName(x.fileKey) || x.fileKey }; return { name: n.name, event: n.event || '', why: String(x.why || '') }; });
     out.boards.push({ key: k, name: String(r.Name || k), seq: +b.seq || 0, at: String(b.at || ''), files: +b.files || 0, off: !!b.off, why: String(b.why || ''), left: left.slice(0, 20), leftMore: Math.max(0, left.length - 20) });
   });
   return out;

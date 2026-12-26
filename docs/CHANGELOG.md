@@ -1,3 +1,7 @@
+## [2.296.0] – 2026-12-26
+
+**For you:** Alumni games, meets and tournaments no longer show as schools in Library › Schools. They don't ask for a logo, mascot or colors, stay off the print, and are never searched for a logo. Any already on your list move to a Not schools box under it, where It's a school brings one back. If an event still slips in, press Not a school on its row.
+
 ## [2.295.1] – 2026-12-26
 
 **For you:** A slideshow you copy to another game now plays there. The Engine was told it was a slide deck not turned into pictures, even though its pictures were there. Today also stops counting graphics the app already took in as new files in PiRaiders Imports.

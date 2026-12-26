@@ -569,7 +569,7 @@ Object.assign(Act, {
   },
   stayMark(el) { STAY.save(JSON.parse(el.dataset.ids), el.dataset.label, el.checked); },
   stayOff(el) {
-    App.tmp.stayOpen = true; STAY.save(JSON.parse(el.dataset.ids), el.dataset.label, false);
+    STAY.save(JSON.parse(el.dataset.ids), el.dataset.label, false);
     const b = $('[data-act="stayOff"]') || $('.byev-aside input[type="search"]'); if (b) b.focus();
   },
   /** VIDEOS_1.md: what a video does at its end, or its sound: for one game, or every game a group's video reaches (no data-event). */
@@ -608,6 +608,7 @@ Object.assign(Act, {
     const b = $('[data-fid="byev-clear"]'); if (b) b.focus();
   }
 });
+document.addEventListener('toggle', e => { const d = e.target; if (d && d.dataset && d.dataset.stayList !== undefined) App.tmp.stayOpen = d.open; }, true);
 ['mediaOutput', 'mediaVideo', 'stayMark', 'stayOff', 'byevPlace', 'byevOff', 'byevStop', 'byevRest', 'byevSelOff'].forEach(a => EDIT_ACTS.add(a));
 /* Dragging media (from the list, or from a game's column) onto a game's bubble, a system's column or the game's box. */
 document.addEventListener('dragstart', e => {

@@ -13,7 +13,7 @@ Read only the file you need. Agreed versions are frozen: a change is a new versi
 | `GRAPHICS_2.md`, `graphics-2/` | The district standings on a graphic. Version 1 with one addition | Frozen |
 | `VIDEOS_1.md`, `videos-1/` | Videos as their own items, with the schema and fixtures | Frozen |
 | `Q-080-graphics.md` | The draft `GRAPHICS_1.md` answers | Superseded |
-| `courier/` | Copies of Courier's `docs/contract/` | Owned by Courier |
+| `courier/` | Copies of Courier's `docs/contract/`, such as `school-names.md` (the names and mascots an Engine shows) | Owned by Courier |
 | `r176-schemas/` | Copies of the Engine's schemas, used by the tests | Owned by the Engine |
 
 Old numbers such as R-176 and Q-079 are names in these texts, not a backlog. Open work is in GitHub Issues.

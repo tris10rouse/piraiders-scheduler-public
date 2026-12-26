@@ -11,7 +11,7 @@ const BASE = 'https://schemas.piraiders.invalid/exchange/';
 const KINDS = ['selection', 'current', 'feed', 'catalog', 'report', 'catalog-2', 'send-now'];  // report: R-176 part 2 (piraiders-engine-report/1); catalog-2: Q-073 part 7 (the Engine's, byte for byte)
 // Q-038: the courier's contract (docs/engine/courier/, a mirror of the courier repository's docs/contract/): board lists and reports version 2.
 const COURIER_DIR = path.join(__dirname, '..', 'docs', 'engine', 'courier');
-const COURIER_KINDS = ['board-list', 'report-2', 'colours', 'report-3'];  // Q-057: report-3 (contract 1.1, button_check)
+const COURIER_KINDS = ['board-list', 'report-2', 'colours', 'report-3', 'school-names'];  // Q-057: report-3 (contract 1.1, button_check)
 // Graphics (docs/engine/GRAPHICS_1.md, and GRAPHICS_2.md's one lineup schema): written here, copied by the Engine byte for byte.
 const GRAPHICS_DIR = path.join(__dirname, '..', 'docs', 'engine', 'graphics-1');
 const GRAPHICS_KINDS = ['graphics-lineup', 'graphics-current', 'graphics-catalog', 'engine-capabilities-1', 'graphics-package'];

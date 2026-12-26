@@ -1,3 +1,11 @@
+## [2.296.3] – 2026-12-26
+
+**For you:** The Broadcast Engine now gets every school's name and mascot from Library › Schools, beside the logos and colors. A change there reaches the PC by itself.
+
+## [2.296.2] – 2026-12-26
+
+**For you:** A playback system’s row now says “up to date” only when that is known. If its Engine doesn’t say which build it runs, the row tells you so and names the newest one that is ready.
+
 ## [2.296.1] – 2026-12-26
 
 **For you:** Round-robins, shootouts, tip-offs and triangular meets now count as events too, so they move to the Not schools box in Library › Schools with the alumni games and meets.

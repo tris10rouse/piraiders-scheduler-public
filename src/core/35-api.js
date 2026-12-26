@@ -176,7 +176,7 @@ tintColor: tintColor, hexColor: hexColor, postCards: postCards, postCardsHtml: p
     BUG_LIST_MAX: BUG_LIST_MAX, bugStatus: bugStatus, bugReportRow: bugReportRow, bugReportRows: bugReportRows,  // R-175 part 2
     busyWords: busyWords,  // Q-016: a busy button's words
     FEED_KEYS: FEED_KEYS, FEED_ALL_TABLES: FEED_ALL_TABLES, feedOn: feedOn, feedDirtyKeys: feedDirtyKeys, engineButtonLine: engineButtonLine,  // R-176 part 1b: Settings › General › Event feed; part 2 (8.0): the Engine’s line on a Board card
-    ENGINE_UPD_PREFIX: ENGINE_UPD_PREFIX, engineUpdMode: engineUpdMode, engineUpdModeValue: engineUpdModeValue, engineVerCmp: engineVerCmp, engineUpdWords: engineUpdWords,  // Q-079: Engine updates, his switch and the row's words
+    ENGINE_UPD_PREFIX: ENGINE_UPD_PREFIX, engineUpdMode: engineUpdMode, engineUpdModeValue: engineUpdModeValue, engineVerCmp: engineVerCmp, engineBuildUnknown: engineBuildUnknown, engineUpdWords: engineUpdWords,  // Q-079: Engine updates, his switch and the row's words
     COURIER_UPD_PREFIX: COURIER_UPD_PREFIX, courierUpdMode: courierUpdMode,  // Q-095: courier updates, his switch
     GRAPHIC_KEY: GRAPHIC_KEY, GRAPHIC_ON_KEY: GRAPHIC_ON_KEY, graphicOnValue: graphicOnValue, graphicAssigned: graphicAssigned, graphicReaches: graphicReaches, graphicTrouble: graphicTrouble, graphicPlaysOn: graphicPlaysOn, graphicList: graphicList, graphicOn: graphicOn, graphicValue: graphicValue, graphicSystems: graphicSystems, graphicGames: graphicGames, graphicsAt: graphicsAt, graphicPlace: graphicPlace, graphicPut: graphicPut,  // OGraf graphics (docs/engine/GRAPHICS_1.md)
     standingsOf: standingsOf, standingsRead: standingsRead, standingsValue: standingsValue, STANDINGS_KEY: STANDINGS_KEY, STANDINGS_TEAMS: STANDINGS_TEAMS, standingsRecord: standingsRecord, standingsMonday: standingsMonday, standingsGameWhy: standingsGameWhy, standingsNewId: standingsNewId, standingsFromEvents: standingsFromEvents,  // Library › Standings
@@ -213,7 +213,7 @@ tintColor: tintColor, hexColor: hexColor, postCards: postCards, postCardsHtml: p
   // Q-044 (Courier, part 1b): the board lists (To Boards) and the colours file.
   api.COURIER_LIST = COURIER_LIST; api.COURIER_COLOURS = COURIER_COLOURS; api.COURIER_LIMITS = COURIER_LIMITS; api.cpLen = cpLen; api.cpCut = cpCut; api.courierEntryShape = courierEntryShape;
   api.courierListShape = courierListShape; api.courierColoursShape = courierColoursShape; api.courierListRead = courierListRead; api.courierSeveral = courierSeveral; api.courierSavedAs = courierSavedAs;
-  api.courierFileSafe = courierFileSafe; api.courierExt = courierExt; api.courierSchools = courierSchools; api.courierColours = courierColours; api.courierWindow = courierWindow;
+  api.courierFileSafe = courierFileSafe; api.courierExt = courierExt; api.courierSchools = courierSchools; api.courierColours = courierColours; api.courierSchoolNames = courierSchoolNames; api.courierSchoolNamesShape = courierSchoolNamesShape; api.courierDataName = courierDataName; api.COURIER_SCHOOLS = COURIER_SCHOOLS; api.courierWindow = courierWindow;
   api.courierBoardList = courierBoardList; api.courierListBare = courierListBare;
   api.courierEngineBoard = courierEngineBoard; api.courierLogoSchools = courierLogoSchools;  // Q-083: every school's logo on a board the Engine serves
   api.ENGINE_REPORT_3 = ENGINE_REPORT_3; api.engineButtonCheckOver = engineButtonCheckOver; api.courierHealth = courierHealth; api.engineReportPin = engineReportPin;  // Q-057 (contract 1.1, decision J)

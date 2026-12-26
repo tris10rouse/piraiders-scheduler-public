@@ -53,7 +53,7 @@ const GFX = {
       const r = await Api.graphicsLook({ year: App.viewYear, force: !!force }); if (r.db) { const lost = Store.rebase(r.db, r.revision); App.rebuild(); if (lost.length) { s.busy = false; s.look = r.look; UI.render(); UI.conflictDialog([], lost); return; } }
       s.look = r.look;
     } catch (e) { s.error = (e && e.message) || String(e); }
-    s.busy = false; if (s.look && (s.look.added.length || s.look.changed.length)) UI.render();
+    s.busy = false; if (s.look && (s.look.added.length || s.look.changed.length)) { SENDF.waitStale(); UI.render(); }  // Today's count of new files is asked again
     if (!UI.modalIs('graphics')) return;
     const fresh = s.look && s.look.added.find(id => { const g = GFX.one(id); return g && !C.graphicAssigned(App.M, g); });
     if (fresh) GFX.place(fresh); else GFX.redraw();

@@ -473,6 +473,28 @@
     return out;
   }
   var ENGINE_V2_LIMITS = { systems: 32, installationIds: 8, playbackSystems: 16 };
+  /** Which deck each picture was drawn from, by the picture's Drive ID, over every Event Files row: { <picture's Drive ID>: <deck's Drive ID> }. */
+  function engineDrawnFrom(rows) {
+    var out = Object.create(null);
+    (rows || []).forEach(function (r) { var l = r && str(r['Drive ID']) ? engineLineage(r.Data) : null; if (l) out[str(r['Drive ID'])] = l.deckDriveId; });
+    return out;
+  }
+  /** Q-078: a slideshow's own link (or a copy of it) beside the pictures drawn from it is left out, so the set publishes complete. A picture
+   * copied to another game has no lineage of its own (byEventCopyData): its deck is the one its file has on another row (drawn: engineDrawnFrom),
+   * or the one it is named after ("<deck> slide 03", slidePicName), which also covers pictures made before lineage was kept. */
+  function engineNoDecks(files, drawn) {
+    var ids = Object.create(null), names = Object.create(null);
+    files.forEach(function (f) {
+      var l = engineLineage(f.row.Data), d = l ? l.deckDriveId : drawn[str(f.row['Drive ID'])];
+      if (d) ids[d] = 1;
+      var m = str(f.row['Drive ID']) && !slideDeckLike(f.row) ? /^(.+) slide \d{2,}$/.exec(fileText(f.name)) : null;
+      if (m) names[norm(m[1])] = 1;
+    });
+    return files.filter(function (f) {
+      if (engineLineage(f.row.Data)) return true;
+      return !ids[str(f.row['Drive ID'])] && !(slideDeckLike(f.row) && names[norm(deckBase(f.name))]);
+    });
+  }
   /** An event button's rows in play order. A converted deck's picture is keyed by its live key (part 3a, contract 10); the File Key when it has none,
    * or when that key is already taken in the selection (a copied row: V2). */
   function engineEventRows(files) {
@@ -495,7 +517,7 @@
   function engineSelections(M, o) {
     o = o || {}; var localOf = o.localOf, L = ENGINE_LIMITS, year = M.year, out = { schoolYear: year, events: [], omitted: [], refused: [] }, served = Array.isArray(o.boards) ? o.boards : null;
     // Q-073 part 7: o.plan (engineCatalogPlan's) at version 2 or 3: each media on the Engine systems it plays on, the group rules too; no served filter
-    var v2 = !!(o.plan && o.plan.version >= 2), engKeys = v2 ? (o.plan.systems || []).map(function (s) { return s.systemKey; }) : [], rules = v2 ? byEventRuleList(M) : [];
+    var v2 = !!(o.plan && o.plan.version >= 2), engKeys = v2 ? (o.plan.systems || []).map(function (s) { return s.systemKey; }) : [], rules = v2 ? byEventRuleList(M) : [], drawn = engineDrawnFrom((M.db || {})['Event Files']);
     if (v2) { out.version = o.plan.version; served = null; }
     var all = (M.events || []).concat(M.boardEvents || []).filter(function (ev) { return !ev.old; })
       .sort(function (a, b) { return (a.startDT || a.date).localeCompare(b.startDT || b.date) || a.key.localeCompare(b.key); });
@@ -533,9 +555,7 @@
       });
       groups.forEach(function (g) {
         var targets = targetsOf(g.files), all = g.files;
-        // Q-078: a slideshow's own link (or a copy of it) beside the pictures drawn from it is left out, so the set publishes complete
-        var decks = {}; g.files.forEach(function (f) { var l = engineLineage(f.row.Data); if (l) decks[l.deckDriveId] = 1; });
-        g.files = g.files.filter(function (f) { return engineLineage(f.row.Data) || !decks[str(f.row['Drive ID'])]; });
+        g.files = engineNoDecks(g.files, drawn);
         g.files.sort(function (x, y) { return x.name.localeCompare(y.name, undefined, { numeric: true }) || x.key.localeCompare(y.key); });
         targets.forEach(function (tk) {
           var tuple = [year, ev.key, tk, 'event', g.norm];

@@ -482,7 +482,7 @@ function apiSendWaiting(p) {
     var id = String(f.getId()); byId[id] = f;
     list.push({ id: id, name: String(f.getName() || ''), mime: String(f.getMimeType() || ''), at: importsWall_(f.getDateCreated ? f.getDateCreated() : f.getLastUpdated()) });
   }
-  var wait = Core.sendWaiting(list, dbRead_(['Imports']).Imports || []), oldest = wait.map(function (x) { return x.at; }).filter(Boolean).sort()[0] || '';
+  var db = dbRead_(['Imports', 'Settings']), wait = Core.sendWaiting(list, db.Imports || [], graphicsTaken_(db)), oldest = wait.map(function (x) { return x.at; }).filter(Boolean).sort()[0] || '';
   if (!p.full) return { n: wait.length, oldest: oldest };
   var files = wait.slice(0, Core.SEND_UP_COUNT).map(function (x) {
     var f = byId[x.id], head = sendHead_(f), size = 0; try { size = Number(f.getSize()) || 0; } catch (e) { size = 0; }

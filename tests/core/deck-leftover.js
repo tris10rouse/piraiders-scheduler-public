@@ -50,3 +50,25 @@ T('Q-078: a game whose playback system is the Engine’s own machine row stays i
   const ev = C.engineSelections(M, { localOf, boards }).events.find(e => e.eventKey === 'EV9701');
   assert.ok(ev && media({ events: [ev] }), 'the game and its media are sent');
 });
+
+T('a slideshow copied to another game publishes complete there: its pictures carry no link to the deck, which is still left out', () => {
+  const at = (db, ev) => C.engineSelections(model(db), { localOf }).events.find(e => e.eventKey === ev).selections.find(s => s.button.normalizedLabel === C.norm('Test Presentation')).rows;
+  const db = deckDb(1), M = model(db), src = C.byEventMedia(M).find(x => x.label === 'Test Presentation'), plan = C.byEventDrop(M, 'EV9702', src, '');
+  assert.ok(plan.ok && plan.add.length === 4, plan.msg);
+  plan.add.forEach((a, i) => db['Event Files'].push(C.byEventNewRow({ key: 'EF99' + (50 + i), year: '2026-2027', event: 'EV9702', kind: 'Board', name: a.from.Name, link: a.from.Link, driveId: a.from['Drive ID'], now: '2026-10-09T10:00', from: a.from, data: a.data })));
+  const own = db['Event Files'].filter(r => r['Event Key'] === 'EV9702' && r.Button === 'Test Presentation');
+  assert.equal(own.length, 4); assert.ok(own.every(r => !/lineage/.test(r.Data || '')), 'the copy has no lineage');
+  const names = r => r.map(x => x.sourceName), want = [1, 2, 3].map(i => 'Test Presentation slide 0' + i);
+  assert.deepEqual(names(at(db, 'EV9702')), want); assert.deepEqual(names(at(db, 'EV9701')), want, 'the original as before');
+  const only = Object.assign({}, db, { 'Event Files': db['Event Files'].filter(r => r['Event Key'] !== 'EV9701') });
+  assert.deepEqual(names(at(only, 'EV9702')), want, 'the first game’s media is gone: the pictures’ names say it');
+  own.forEach((r, i) => { r.Name = 'Renamed ' + i; });
+  assert.equal(at(db, 'EV9702').length, 3, 'renamed: the same files on the first game say it');
+});
+
+T('a slide deck that really isn’t turned into pictures still says so, whatever is beside it', () => {
+  const rowsOf = more => { const db = base(); db['Event Files'].push(E.fileRow('EF9835', 'EV9701', 'Test Presentation', { Button: 'Test Presentation', 'Drive ID': DECK, Link: 'https://docs.google.com/presentation/d/' + DECK + '/edit' }), ...more.map((n, i) => E.fileRow('EF984' + i, 'EV9701', n, { Button: 'Test Presentation', 'Drive ID': 'DRV_OTHER' + i + '_xxxxxxx' }))); return media(C.engineSelections(model(db), { localOf })).rows.map(r => r.fileKey); };
+  assert.ok(rowsOf([]).includes('EF9835'));
+  assert.ok(rowsOf(['Sponsor logo', 'Another Deck slide 01', 'Test Presentation photo']).includes('EF9835'), 'other pictures aren’t its slides');
+  assert.ok(!rowsOf(['Test Presentation slide 01']).includes('EF9835'), 'its own slides are');
+});

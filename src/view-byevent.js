@@ -38,6 +38,28 @@ const OUTS = {
     return !L || !b || C.boardKindOf(b.kind) !== 'NDI Playback Engine' || !items.some(x => x.kind === 'video') || C.videoAble(sys, L.filter(m => m.paired)) ? '' : '<p class="muted ds-2" data-video-note>Videos start playing here once this playback computer is up to date.</p>';
   }
 };
+/** Media marked to stay on the playback computers after a season rollover (Core.stayOn; the setting outlives the game and the year). */
+const STAY = {
+  word(x) { return C.stayOn(App.M.settings, x.ids) ? ' · Stays on the computers' : ''; },
+  /** The tick on pressed media. */
+  tick(x) {
+    if (!C.stayKeysOf(x.ids).length) return '';
+    return '<label class="check"><input type="checkbox" data-change="stayMark" data-ids="' + esc(JSON.stringify(x.ids)) + '" data-label="' + esc(x.label) + '" data-fid="stay-mark"' + (C.stayOn(App.M.settings, x.ids) ? ' checked' : '') + (App.readOnly() ? ' disabled' : '') + '>Keep on the playback computers after a season rollover</label>';
+  },
+  /** Everything marked, also what is on no game or from an earlier year, folded under the media list. */
+  list() {
+    const L = C.stayList(App.M.settings); if (!L.length) return '';
+    return '<details class="stay-list" data-stay-list' + (App.tmp.stayOpen ? ' open' : '') + '><summary data-fid="stay-list">Stays on the computers · ' + L.length + '</summary><p class="muted ds-2">These are never offered for clearing out after a season rollover.</p><ul class="byev-fl">' +
+      L.map((x, i) => '<li class="byev-f"><span class="byev-fn"><b>' + esc(x.label) + '</b>' + (x.n > 1 ? '<span>' + esc(plural(x.n, 'file')) + '</span>' : '') + '</span>' +
+        (App.readOnly() ? '' : '<button class="btn xs" data-act="stayOff" data-ids="' + esc(JSON.stringify(x.ids)) + '" data-label="' + esc(x.label) + '" data-fid="stay-off-' + i + '" aria-label="' + esc('Take the mark off ' + x.label) + '">Take off</button>') + '</li>').join('') + '</ul></details>';
+  },
+  save(ids, label, on) {
+    const p = C.staySet(App.M.settings, ids, label, on), k = C.STAY_KEY; if (!p.ok) { UI.toast(p.msg, 'err'); UI.render(); return; }
+    Store.commit((on ? 'Keep on the playback computers: ' : 'No longer kept: ') + label, tx => { if (tx.get('Settings', k)) tx.patch('Settings', k, { Value: p.value }); else tx.put('Settings', { Setting: k, Value: p.value, Notes: '' }); });
+    UI.render();
+    UI.toast(on ? label + ' stays on the playback computers after a season rollover.' : label + ' can be cleared out after a season rollover.', '', 6000, { label: 'Undo', run: () => Store.undoStep() });
+  }
+};
 const BYEV = {
   KIND_ICON: { still: 'image', video: 'film', slideshow: 'board', link: 'clip' },
   KIND_WORD: { still: 'Picture', video: 'Video', slideshow: 'Slideshow', link: 'Web link' },
@@ -226,7 +248,7 @@ const BYEV = {
     const ro = App.readOnly();
     const rm = sys && !ro ? '<button class="icon-btn sm" data-act="byevOff" data-event="' + esc(ev) + '" data-key="' + esc(x.key) + '" data-sys="' + esc(sys) + '" aria-label="' + esc('Remove ' + x.label + ' from ' + sysName) + '" title="' + esc('Remove from ' + sysName + ' (it stays on the game)') + '" data-fid="byev-off-' + esc(sys) + '-' + esc(x.key) + '">−</button>' : '';
     return '<li class="byev-f" draggable="' + !ro + '" data-byev-media="' + esc(x.id) + '" data-byev-item="' + esc(x.key) + '"' + (x.rule ? ' data-byev-rule' : '') + '><span class="ef-look fk-board" role="img" aria-label="' + esc(BYEV.word(x)) + '">' + icon(BYEV.ico(x), 'ico-sm') + '</span>' +
-      '<span class="byev-fn"><b' + MEDIAGO.attr(x.id) + '>' + esc(x.label) + '</b><span>' + esc(BYEV.word(x) + (x.n > 1 ? ' · ' + plural(x.n, 'picture') : '') + (x.rule ? ' · Every ' + x.rule.name + ' game' : '')) + '</span>' + OUTS.pick(x, sys, sysName, ev) + '</span>' + rm + '</li>';
+      '<span class="byev-fn"><b' + MEDIAGO.attr(x.id) + '>' + esc(x.label) + '</b><span>' + esc(BYEV.word(x) + (x.n > 1 ? ' · ' + plural(x.n, 'picture') : '') + (x.rule ? ' · Every ' + x.rule.name + ' game' : '') + STAY.word(x)) + '</span>' + OUTS.pick(x, sys, sysName, ev) + '</span>' + rm + '</li>';
   },
   zone(zone, words) { return '<button class="byev-dz" data-act="byevPlace" data-zone="' + esc(zone) + '" data-byev-drop="' + esc(zone) + '" data-fid="byev-dz-' + esc(zone.replace(/\|/g, '-')) + '">' + esc(words) + '</button>'; },
   /** The game opened under the tree: a column per playback system, what rests on the game, and the box for every system. */
@@ -330,10 +352,10 @@ const BYEV = {
       '<button class="btn xs' + (onlyIds ? ' on' : '') + '" data-act="byevOnly" aria-pressed="' + !!onlyIds + '" data-fid="byev-only"' + (keys.length ? ' title="The media on the selected games"' : ' disabled title="Select games first"') + '>Only on selected</button></div>';
     // a div, not a button: Chrome never starts a drag from inside a button. Enter (data-enter) and a click both press it.
     const li = (x, g) => '<li' + (g ? ' class="byev-fi" data-byev-fin="' + esc(g.key) + '" style="--d:' + esc(g.depth + 1) + '"' : '') + '><div class="byev-m' + (s.sel === x.id ? ' sel' : '') + '" role="button" tabindex="0" draggable="' + !ro + '" data-byev-media="' + esc(x.id) + '" data-act="byevSel" data-enter="byevSel" data-id="' + esc(x.id) + '" aria-pressed="' + (s.sel === x.id) + '" data-fid="byev-m-' + esc(x.id) + '">' +
-      '<span class="ef-look fk-board" aria-hidden="true">' + icon(BYEV.ico(x), 'ico-sm') + '</span><span class="byev-fn"><b' + MEDIAGO.attr(x.id) + '>' + esc(x.label) + '</b><span>' + esc(BYEV.word(x) + (x.n > 1 ? ' · ' + plural(x.n, 'picture') : '') + BYEV.allYear(x) + BYEV.adLine(x) + ' · ' + (x === held ? (p ? p.name + '’s' : 'Your') + ' playback systems can’t play it' : x.games.length ? 'on ' + plural(x.games.length, 'game') : 'Not on a game yet')) + '</span></span></div></li>';
+      '<span class="ef-look fk-board" aria-hidden="true">' + icon(BYEV.ico(x), 'ico-sm') + '</span><span class="byev-fn"><b' + MEDIAGO.attr(x.id) + '>' + esc(x.label) + '</b><span>' + esc(BYEV.word(x) + (x.n > 1 ? ' · ' + plural(x.n, 'picture') : '') + BYEV.allYear(x) + BYEV.adLine(x) + ' · ' + (x === held ? (p ? p.name + '’s' : 'Your') + ' playback systems can’t play it' : x.games.length ? 'on ' + plural(x.games.length, 'game') : 'Not on a game yet') + STAY.word(x)) + '</span></span></div></li>';
     const F = BYEV.folders(L, held);  // Q-153: by Drive folder
     const sel = s.sel ? BYEV.media(s.sel) : null;
-    const how = sel ? '<p class="note" role="status" data-byev-selnote>Now press where <b>' + esc(sel.label) + '</b> goes: a sport, school, boys or girls, a game or a playback system. Esc to stop.</p>' + BYEV.seasonLine(sel) : '';
+    const how = sel ? '<p class="note" role="status" data-byev-selnote>Now press where <b>' + esc(sel.label) + '</b> goes: a sport, school, boys or girls, a game or a playback system. Esc to stop.</p>' + BYEV.seasonLine(sel) + STAY.tick(sel) : '';
     const add = '<button class="btn sm" data-act="libAdd" data-fid="lib-add"' + (ro ? ' disabled title="This school year is closed."' : '') + '>' + icon('plus', 'ico-sm') + 'Add…</button>';  // Q-076
     return '<aside class="panel byev-aside" aria-label="Media"><div class="panel-b stack" style="gap:8px"><div class="row" style="gap:8px;align-items:center"><h2 class="ds-h2">Media</h2><span class="grow"></span>' + add + '</div>' +
       '<p class="muted">' + esc(ro ? 'This school year is closed.' : 'Drag onto a sport, school, boys or girls, a game or a playback system. Or press one, then press where it goes.') + '</p>' +
@@ -341,7 +363,7 @@ const BYEV = {
       '<p class="muted" style="font-size:12px" data-byev-can>' + esc(p ? 'What ' + p.name + '’s playback systems can play' : 'What your playback systems can play') + '</p>' +
       BYEV.folderBar(F) + MFOLD.note() +
       '<ul class="byev-ml" data-byev-list>' + BYEV.logos(s, q, onlyIds) + (BYEV.folderList(F, L, held, li) || '<li class="muted">' + esc(all.length ? (F.archived ? 'Only archived media matches. Show the archive to see it.' : 'Nothing matches.') : p ? 'Nothing in the Library that ' + p.name + '’s playback systems can play.' : 'No media in the Library yet. Add some with Import media and scripts… on Library › Media, or on a game’s Display tab.') + '</li>') + '</ul>' +
-      '<p class="muted" style="font-size:12px">' + esc((L.length - (held ? 1 : 0) - F.archived) + ' of ' + plural(all.length, 'media', 'media')) + '</p></div></aside>';
+      '<p class="muted" style="font-size:12px">' + esc((L.length - (held ? 1 : 0) - F.archived) + ' of ' + plural(all.length, 'media', 'media')) + '</p>' + STAY.list() + '</div></aside>';
   },
   logos(s, q, onlyIds) {
     const x = !/^(all|still)$/.test(s.kind) || s.off || onlyIds || (q && 'logos'.indexOf(q) < 0) ? '' : LOGOS.html('byev-logos-go');
@@ -545,6 +567,11 @@ Object.assign(Act, {
     BYEV.save(where + ': ' + plan.label, plan, d.event || ''); UI.render();
     UI.toast(plan.label + ' plays on ' + where + (plan.own ? ' at this game only.' : plan.group ? ' at every ' + plan.group.name + ' game it reaches.' : '.'), '', 6000, { label: 'Undo', run: () => Store.undoStep() });
   },
+  stayMark(el) { STAY.save(JSON.parse(el.dataset.ids), el.dataset.label, el.checked); },
+  stayOff(el) {
+    App.tmp.stayOpen = true; STAY.save(JSON.parse(el.dataset.ids), el.dataset.label, false);
+    const b = $('[data-act="stayOff"]') || $('.byev-aside input[type="search"]'); if (b) b.focus();
+  },
   /** VIDEOS_1.md: what a video does at its end, or its sound: for one game, or every game a group's video reaches (no data-event). */
   mediaVideo(el) {
     const d = el.dataset, set = d.what === 'sound' ? { sound: el.value !== 'off' } : { end: el.value }, plan = d.event ? C.byEventVideo(App.M, d.event, d.key, set) : C.byEventRuleVideo(App.M, d.key, set);
@@ -581,7 +608,7 @@ Object.assign(Act, {
     const b = $('[data-fid="byev-clear"]'); if (b) b.focus();
   }
 });
-['mediaOutput', 'mediaVideo', 'byevPlace', 'byevOff', 'byevStop', 'byevRest', 'byevSelOff'].forEach(a => EDIT_ACTS.add(a));
+['mediaOutput', 'mediaVideo', 'stayMark', 'stayOff', 'byevPlace', 'byevOff', 'byevStop', 'byevRest', 'byevSelOff'].forEach(a => EDIT_ACTS.add(a));
 /* Dragging media (from the list, or from a game's column) onto a game's bubble, a system's column or the game's box. */
 document.addEventListener('dragstart', e => {
   const el = e.target && e.target.closest && e.target.closest('[data-byev-media]'); if (!el || !BYEV.on()) return;

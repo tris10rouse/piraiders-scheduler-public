@@ -49,6 +49,17 @@ T('Q-079: the pack only when it applies to a version already in Drive (same buil
   deq([C.engineVerCmp('1.0.0-rc.2', '1.0.0-rc.10'), C.engineVerCmp('1.0.0-beta', '1.0.0-rc.1'), C.engineVerCmp('1.0.0-rc', '1.0.0-rc.1')], [-1, -1, -1], 'bug-check: pre-release parts by semver');
 });
 
+T('one pairing code: the key’s 13 groups, then a group with its number and a check (contract 8.2)', () => {
+  const secret = Array.from(Buffer.from('8f3a9c1d2e4b5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8', 'hex'));
+  const k2 = C.enginePairingCode(secret, 'k2');
+  assert.equal(k2, 'R45J YHJO JNPW A4MC SOSL LRWX 5D4Q UGZM HVHF 6YDR QKJ2 JNOG 27UA AAFH', 'the Engine’s and Courier’s tests hold the same example');
+  assert.ok(k2.startsWith(C.engineBase32(secret).replace(/(.{4})(?=.)/g, '$1 ')), 'an older version takes the first 13 groups');
+  const last = id => C.enginePairingCode(secret, id).slice(-4).split('').reduce((v, c) => v * 32 + 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c), 0) >> 6;
+  deq(['k1', 'k2', 'k77', 'k9999'].map(last), [1, 2, 77, 9999]);
+  ['', 'k0', 'k10000', '2', null].forEach(id => assert.throws(() => C.enginePairingCode(secret, id), /not a pairing key/));
+  assert.throws(() => C.enginePairingCode(secret.slice(1), 'k1'), /not a pairing key/);
+});
+
 T('Q-079: Fast looks every 10 minutes; Safe once a night between 1:00 and 5:00; Update now and a copy gone wrong look at once', () => {
   const t = Date.UTC(2026, 9, 9, 15, 0);
   assert.ok(C.engineUpdDue({}, 'fast', t, '2026-10-09T10:00:00'), 'never looked');

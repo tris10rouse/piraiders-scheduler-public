@@ -845,7 +845,7 @@ function feedRptStateWrite_(ex, s) {
   while (it.hasNext()) { var f = it.next(); if (importsTrashed_(f)) continue; f.setContent(text); return; }
   ex.createFile(FEED_RPT_STATE_, text, 'application/json');
 }
-/** Pair the Engine… (his press): a new key for one stadium PC. → { secret (52 base32 characters in groups, shown once), keyId, feed }. */
+/** Pair the Engine… (his press): a new key for one stadium PC. → { code (the one code to enter, shown once), secret and keyId (for an older Engine), feed }. */
 function apiFeedPair(p) {
   ownerOnly_(); p = p || {};
   var S = Core.settingsMap(dbRead_(['Settings'])), F = feedFolders_(S); if (!F) throw new Error('Make the exchange folder first.');
@@ -856,7 +856,7 @@ function apiFeedPair(p) {
   keys[pc.id] = { keyId: 'k' + (n + 1), hex: s.hex, at: dbNow_() };
   feedSet_(FEED_KEYS_, keys);
   if (pc.mode !== 'B') feedSet_(FEED_PCS_, { list: pcs.map(function (x) { return x.id === pc.id ? Object.assign({}, x, { mode: 'B' }) : x; }) });
-  return { secret: s.text, keyId: 'k' + (n + 1), id: pc.id, repaired: !!was, feed: feedStatus_(S) };
+  return { code: Core.enginePairingCode(s.bytes, 'k' + (n + 1)), secret: s.text, keyId: 'k' + (n + 1), id: pc.id, repaired: !!was, feed: feedStatus_(S) };
 }
 /* ---------------------------------------------------------------- Q-039 (Courier, part 2; decisions D, F): machines paired on their rows
  * Settings › General › Playback Systems: each Playback machine row has Pair… (the stadium PC's Pair the Engine… moved here). The first press
@@ -902,7 +902,7 @@ function apiMachinePair(p) {
   });
   // a playback system's own list is there before its courier's Setup looks for it (the feed off or busy: the next timed run writes it)
   try { feedBoardsRun_(0, key); } catch (e) { console.warn('Its first list waits for the next run: ' + e.message); }
-  return { secret: s.text, keyId: 'k1', id: id, made: made, folder: FEED_FROM_ + ' › ' + id, url: leaf.getUrl(), email: email, same: same, kept: false, machines: machinesStatus_(S, F) };
+  return { code: Core.enginePairingCode(s.bytes, 'k1'), secret: s.text, keyId: 'k1', id: id, made: made, folder: FEED_FROM_ + ' › ' + id, url: leaf.getUrl(), email: email, same: same, kept: false, machines: machinesStatus_(S, F) };
 }
 function feedFromFolder_(F) {
   var it = F.exchange.getFoldersByName(FEED_FROM_);
@@ -933,7 +933,7 @@ function machineRepair_(S, F, key, kept) {
     feedSet_(FEED_KEYS_, keys);
     feedSet_(FEED_PCS_, { list: pcs.filter(function (q) { return String(q.board || '') !== key || q.id === pc.id; }).map(function (q) { return q.id === pc.id ? Object.assign({}, q, { keyN: n + 1, mode: 'B' }) : q; }) });
   });
-  return { secret: s.text, keyId: keyId, id: pc.id, made: String(pc.made || pc.at || ''), folder: FEED_FROM_ + ' › ' + pc.id, url: leaf.getUrl(), email: pc.email, same: !!pc.same, kept: true, machines: machinesStatus_(S, F) };
+  return { code: Core.enginePairingCode(s.bytes, keyId), secret: s.text, keyId: keyId, id: pc.id, made: String(pc.made || pc.at || ''), folder: FEED_FROM_ + ' › ' + pc.id, url: leaf.getUrl(), email: pc.email, same: !!pc.same, kept: true, machines: machinesStatus_(S, F) };
 }
 /** Q-071: a folder in From Engine that no paired machine owns any more (an earlier pairing), with the time of its newest report (local), so a
  * row not heard from since its pairing can say its PC still reports there. At most 30 folders are looked at; a read that fails gives none. */

@@ -204,7 +204,7 @@ tintColor: tintColor, hexColor: hexColor, postCards: postCards, postCardsHtml: p
   api.engineLeafCheck = engineLeafCheck;  // R-176 part 2 (8.2, 8.3): the stadium PC's folder
   // R-176 part 2 (8.4, 8.5): the Engine's reports, read by the app.
   api.ENGINE_REPORT = ENGINE_REPORT; api.ENGINE_REPORT_TABLE = ENGINE_REPORT_TABLE; api.ENGINE_REPORT_COLS = ENGINE_REPORT_COLS; api.ENGINE_REPORT_SET_ASIDE = ENGINE_REPORT_SET_ASIDE; api.engineHmac = engineHmac; api.engineHexBytes = engineHexBytes;
-  api.engineBase32 = engineBase32; api.engineBase32Bytes = engineBase32Bytes; api.engineSecretFrom = engineSecretFrom; api.engineUtf8Strict = engineUtf8Strict; api.engineReportShape = engineReportShape; api.engineReportName = engineReportName;
+  api.engineBase32 = engineBase32; api.engineBase32Bytes = engineBase32Bytes; api.engineSecretFrom = engineSecretFrom; api.enginePairingCode = enginePairingCode; api.engineUtf8Strict = engineUtf8Strict; api.engineReportShape = engineReportShape; api.engineReportName = engineReportName;
   api.engineReportMac = engineReportMac; api.engineReportSign = engineReportSign; api.engineGenSeq = engineGenSeq; api.engineReportCheck = engineReportCheck; api.engineReportRow = engineReportRow; api.engineReportTrim = engineReportTrim;
   api.ENGINE_REPORT_2 = ENGINE_REPORT_2; api.ENGINE_COURIER_KINDS = ENGINE_COURIER_KINDS; api.engineCourierShape = engineCourierShape; api.engineCourierDetail = engineCourierDetail; api.engineCourierStatus = engineCourierStatus; api.courierCopied = courierCopied; api.courierOwnCopied = courierOwnCopied; api.engineMachineFacts = engineMachineFacts; api.engineJournalAdd = engineJournalAdd;
   // Q-044 (Courier, part 1b): the board lists (To Boards) and the colours file.

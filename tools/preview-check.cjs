@@ -48,6 +48,16 @@ async function verify(browser, file) {
       out.push(n()); Store.undoStep(); out.push(n());
       return out.map(x => x - out[0]);
     }), [0, 1, 1, 0]);
+    // Library › Schools: an event on the list sits under Not schools; It's a school brings it back, Not a school takes a missed one off
+    assert.deepEqual(await page.evaluate(() => {
+      Store.commit('check', tx => [['NSA', 'Alumni Game'], ['NSB', 'Senior Night']].forEach(([key, school]) => tx.put('Schools', C.schoolRow({ key, school, now:App.now() }))));
+      UI.goTo({ tab:'e-schools', ui:{ schShow:'az' } });
+      const at = k => document.querySelector('[data-sc-row="' + k + '"]') ? 'list' : document.querySelector('[data-sc-aside-row="' + k + '"]') ? 'aside' : '', out = [at('NSA'), at('NSB')];
+      document.querySelector('[data-act="scNotSchool"][data-key="NSB"]').click(); out.push(at('NSB'));
+      document.querySelector('[data-act="scIsSchool"][data-key="NSA"]').click(); out.push(at('NSA'));
+      Store.undoStep(); out.push(at('NSA')); Store.undoStep(); Store.undoStep();
+      return out;
+    }), ['aside', 'list', 'aside', 'list', 'aside']);
     // Library › Media › Graphics…: a new graphic asks where it goes; closing that leaves it not assigned with a To-do, and a place takes both away
     await page.evaluate(() => {
       Store.commit('check', tx => { tx.put('Boards', C.boardRow({ key:'SBGFX', name:'Check board', kind:'Board', venue:'Check Stadium' })); tx.put('Boards', C.boardRow({ key:'ENGGFX', name:'Check engine', kind:'NDI Playback Engine', venue:'Check Stadium', serves:'SBGFX' }));

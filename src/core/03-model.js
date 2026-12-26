@@ -123,7 +123,7 @@
     });
     M.channels = schoolChannels(S);
     M.contacts = contactList(db);  // 2.40.0 (R-52)
-    M.schools = schoolList(db); M.schoolByKey = {}; M.schools.forEach(function (s) { M.schoolByKey[s.key] = s; });  // 2.110.0 (R-125 part 1)
+    var schoolRows = schoolList(db); M.schools = schoolRows.filter(function (s) { return !s.aside; }); M.schoolsAside = schoolRows.filter(function (s) { return s.aside; }); M.schoolByKey = {}; schoolRows.forEach(function (s) { M.schoolByKey[s.key] = s; });  // 2.110.0 (R-125 part 1)
     M.sponsors = sponsorList(db); M.sponsorByKey = {}; M.sponsors.forEach(function (sp) { M.sponsorByKey[sp.key] = sp; });  // 2.46.0 (R-56)
     M.boards = boardList(db); M.boardByKey = {}; M.boards.forEach(function (b) { M.boardByKey[b.key] = b; }); M.boardButtons = boardButtonList(db);  // 2.67.0 (R-88)
     M.notes = noteList(db);  // R-165 part 1 (2909): every year's notes (the table isn't per year)

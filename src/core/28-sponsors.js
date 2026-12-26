@@ -977,7 +977,20 @@
     return (db.Schools || []).filter(function (r) { return str(r['School Key']) && str(r.School); }).map(function (r, i) {
       return { key: str(r['School Key']), name: str(r.School), mascot: str(r.Mascot), code: str(r.Shorthand), also: schoolAlso(r['Also Called']), active: boolOr(r.Active, true),
         notes: str(r.Notes), logoId: str(r['Logo Drive ID']), logoLink: str(r['Logo Link']), logoSource: str(r['Logo Source']), logoFound: str(r['Logo Found']), logoCheck: str(r['Logo Check']), girlsLogo: str(r['Girls Logo']).trim(), primary: colourHex(r['Primary Colour']), secondary: colourHex(r['Secondary Colour']), order: i, row: r };  // R-172: the finder's three
-    });
+    }).map(function (s) { s.aside = schoolAside(s); return s; });
+  }
+  /** Your own answer on a row, kept at the front of its Notes, so no new column: "Is a school" or "Not a school" ('' = never asked). */
+  var SCHOOL_IS = 'Is a school', SCHOOL_NOT = 'Not a school';
+  function schoolAnswer(notes) { var m = /^(is|not) a school(?=$|\.)/i.exec(str(notes)); return !m ? '' : m[1].toLowerCase() === 'is' ? 'yes' : 'no'; }
+  function schoolAnswerNotes(notes, yes) { var rest = str(notes).replace(/^(is|not) a school(?=$|\.)\.?\s*/i, ''); return (yes ? SCHOOL_IS : SCHOOL_NOT) + (rest ? '. ' + rest : ''); }
+  /** A row on the Schools tab that isn't a school (Alumni Game, a meet, a tournament): it stays in the Sheet but off every list of schools.
+   * Your answer wins. Without one, only a name that reads like an event with nothing you filled in is set aside, so a real school called
+   * "Classic Academy" stays once it has a mascot. A logo the finder linked by itself doesn't count as filled in. */
+  function schoolAside(s) {
+    var a = schoolAnswer(s.notes); if (a) return a === 'no';
+    if (!NOT_TEAM_RE.test(s.name) || s.mascot || s.code || s.primary || s.secondary || girlsLogo(s)) return false;
+    var c = logoCheckRead(s.logoCheck), st = logoFindState(s);
+    return !(st === 'mine' || (schoolLogo(s) && c && c.s === 'ok'));
   }
   /** The school a name means: its whole name or one of its Also called names, never a part ("Garland" is never North Garland). A whole name
    * beats an Also called one; a spelling two schools both claim matches neither. */
@@ -1011,7 +1024,16 @@
     try { return !!(M && M.db && crossSchoolOf(M, name, '')); } catch (e) { return false; }
   }
   var NOT_TEAM_RE = /(^|[^a-z0-9])(alumni|meets?|invitational|invite|relays|tournament|tourney|classic|showcase|jamboree|festival|competition|championships?|clinic|games?|tba|tbd|bye|various|multiple (teams|schools|opponents))([^a-z0-9]|$)/i;
-  function notATeam(name) { return NOT_TEAM_RE.test(str(name)); }
+  /** The set-aside row a name means (whole name or Also called, as written or tidied), or null. */
+  function schoolAsideFor(M, name) {
+    var ns = schoolSpellings(name).concat(schoolSpellings(tidyOpponent(name))), hit = function (v) { return ns.indexOf(schoolNorm(v)) >= 0; };
+    return ((M && M.schoolsAside) || []).filter(function (s) { return hit(s.name) || s.also.some(hit); })[0] || null;
+  }
+  /** Is a game's opponent an event, not a team? A school on the list is a team whatever its name; a set-aside row never is; else the words decide. */
+  function notATeam(M, name) {
+    if (schoolForRaw(M, name).one) return false;
+    return !!schoolAsideFor(M, name) || NOT_TEAM_RE.test(str(name));
+  }
   /** This season's games (crew and Independent, not cancelled, a type with an opponent). */
   function schoolGames(M) {
     return ((M && M.events) || []).filter(function (ev) { return !ev.cancelled && !ev.old && ev.typeRule && ev.typeRule.opponent && (str(ev.away) || str(ev.home)); });
@@ -1022,7 +1044,7 @@
     // (Lists › Schools, a game's Home School), so the home side of a game is never asked.
     var seen = {}, out = [], ours = schoolOursSet(M), hide = o && o.hideNoBoard ? schoolNoBoard(M).names : {};
     schoolGames(M).slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }).forEach(function (ev) {
-      var nm = str(ev.away).replace(/\s+/g, ' ').trim(); if (!schoolNorm(nm) || notATeam(nm) || schoolFor(M, nm) || schoolIsOurs(M, nm, ours)) return;
+      var nm = str(ev.away).replace(/\s+/g, ' ').trim(); if (!schoolNorm(nm) || notATeam(M, nm) || schoolFor(M, nm) || schoolIsOurs(M, nm, ours)) return;
       var tidy = tidyOpponent(nm) || nm, n = schoolNorm(tidy); if (!n || hide[n]) return;
       if (seen[n]) { seen[n].games++; return; }
       seen[n] = { name: tidy.slice(0, SCHOOL_TEXT_MAX), games: 1, date: ev.date }; if (schoolNorm(nm) !== n) seen[n].from = nm.slice(0, 120);
@@ -1037,7 +1059,7 @@
   }
   /** The schools this season's games play (by key): the ● on the Schools screen (2697; off the print since R-177). */
   function schoolsThisSeason(M) {
-    var on = {}; schoolGames(M).forEach(function (ev) { var s = notATeam(ev.away) ? null : schoolFor(M, ev.away); if (s) on[s.key] = 1; });
+    var on = {}; schoolGames(M).forEach(function (ev) { var s = notATeam(M, ev.away) ? null : schoolFor(M, ev.away); if (s) on[s.key] = 1; });
     return on;
   }
   /** What a school still needs before it prints: [] or ['Mascot'], ['Shorthand'], both. */
@@ -1097,7 +1119,7 @@
     };
     ((M && M.boards) || []).forEach(function (b) { if (b.active && b.venue && boardIsDisplay(M, b)) group('b:' + b.key, 'board', b.key, b.name, b.venue); });
     var put = function (g, ev, chip, side) {
-      if (notATeam(side)) return;
+      if (notATeam(M, side)) return;
       var s = schoolFor(M, side), mine = schoolIsOurs(M, side, ours) || !!(s && s.also.some(function (a) { return schoolIsOurs(M, a, ours); }));
       if (!s && mine) return;  // your own school not on the list is never one to add
       var nm = s ? s.name : (tidyOpponent(side) || side).replace(/\s+/g, ' ').trim(), id = s ? 'k:' + s.key : 'n:' + schoolNorm(nm); if (!schoolNorm(nm)) return;
@@ -1144,7 +1166,7 @@
     games.forEach(function (ev) {
       var n = norm(str(ev.type) || 'Game');
       [ev.away, ev.home].forEach(function (side) {
-        if (!str(side) || notATeam(side) || schoolIsOurs(M, side, ours)) return;
+        if (!str(side) || notATeam(M, side) || schoolIsOurs(M, side, ours)) return;
         var s = schoolFor(M, side), id = s ? 'k:' + s.key : 'n:' + schoolNorm(tidyOpponent(side) || side); if (id === 'n:') return;
         seen[id] = 1; if (has[n]) shown[id] = 1;
       });
@@ -1245,7 +1267,7 @@
       var school = parts[0] || '', mascot = parts[1] || '', code = parts[2] || '';
       if (!out.length && !Object.keys(seen).length && /^school/i.test(school) && /mascot|short|code/i.test(parts.slice(1).join(' '))) return;  // his header row
       var r = { line: i + 1, school: school.slice(0, SCHOOL_TEXT_MAX), mascot: mascot.slice(0, SCHOOL_TEXT_MAX), code: code.slice(0, 12), primary: colourHex(parts[3]), secondary: colourHex(parts[4]) };
-      var sp = schoolSpellings(school), cur = sp.length ? schoolFor(M, school) : null;
+      var sp = schoolSpellings(school), cur = sp.length ? schoolFor(M, school) || schoolAsideFor(M, school) : null;
       if (!sp.length) { r.kind = 'problem'; r.why = 'No school name'; out.push(r); return; }
       var ids = cur ? ['key:' + cur.key] : sp, dup = null;  // the same school written two ways (Garland, Garland HS) is one school (bug-check)
       ids.forEach(function (x) { if (seen[x] && !dup) dup = seen[x]; });
@@ -1259,6 +1281,7 @@
       if (r.mascot && r.mascot !== cur.mascot) r.patch.Mascot = r.mascot;
       if (r.code && r.code !== cur.code) r.patch.Shorthand = r.code;
       ['primary', 'secondary'].forEach(function (k) { var f = k === 'primary' ? 'Primary Colour' : 'Secondary Colour'; if (r[k] && r[k] !== r.was[f]) r.patch[f] = r[k]; });
+      if (cur.aside) { r.was.Notes = cur.notes; r.patch.Notes = schoolAnswerNotes(cur.notes, true); }  // typed as a school: it comes back to the list
       r.kind = Object.keys(r.patch).length ? 'change' : 'same';
       out.push(r);
     });
@@ -1634,6 +1657,7 @@
   function logoFindDue(M, o) {
     o = o || {}; var yr = str(o.year || (M && M.year));
     return ((M && M.schools) || []).filter(function (s) {
+      if (s.aside) return false;  // the overnight run reads the tab itself: an event never costs a search
       var st = logoFindState(s); if (st === 'todo') return true;
       if (st !== 'none') return false;
       var c = logoCheckRead(s.logoCheck); return !!o.again || !c || !c.year || c.year < yr;
@@ -1838,7 +1862,7 @@
   function logoHuntDue(M, now) {
     var from = addDays(str(now).slice(0, 10), -LOGO_HUNT_DAYS);
     return ((M && M.schools) || []).filter(function (s) {
-      var c = logoCheckRead(s.logoCheck); if (logoFindState(s) !== 'low' || !c || c.s !== 'low' || c.tries >= LOGO_HUNT_TRIES) return false;
+      var c = logoCheckRead(s.logoCheck); if (s.aside || logoFindState(s) !== 'low' || !c || c.s !== 'low' || c.tries >= LOGO_HUNT_TRIES) return false;
       return (c.last || c.at.slice(0, 10)) <= from;
     }).sort(function (a, b) { return a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.key.localeCompare(b.key); });
   }
@@ -1900,7 +1924,7 @@
     year = str(year); if (!year) return [];
     return ((M && M.schools) || []).filter(function (s) {
       var st = logoFindState(s), c = logoCheckRead(s.logoCheck);
-      if ((st !== 'found' && st !== 'low') || !c || (c.s !== 'linked' && c.s !== 'low') || c.newer) return false;
+      if (s.aside || (st !== 'found' && st !== 'low') || !c || (c.s !== 'linked' && c.s !== 'low') || c.newer) return false;
       var seen = c.ref || c.year; return !!seen && seen < year;
     }).sort(function (a, b) { return a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.key.localeCompare(b.key); });
   }

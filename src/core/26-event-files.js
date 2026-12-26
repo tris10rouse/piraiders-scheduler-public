@@ -1012,9 +1012,10 @@
   var ENGINE_LEAF_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
   /** Section 2.2 and 5: which catalog version to publish, and its systems list. machines: the paired machines [{ id, board (its row's key) }];
    * caps: { <installationId>: [catalog versions its valid capabilities file lists] }. → { version: 1, 2 or 3, systems: [{ systemKey,
-   * displayName, installationIds }] } (every NDI Playback Engine row, by key). Version 2 only once every machine paired on an NDI Playback
-   * Engine row says it reads version 2; none paired: version 1, as before. Version 3 (Q-108, docs/engine/EVENT_CATALOG_3.md section 5) the same way.
-   * A machine marked fresh (paired, never heard from) doesn't count while another one does, so pairing a new PC never takes the games off the rest. */
+   * displayName, installationIds }] } (every NDI Playback Engine row, by key). Version 2 as soon as one machine paired on an NDI Playback
+   * Engine row says it reads it: there is one catalog for all of them, so an old Engine (or a new PC not heard from yet) never takes the games
+   * off the others. It refuses version 2 and keeps what it has until it is updated. None reads it: version 1. Version 3 (Q-108,
+   * docs/engine/EVENT_CATALOG_3.md section 5) once every one of those that read version 2 reads it too: until then only the outputs wait. */
   function engineCatalogPlan(M, machines, caps) {
     caps = caps || {}; var once = {};  // bug-check: a key on two rows is one system (a key listed twice fails the whole catalog); the first row wins
     var rows = (M && M.boards || []).filter(function (b) { if (boardKindOf(b.kind) !== ENGINE_SYSTEM_KIND || once[b.key]) return false; once[b.key] = 1; return true; }).sort(function (a, b) { return a.key < b.key ? -1 : a.key > b.key ? 1 : 0; });
@@ -1022,17 +1023,15 @@
       var ids = []; (machines || []).forEach(function (m) { if (m && str(m.board) === b.key && ENGINE_LEAF_RE.test(str(m.id)) && ids.indexOf(str(m.id)) < 0) ids.push(str(m.id)); });
       return { systemKey: b.key, displayName: b.name, installationIds: ids.sort().slice(0, 8) };
     });
-    var eng = [], fresh = {}; (machines || []).forEach(function (m) { if (m && m.fresh) fresh[str(m.id)] = 1; });
-    systems.forEach(function (s) { s.installationIds.forEach(function (id) { if (eng.indexOf(id) < 0) eng.push(id); }); });
-    var known = eng.filter(function (id) { return !fresh[id]; }); if (known.length) eng = known;
-    var all = function (v) { return eng.length > 0 && eng.every(function (id) { return (caps[id] || []).indexOf(v) >= 0; }); };
-    return { version: all(ENGINE_CATALOG_3) ? 3 : all(ENGINE_CATALOG_2) ? 2 : 1, systems: systems };
+    var reads = function (id, v) { return (caps[id] || []).indexOf(v) >= 0; }, up = [];
+    systems.forEach(function (s) { s.installationIds.forEach(function (id) { if (reads(id, ENGINE_CATALOG_2)) up.push(id); }); });
+    return { version: !up.length ? 1 : up.every(function (id) { return reads(id, ENGINE_CATALOG_3); }) ? 3 : 2, systems: systems };
   }
-  /** Q-108: the same plan on the page, from the machines apiMachines lists (paired; engine: heard from; said: its signed file was read; catalog2, catalog3: what that file says it reads). */
+  /** Q-108: the same plan on the page, from the machines apiMachines lists (paired; catalog2, catalog3: what that file says it reads). */
   function enginePagePlan(M, machines) {
     var caps = {}, L = (machines || []).filter(function (m) { return m && m.paired; });
     L.forEach(function (m) { caps[str(m.id)] = [].concat(m.catalog2 ? ENGINE_CATALOG_2 : [], m.catalog3 ? ENGINE_CATALOG_3 : []); });
-    return engineCatalogPlan(M, L.map(function (m) { return { id: str(m.id), board: str(m.board), fresh: !m.engine && !m.said }; }), caps);
+    return engineCatalogPlan(M, L.map(function (m) { return { id: str(m.id), board: str(m.board) }; }), caps);
   }
   /* Q-096 review 3: moved from 34-engine.js unchanged, so the page reads the version 1 catalog's boards by the server's rule. */
   /** Q-069: the boards the Engine is sent. machines: [{ id, board (its Playback machine row's key, or ''), engine (it runs the Engine) }].
@@ -2390,8 +2389,7 @@
       var since = str(m.heard) || str(m.paired && m.paired.at);
       return { state: 'bad', line: (m.heard ? 'Not heard from since ' : 'Never heard from since it was paired, ') + fmtDate(since.slice(0, 10), { weekday: false }) + ', ' + fmtTime(since.slice(11, 16)) };
     }
-    var mine = function (r) { return r.machine === str(m.id) || (r.blocked || []).indexOf(str(m.id)) >= 0; };
-    var bad = courierProblemRows(M, [m], now).length + engineServesNothingRows(M, machines, now).filter(mine).length + dakServesNothingRows(M, [m], now).length;  // Q-096 review: the plan is over every machine; review 2: a line blocks every machine it names; Q-107: a Daktronics that serves no scoreboard
+    var bad = courierProblemRows(M, [m], now).length + engineServesNothingRows(M, machines, now).filter(function (r) { return r.machine === str(m.id); }).length + dakServesNothingRows(M, [m], now).length;  // Q-096 review: the plan is over every machine; Q-107: a Daktronics that serves no scoreboard
     if (bad) return { state: 'bad', line: plural(bad, 'problem') + ': see Today' };
     var held = courierHeldRows(M, [m], now).length;
     if (held) return { state: 'warn', line: held + ' waiting until after the game' };

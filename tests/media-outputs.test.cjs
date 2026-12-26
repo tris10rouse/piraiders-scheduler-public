@@ -67,9 +67,10 @@ function problems(s, v, at = '$') {
   return no;
 }
 
-test('version 3 goes out only when every paired Engine reads it', () => {
+test('version 3 goes out when every paired Engine that reads version 2 reads it; an older one holds nothing back', () => {
   const M = model([]), v = (a, b) => C.engineCatalogPlan(M, [{ id:PC, board:'NDI' }, { id:PC2, board:'NDI' }], { [PC]:a.map(V), [PC2]:b.map(V) }).version;
-  assert.deepEqual([v([1,2,3],[1,2,3]), v([1,2,3],[1,2]), v([1,2,3],[1]), v([1,2,3],[])], [3,2,1,1]);
+  assert.deepEqual([v([1,2,3],[1,2,3]), v([1,2,3],[1,2]), v([1,2,3],[1]), v([1,2,3],[])], [3,2,3,3]);
+  assert.deepEqual([v([1,2],[1]), v([1],[1]), v([],[])], [2,1,1]);
   assert.equal(C.engineCatalogPlan(M, [], {}).version, 1);
   const pc = (id, more) => ({ id, board:'NDI', paired:true, catalog2:true, ...more });  // the page decides the same way
   assert.equal(C.enginePagePlan(M, [pc(PC, { catalog3:true })]).version, 3);

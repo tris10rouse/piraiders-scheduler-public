@@ -211,7 +211,7 @@ function server(rows, o = {}) {
 }
 const PK = n => F.PACKAGES[n].bytes();
 
-test('server: a computer just paired and never heard from leaves the catalog at version 3; its first heartbeat from an old Engine moves it back', () => {
+test('server: a computer on an old Engine, or never heard from, leaves the catalog at version 3 for the others', () => {
   const NEW = '4d5e6f7a-8b9c-4dae-9f01-3b4c5d6e7f03', heard = (id, n) => ({ 'Message ID':'m' + n, 'Bytes SHA-256':String(n).repeat(64), Installation:id, Kind:'heartbeat', Result:'applied', Received:'2026-10-09T09:00:00', 'Observed At':'2026-10-09T09:00:00', 'Report Epoch':1, 'Report Sequence':n, Detail:'catalog 1' });
   const planOf = (ids, reports, caps, broken) => {
     const w = server([], { seed:db => { db['Engine Reports'] = reports; } }), pc = JSON.parse(w.props.PR_FEED_PCS).list[0];
@@ -222,9 +222,11 @@ test('server: a computer just paired and never heard from leaves the catalog at 
   };
   assert.equal(planOf([PC], [heard(PC, 1)]), 3);
   assert.equal(planOf([PC, NEW], [heard(PC, 1)]), 3, 'paired only');
-  assert.equal(planOf([PC, NEW], [heard(PC, 1), heard(NEW, 2)]), 1, 'heard, and it reads no new list');
-  assert.equal(planOf([PC, NEW], [heard(PC, 1)], { [NEW]:{ keyId:'k1', catalogs:['piraiders-event-catalog/2'] } }), 2, 'its signed file counts before a heartbeat');
-  assert.throws(() => planOf([PC, NEW], [heard(PC, 1)], null, true), /Sheet busy/, 'a failed read publishes nothing rather than another version');
+  assert.equal(planOf([PC, NEW], [heard(PC, 1), heard(NEW, 2)]), 3, 'heard, and it reads no new list');
+  assert.equal(planOf([PC, NEW], [heard(PC, 1), heard(NEW, 2)], { [NEW]:{ keyId:'k1', catalogs:['piraiders-event-catalog/1'] } }), 3, 'its signed file says so');
+  assert.equal(planOf([NEW], [heard(NEW, 2)]), 1, 'the old one on its own still gets the old list');
+  assert.equal(planOf([PC, NEW], [heard(PC, 1)], { [NEW]:{ keyId:'k1', catalogs:['piraiders-event-catalog/2'] } }), 2, 'one that reads version 2 keeps it at 2');
+  assert.equal(planOf([PC, NEW], [heard(PC, 1)], null, true), 3, 'the Sheet isn’t needed to decide');
 });
 
 test('graphics server: a package comes in once, a new version takes its place, and a damaged one never does', () => {

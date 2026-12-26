@@ -30,16 +30,17 @@ T('Q-073 part 7: a capabilities file counts only with its pairing’s mac, its o
   assert.equal(C.engineCapsRead('not json', { installationId: ID1, key }).ok, false);
 });
 
-T('Q-073 part 7: version 2 only once every machine paired on an NDI Playback Engine row reads it; the systems list every Engine row with its machines', () => {
+T('Q-073 part 7: version 2 once a machine paired on an NDI Playback Engine row reads it; the systems list every Engine row with its machines', () => {
   const db = db0(); db.Boards.push(sys('BD0013', 'Gym Engine', 'NDI Playback Engine', 'Test Gym'), sys('BD0014', 'Gym Daktronics', 'Daktronics Playback', 'Test Gym'));
   const M = model(db), V2 = ['piraiders-event-catalog/1', 'piraiders-event-catalog/2'];
   assert.equal(C.engineCatalogPlan(M, [], {}).version, 1, 'nothing paired: version 1, as before');
   const machines = [{ id: ID1, board: 'BD0011' }, { id: ID2, board: 'BD0013' }, { id: '33333333-3333-4333-8333-333333333333', board: 'BD0014' }];
-  assert.equal(C.engineCatalogPlan(M, machines, { [ID1]: V2 }).version, 1, 'the gym Engine hasn’t said it reads version 2');
+  assert.equal(C.engineCatalogPlan(M, machines, { [ID1]: V2 }).version, 2, 'the gym Engine hasn’t said it reads version 2: the stadium one still gets its games');
+  assert.equal(C.engineCatalogPlan(M, machines, { [machines[2].id]: V2 }).version, 1, 'a Daktronics machine’s courier doesn’t count');
   const p = C.engineCatalogPlan(M, machines, { [ID1]: V2, [ID2]: V2 });
-  assert.equal(p.version, 2, 'a Daktronics machine’s courier doesn’t count');
+  assert.equal(p.version, 2);
   assert.deepEqual(p.systems, [{ systemKey: 'BD0011', displayName: 'Stadium Engine', installationIds: [ID1] }, { systemKey: 'BD0013', displayName: 'Gym Engine', installationIds: [ID2] }]);
-  assert.equal(C.engineCatalogPlan(M, machines, { [ID1]: V2, [ID2]: ['piraiders-event-catalog/1'] }).version, 1, 'a newer file that drops version 2 goes back to version 1');
+  assert.equal(C.engineCatalogPlan(M, machines, { [ID1]: ['piraiders-event-catalog/1'], [ID2]: ['piraiders-event-catalog/1'] }).version, 1, 'files that drop version 2 go back to version 1');
 });
 
 T('Q-073 part 7: each media goes to the Engine systems it plays on; a game with no playback system keeps the unresolved form', () => {

@@ -137,13 +137,13 @@ no new media. To avoid that the Scheduler switches by what the machines say:
   is written with the first heartbeat of each start, after each new pairing, and again with each heartbeat after a
   failed write; never without a paired key. Deleted while the Engine runs, it is not rewritten until the next start or
   pairing. Pinned by `tests/exchange-capabilities.test.cjs` (Linux).
-- **The Scheduler publishes version 2** once every paired Engine machine (the paired rows of Kind NDI Playback
+- **The Scheduler publishes version 2** as soon as one paired Engine machine (the paired rows of Kind NDI Playback
   Engine) has a valid capabilities file whose `catalogs` includes `piraiders-event-catalog/2`; until then it
-  publishes version 1 exactly as today. A file that fails its `mac` is ignored. Should a machine's newer file drop
-  version 2, the Scheduler goes back to version 1 on its next publish (the Engine keeps reading version 1 until a
-  version 3 retires it). A machine paired but never heard from (no heartbeat and no valid capabilities file read yet) doesn't
-  count while another paired Engine machine has been heard from: pairing a new PC changes nothing for the rest. The first
-  of either, sent once the code is typed, makes it count.
+  publishes version 1. A file that fails its `mac` is ignored. Should no machine's file list version 2 any more, the
+  Scheduler goes back to version 1 on its next publish (the Engine keeps reading version 1 until a version 3 retires it).
+- **One old Engine affects only itself.** There is one catalog for every machine, so a paired machine that doesn't read
+  version 2 refuses it, keeps its last good snapshot and gets nothing new until it is updated. The Scheduler asks for
+  that update on Today; the other machines keep getting their games. A new PC not heard from yet changes nothing either.
 - Nothing in this changeover needs a step from the owner.
 
 ## 6. What the Engine checks (built in Q-108)

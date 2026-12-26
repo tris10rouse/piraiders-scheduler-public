@@ -17,6 +17,14 @@ function graphicsWaiting_() {
   var r = Drive.Files.list({ q: "'" + imp.getId() + "' in parents and trashed = false and mimeType != 'application/vnd.google-apps.folder'", pageSize: 1000, orderBy: 'modifiedTime desc', fields: 'files(' + GRAPHICS_ASK_ + ')', supportsAllDrives: true, includeItemsFromAllDrives: true }) || {};
   return (r.files || []).filter(function (f) { return String(f.name || '').slice(-Core.GRAPHIC_EXT.length).toLowerCase() === Core.GRAPHIC_EXT && !!f.md5Checksum; }).map(graphicsFile_).reverse();
 }
+/** The packages already taken in, by file: each graphic's own file, and copies a newer one replaced. They stay in PiRaiders Imports, so they are
+ * not new files there. One not read yet, or refused, isn't here. */
+function graphicsTaken_(db) {
+  var out = {}, seen = feedGet_(GRAPHICS_SEEN_) || {};
+  Object.keys(seen).forEach(function (id) { if (seen[id] && (seen[id].d === '' || seen[id].d === 'old')) out[id] = 1; });
+  Core.graphicList({ settings: Core.settingsMap(db) }).forEach(function (g) { out[g.file.id] = 1; });
+  return out;
+}
 /** One package read and checked. → { ok, graphic, sha } or { ok: false, problem, words }, or null when the file changed while it was read. */
 function graphicsRead_(f, M) {
   var no = function (d) { var p = { code: 'GRAPHIC_INVALID', detail: d }; return { ok: false, problem: p, words: Core.graphicWordsOf(p) }; };

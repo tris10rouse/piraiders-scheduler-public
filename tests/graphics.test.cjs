@@ -243,6 +243,15 @@ test('graphics server: a package comes in once, a new version takes its place, a
   n.setTrashed(true); w.look(); assert.deepEqual([w.gfx().version, w.gfx().file.id, w.gfx().problem], ['1.0.0', f.id, null], 'the older copy still in the folder counts again');
   f.setTrashed(true); w.look(); eq(w.gfx().problem, { code:'MISSING_FILE', detail:'trashed' }); assert.equal(w.errors.length, 0, w.errors.join());
 });
+test('graphics server: a package already taken in isn’t a new file in PiRaiders Imports; one not read yet, or refused, is', () => {
+  const w = server([]), names = () => clone(w.gas.apiSendWaiting({ full:true })).files.map(f => f.name).sort(), n = () => w.gas.apiSendWaiting({}).n;
+  w.drop('matchup.ograf.zip', PK('valid'), '2026-10-02T00:00:00.000Z'); w.file('roster.csv', w.imports, { mime:'text/csv' });
+  assert.deepEqual(names(), ['matchup.ograf.zip', 'roster.csv'], 'not read yet');
+  w.look(); assert.deepEqual(names(), ['roster.csv']); assert.equal(n(), 1);
+  w.drop('matchup v2.ograf.zip', PK('replaced'), '2026-10-04T00:00:00.000Z'); w.drop('damaged.ograf.zip', PK('damaged'), '2026-10-05T00:00:00.000Z'); w.look();
+  assert.deepEqual(names(), ['damaged.ograf.zip', 'roster.csv'], 'the copy it replaced isn’t new either');
+  delete w.props.PR_GFX_SEEN; assert.ok(!names().includes('matchup v2.ograf.zip'), 'the graphic’s own row is enough');
+});
 test('graphics server: a package with a student’s name, or one too big, stays out', () => {
   const w = server([]); w.drop('Zed Quill.ograf.zip', PK('valid')); w.drop('b.ograf.zip', F.pack({ manifest:F.manifest({ name:'Quill, Zed' }) })); const m = F.manifest(); m.schema.properties.title.default = 'ZED QUILL'; w.drop('c.ograf.zip', F.pack({ manifest:m }));
   w.drop('d.ograf.zip', Buffer.alloc(41943041)); const r = w.look(); assert.deepEqual(r.added, []); assert.equal(r.refused.filter(x => /student’s name/.test(x.words)).length, 3); assert.equal(r.refused.filter(x => /too big/.test(x.words)).length, 1);

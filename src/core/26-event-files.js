@@ -5571,9 +5571,9 @@
   function sendAvBook(name, mime) { var k = sendFileOf(name, mime); return (k === 'sheet' || k === 'excel') && /(^|[^A-Za-z])AV([^A-Za-z]|$)/.test(str(name)); }
   /** The files waiting in PiRaiders Imports, newest first: directly in it (never its Done folder: the server lists only the top), not an
    * import's file (a row of the Imports tab names it: imported before R-141 moved files to Done), not an AV workbook. files = [{ id, name,
-   * mime, at }]; imports = the Imports tab's rows. */
-  function sendWaiting(files, imports) {
-    var done = {}; (imports || []).forEach(function (r) { var id = importFileOf(r); if (id) done[id] = 1; });  // bug-check: Contacts, Sponsors, Items… keep a prefixed Source ID (CON-…)
+   * mime, at }]; imports = the Imports tab's rows; taken (optional) = { <Drive ID>: 1 }, files the app took in some other way (graphics). */
+  function sendWaiting(files, imports, taken) {
+    var done = Object.assign({}, taken); (imports || []).forEach(function (r) { var id = importFileOf(r); if (id) done[id] = 1; });  // bug-check: Contacts, Sponsors, Items… keep a prefixed Source ID (CON-…)
     return (files || []).filter(function (f) { return f && str(f.id) && !done[str(f.id)] && !sendAvBook(f.name, f.mime); })
       .sort(function (a, b) { return str(b.at).localeCompare(str(a.at)) || str(a.name).localeCompare(str(b.name)); });
   }

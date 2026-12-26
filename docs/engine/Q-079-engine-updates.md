@@ -105,6 +105,10 @@ Every report carries `engineVersion` (section 8, frozen). The Scheduler keeps th
 waiting for tonight" (Safe) or "… · 1.4.2 installs in the next few minutes" (Fast or Update now), "· getting 1.4.3 (5 of 12 parts)", and one
 plain line when a look or a copy failed.
 
+An Engine that knows its build reports it (`1.4.1-build.536`). One that reports `1.4.1` alone can't be compared with `1.4.1-build.535`: the row says
+the build isn't known and names the one in Drive, never "up to date", and Update now's mark stays. The row also makes no claim while no version
+is in Drive or a newer one is being copied.
+
 **Not in this contract:** an install that failed and went back. The frozen report contract has no kind for it; if the Engine wants the app
 to show "Went back to 1.4.2: the update did not start", that is a new report version, agreed first. Until then the row shows the version
 the machine reports, which tells him the same thing a few minutes later.

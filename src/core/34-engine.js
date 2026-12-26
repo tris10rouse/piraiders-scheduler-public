@@ -58,6 +58,11 @@
     }
     return xa.length === ya.length ? 0 : xa.length < ya.length ? -1 : 1;
   }
+  /** Is the running version's build unknown next to the newest's? An Engine that can't name its build reports 1.4.1 alone, which says nothing
+   * about 1.4.1-build.535: it is never called up to date, and Update now's mark stays. */
+  function engineBuildUnknown(run, newest) {
+    var bare = /^\d+\.\d+\.\d+$/, r = str(run), n = str(newest); return bare.test(r) && n.indexOf(r + '-') === 0;
+  }
   /** The row's one plain line when a look or a copy failed, per product (Q-095: the courier's download links are checked). */
   function engineUpdErrors(courier) {
     var who = courier ? 'the courier’s' : 'the Engine’s', dir = courier ? 'Courier updates' : 'Engine updates', o = {
@@ -79,7 +84,9 @@
     var courier = u.product === 'courier', who = courier ? 'Courier' : 'Engine', errs = engineUpdErrors(courier);
     var mode = u.mode === 'safe' ? 'safe' : 'fast', run = str(u.running), nw = u.newest && str(u.newest.version), line;
     if (!run) line = who + ' version not reported yet' + (nw ? ' · ' + nw + ' ready in Drive' : '');
+    else if (nw && engineBuildUnknown(run, nw)) line = who + ' ' + run + ' · it doesn’t say which build, so it may be out of date · ' + nw + ' ready in Drive';
     else if (nw && engineVerCmp(nw, run) > 0) line = who + ' ' + run + ' · ' + nw + (mode === 'fast' || u.now ? ' installs in the next few minutes' : ' waiting for tonight');
+    else if (!nw || (u.fetching && engineVerCmp(str(u.fetching.version), run) > 0)) line = who + ' ' + run;
     else line = who + ' ' + run + ' · up to date';
     var f = u.fetching; if (f && str(f.version)) line += ' · getting ' + str(f.version) + (+f.total ? ' (' + (+f.done || 0) + ' of ' + plural(+f.total, 'part') + ')' : '');
     var code = u.error && str(u.error.code);

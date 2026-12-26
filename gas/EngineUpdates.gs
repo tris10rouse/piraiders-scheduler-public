@@ -223,7 +223,7 @@ function engUpdNotes_(st, S, mach, F, P) {
   Object.keys(st.now).forEach(function (id) {
     if (id === '_look') return;
     var run = rs[id] && rs[id].engineVersion ? rs[id].engineVersion.v : '';
-    if (!mach.some(function (m) { return m.id === id; }) || (newest && !st.pending && run && Core.engineVerCmp(run, newest.version) >= 0)) { delete st.now[id]; done.push(id); }
+    if (!mach.some(function (m) { return m.id === id; }) || (newest && !st.pending && run && !Core.engineBuildUnknown(run, newest.version) && Core.engineVerCmp(run, newest.version) >= 0)) { delete st.now[id]; done.push(id); }
   });
   // the courier's U1a: a note only for the newest version held, never an older one after a newer was noted
   (P.id === 'courier' ? (newest ? [newest] : []) : st.held).forEach(function (h) {

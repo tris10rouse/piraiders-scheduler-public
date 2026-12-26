@@ -10,6 +10,10 @@ test('media is marked by its files, a deck by itself, and a mark comes off again
   assert.deepEqual(C.stayList(S), [{ label:'Seniors', ids:['id:A', 'id:B'], n:2 }, { label:'Welcome', ids:['deck:D'], n:1 }]);
   const T = put(put({}, ['id:X'], 'Seniors', true), ['id:A', 'id:B'], 'Seniors', true); assert.deepEqual(C.stayList(T).map(x => x.ids.join()).sort(), ['id:A,id:B', 'id:X'], 'two pieces of one name');
   assert.deepEqual(C.stayList(put(T, ['id:X'], 'Seniors', false)), C.stayList(put({}, ['id:A', 'id:B'], 'Seniors', true)));
+  let two = put(put({}, ['id:P1', 'id:P2'], 'Show A', true), ['id:P1', 'id:P3'], 'Show B', true); assert.deepEqual(C.stayList(two).map(x => x.label), ['Show A', 'Show B']);
+  two = put(two, ['id:P1', 'id:P3'], 'Show B', false); assert.deepEqual([C.stayOn(two, ['id:P2']), C.stayOn(two, ['id:P1']), C.stayOn(two, ['id:P3'])], [true, true, false], 'a picture in two pieces stays for the other');
+  assert.match(C.staySet(two, ['id:P1'], 'P1', false).msg, /part of Show A/);
+  two = put(two, ['id:P1', 'id:P2', 'id:P4'], 'Show A', true); assert.equal(C.stayList(two).length, 1, 'marked again with one more picture');
   S = put(S, ['id:A', 'id:B'], 'Seniors', false); S = put(S, ['deck:D'], 'Welcome', false); assert.equal(S[KEY], '');
   assert.equal(C.staySet({}, ['url:https://example.invalid'], 'Link', true).ok, false);
   assert.equal(C.staySet({ [KEY]:'{oops' }, ['id:A'], 'A', true).ok, false, 'never saved over'); assert.ok(C.stayBroken({ [KEY]:'[]' })); assert.ok(!C.stayBroken({}));
@@ -52,7 +56,7 @@ test('the server writes stay.json beside each list once something is marked, and
   const twin = media.createFile('Twin.png', 'twin'), trashed = media.createFile('Old.png', 'old'); media.createFile('Twin.png', 'other'); w.items[trashed.id].trashed = true;
   set(KEY, C.staySet({}, ['id:' + twin.id, 'id:' + trashed.id], 'Pair', true).value); run(60 * 24 * 300 + 40); assert.equal(docs()[0].files.length, 2, 'two of one name, and one in the trash');
   files('Board lists state.json').forEach(x => { x.trashed = true; }); const off = w.row('Boards', 'BD0002'); w.save({ table:'Boards', key:'BD0002', before:off, after:{ ...off, Active:false } });
-  set(KEY, C.staySet({ [KEY]:w.row('Settings', KEY).Value }, ['id:' + twin.id], 'Pair', false).value); set(KEY, C.staySet({ [KEY]:w.row('Settings', KEY).Value }, ['id:' + f.id], 'Intro', true).value);
+  set(KEY, C.staySet({ [KEY]:w.row('Settings', KEY).Value }, ['id:' + twin.id, 'id:' + trashed.id], 'Pair', true).value); set(KEY, C.staySet({ [KEY]:w.row('Settings', KEY).Value }, ['id:' + f.id], 'Intro', true).value);
   run(60 * 24 * 300 + 50); assert.equal(docs().length, 2); assert.deepEqual(docs()[1].files, docs()[0].files, 'a display turned off, after the state was lost'); assert.equal(docs()[1].files.length, 3);
   assert.deepEqual(w.errors.filter(e => !/setting can’t be read/.test(e)), []);
 });

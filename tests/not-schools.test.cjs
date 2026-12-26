@@ -19,6 +19,12 @@ test('events already on the Schools tab are set aside, and real schools stay', (
   assert.deepEqual(names(M.schoolsAside), ['Alumni Game', 'Example Relays', 'Fiction Invitational']);
   assert.ok(M.schoolByKey.S1, 'its row can still be found, to bring it back');
 });
+test('other event words a schedule uses are set aside too', () => {
+  const events = ['SHS Round-Robin', 'Example Round Robin', 'Fiction Shootout', 'Sample Tip-Off', 'Home Triangular'], real = ['Robinson', 'Round Rock', 'Triangle Prep'];
+  const M = model(events.concat(real).map((n, i) => row('S' + i, n)));
+  assert.deepEqual(names(M.schoolsAside), events);
+  assert.deepEqual(names(M.schools), real);
+});
 test('a set-aside event is off the print, Needs work and every logo search', () => {
   const linked = JSON.stringify({ s:'low', cand:'aaaaaaaaaaa1', year:'2025-2026', at:'2025-09-01T02:00', run:'LFN1' });
   const rows = [row('S1', 'Alumni Game'), row('S2', 'Example Meet', { 'Logo Drive ID':'aaaaaaaaaaa1', 'Logo Check':linked }), row('S3', 'Sample High')], M = model(rows);

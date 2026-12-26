@@ -1076,7 +1076,7 @@
   /* ---- Q-073 part 4 (his Dec 3 approval of the Playback Systems screen and the deck): each piece of media on a game says which of the
    * venue's playback systems play it (one, several or none). A game's systems come by venue: no system to pick per game. With nothing
    * dragged, a piece of media plays on every system at the venue with a courier that can play its kind (Daktronics Playback: no
-   * slideshows; NDI Playback Engine: no videos until Engine video); Switcher and Replay only by dragging onto them. What he drags is
+   * slideshows; NDI Playback Engine: a video only where no Daktronics plays it); Switcher and Replay only by dragging onto them. What he drags is
    * kept in the row's Data under MEDIA_PLAYS_KEY (a list of system keys), beside the Engine's lineage; one system is in it at most once. */
   var MEDIA_PLAYS_KEY = 'piraiders.plays';
   /** The venues a playback system belongs to (normalized): its own Venue, else the venues of the scoreboards it serves. */
@@ -1209,13 +1209,18 @@
     var files = b && b.files ? b.files : b ? [b] : [], v = mediaVideoIds(M);
     return files.length === 1 && byEventFileIds(files).some(function (i) { return v[i]; }) ? 'video' : k;
   }
-  /** Q-073 part 4: can this system play this kind of media at all? Daktronics: a still or a video; the Engine: a still or a slideshow; a
+  /** Q-073 part 4: can this system play this kind of media at all? Daktronics: a still or a video; the Engine: a still, a slideshow or a video; a
    * Switcher or Replay (loaded by hand): anything. A web link only by hand. */
   function systemCanPlay(sys, kind) {
     var k = boardKindOf(sys && typeof sys === 'object' ? sys.kind : sys);
     if (k === 'Daktronics Playback') return kind === 'still' || kind === 'video';
-    if (k === 'NDI Playback Engine') return kind === 'still' || kind === 'slideshow';
+    if (k === 'NDI Playback Engine') return kind === 'still' || kind === 'slideshow' || kind === 'video';
     return k === 'Switcher' || k === 'Replay';
+  }
+  /** Does a system play this kind of media without him putting it there? One with a courier, except an engine beside a Daktronics: a video plays on
+   * the Daktronics there. systems: the game's. */
+  function systemPlaysIt(systems, s, kind) {
+    return boardHasCourier(s) && systemCanPlay(s, kind) && !(kind === 'video' && boardKindOf(s.kind) === ENGINE_SYSTEM_KIND && (systems || []).some(function (x) { return boardKindOf(x.kind) === 'Daktronics Playback'; }));
   }
   /** Q-073 part 4: the system keys a row's Data names (deduplicated, in its order), or null when he never dragged it (the defaults apply). */
   function mediaPlaysPicked(data) {
@@ -1313,7 +1318,7 @@
     files.some(function (f) { picked = mediaPlaysPicked(f.row && f.row.Data); return picked !== null; });
     var keys = picked !== null
       ? systems.filter(function (s) { return picked.indexOf(s.key) >= 0 && systemCanPlay(s, kind); })
-      : systems.filter(function (s) { return boardHasCourier(s) && systemCanPlay(s, kind); });
+      : systems.filter(function (s) { return systemPlaysIt(systems, s, kind); });
     if (picked === null && kind === 'still' && files.length && files.every(function (f) { return dayOf(str(f.row && f.row['Added At'])) >= FOOTBALL_DAK_FROM; })) keys = footballDakFirst(M, ev, keys, files);
     return { keys: keys.map(function (s) { return s.key; }), picked: picked !== null, kind: kind };
   }
@@ -1397,7 +1402,7 @@
   /** One piece of media on one game, for the screen: { key (its button's key), label, kind, on (system keys), picked, keys (its rows) }. */
   function byEventItem(M, ev, b) {
     var p = mediaPlaysOn(M, ev, b);
-    return { key: b.key, id: byEventMediaId(b), ids: byEventIds(b), label: str(b.label), kind: p.kind, on: p.keys, outputs: mediaOutputsOn(M, b.files, p.keys, p.kind), auto: mediaOutputsAuto(M, b.files, p.keys), picked: p.picked, keys: b.keys.slice(), n: b.files.length };
+    return { key: b.key, id: byEventMediaId(b), ids: byEventIds(b), label: str(b.label), kind: p.kind, on: p.keys, outputs: mediaOutputsOn(M, b.files, p.keys, p.kind), auto: mediaOutputsAuto(M, b.files, p.keys), video: p.kind === 'video' ? videoPlayOf(b.files) : null, picked: p.picked, keys: b.keys.slice(), n: b.files.length };
   }
   /** The games By event shows: this school year's games and events (crew, independent filming and Unstaffed; not cancelled, never a JV, away
    * or neutral-site game) at a place with playback systems, by date. o.past: include games before today. → [{ key, date, name, past, sport,
@@ -1708,6 +1713,30 @@
     var x = byEventRuleList(M).filter(function (r) { return r.id === str(id); })[0], v = mediaOutPick(M, sys, n);
     if (!x || v === null) return { ok: false, msg: 'That rule isn’t there any more.', patch: [] };
     return { ok: true, msg: '', patch: byEventOutputPatch(M, x.rows.map(function (r) { return str(r['File Key']); }), sys, v), label: x.label, group: x.group };
+  }
+  /** VIDEOS_1.md: how a video plays on an NDI Playback Engine, at this game (a group's video: this game's own copy). set: { end } or { sound }.
+   * → as byEventOutput. */
+  function byEventVideo(M, evKey, itemKey, set) {
+    var G = byEventGame(M, evKey), here = G ? G.items.filter(function (x) { return x.key === str(itemKey); })[0] : null, out = { ok: false, msg: '', add: [], patch: [], label: here ? here.label : '' };
+    if (!here || !here.video) { out.msg = 'That video isn’t on the game any more.'; return out; }
+    if (Object.keys(set).every(function (k) { return here.video[k] === set[k]; })) { out.ok = true; return out; }
+    if (here.rule) {
+      byEventRuleOwn(G, here, here.picked ? here.on : null, out); out.own = out.ok;
+      out.add.forEach(function (a) { a.data = videoPlayData(a.data, set); });
+      return out;
+    }
+    out.ok = true; out.patch = byEventVideoPatch(M, here.keys, set);
+    return out;
+  }
+  function byEventVideoPatch(M, keys, set) {
+    return (M.db['Event Files'] || []).filter(function (r) { return keys.indexOf(str(r['File Key'])) >= 0; })
+      .map(function (r) { return { key: str(r['File Key']), Data: videoPlayData(r.Data, set), was: str(r.Data) }; })
+      .filter(function (x) { return x.Data !== x.was; }).map(function (x) { return { key: x.key, Data: x.Data }; });
+  }
+  /** The same for a group's video, at every game it reaches. → { ok, msg, patch, label, group }. */
+  function byEventRuleVideo(M, id, set) {
+    var x = byEventRuleList(M).filter(function (r) { return r.id === str(id); })[0]; if (!x) return { ok: false, msg: 'That rule isn’t there any more.', patch: [] };
+    return { ok: true, msg: '', patch: byEventVideoPatch(M, x.rows.map(function (r) { return str(r['File Key']); }), set), label: x.label, group: x.group };
   }
   /** A copied row for a drop: eventFileRow's copy plus its picture details and Data (the Engine's lineage, and the systems). */
   function byEventNewRow(o) {
@@ -2029,7 +2058,7 @@
     });
     return rules.map(function (x) {
       var n = plays[x.id] || 0;
-      return { id: x.id, label: x.label, kind: x.kind, group: x.group, games: n, outputs: outs[x.id] || {}, auto: autos[x.id] || {}, keys: x.rows.map(function (r) { return str(r['File Key']); }) };
+      return { id: x.id, label: x.label, kind: x.kind, group: x.group, games: n, outputs: outs[x.id] || {}, auto: autos[x.id] || {}, video: x.kind === 'video' ? videoPlayOf(x.files) : null, keys: x.rows.map(function (r) { return str(r['File Key']); }) };
     });
   }
   /** Q-106 (his Dec 11 choice: a tick list at year start): this school year's group media for Start the next school year, each with its
@@ -2412,7 +2441,7 @@
    * else "no playback system can play it"). G: byEventGame's. → { kinds, none }. */
   function byEventGameKinds(G, kind) {
     var uniq = function (l) { return l.filter(function (k, i, a) { return a.indexOf(k) === i; }).sort(function (a, b) { return PLAYBACK_ORDER.indexOf(a) - PLAYBACK_ORDER.indexOf(b); }); };
-    var systems = G ? G.systems : [], kinds = uniq(systems.filter(function (s) { return s.courier && systemCanPlay(s.kind, kind); }).map(function (s) { return s.kind; }));
+    var systems = G ? G.systems : [], kinds = uniq(systems.filter(function (s) { return s.courier && systemPlaysIt(systems, s, kind); }).map(function (s) { return s.kind; }));
     var hand = uniq(systems.filter(function (s) { return !s.courier && systemCanPlay(s.kind, kind); }).map(function (s) { return s.kind; }));
     return { kinds: kinds, hand: hand, none: hand.length ? 'not playing: drop it on the ' + hand.join(' or the ') + ' to play it there' : 'no playback system can play it' };
   }
@@ -2458,7 +2487,7 @@
     var kind = media.kind || '', kinds = [];
     // Finish 2 of #22: "plays on" names the playback systems where it will really play (byEventDropAfter's, per system)
     var systems = plan.on ? plan.on.map(function (k) { return M.boardByKey ? M.boardByKey[k] : null; }).filter(Boolean) : byEventSystemsFor(M, games.map(function (ev) { return ev.key; }));
-    systems.forEach(function (s) { var k = boardKindOf(s.kind); if (boardHasCourier(s) && systemCanPlay(s, kind) && kinds.indexOf(k) < 0) kinds.push(k); });
+    systems.forEach(function (s) { var k = boardKindOf(s.kind); if ((plan.on ? boardHasCourier(s) && systemCanPlay(s, kind) : systemPlaysIt(systems, s, kind)) && kinds.indexOf(k) < 0) kinds.push(k); });
     kinds.sort(function (a, b) { return PLAYBACK_ORDER.indexOf(a) - PLAYBACK_ORDER.indexOf(b); });
     // Finish of #22 (finding 3): the 240 px card is the count and at most one short reason; "plays on …" only when no reason is shown
     var had = plan.had, w = byEventDropWhy(plan), reason = w.why || w.instead;

@@ -1,0 +1,2 @@
+minor
+**For you:** A video can now play on the NDI Playback Engine as its own item. Put an MP4 or MOV on a game in the Media Organizer, on the Engine you want, and pick its output there. Each video also has two choices: what it does at the end (go to black, stay on the last frame, or start again) and its sound, on or off. Where a venue has Daktronics too, a video still goes there unless you put it on the Engine. Videos start playing once the playback computer has the Engine version that plays them.

@@ -528,7 +528,7 @@
       var cat = engineCatalogEvent(M, ev, localOf, v2), evBlock = { eventKey: cat.eventKey, displayName: cat.displayName, eventDate: cat.eventDate, eligibility: cat.eligibility, timing: cat.timing };
       if (!ev.key || ev.key.length > L.key || [cat.displayName, cat.eventType, cat.homeSchool, cat.venue, cat.eventBoard.displayName || ''].some(function (x) { return x.length > L.label; }) || (cat.eventBoard.boardKey || '').length > L.key) { out.refused.push({ eventKey: ev.key, selectionId: null, why: 'event key or name over its bound' }); return; }
       if (v2 && (cat.playbackSystems.length > ENGINE_V2_LIMITS.playbackSystems || cat.playbackSystems.some(function (p) { return p.boardKey.length > L.key || str(p.displayName).length > L.label; }))) { out.refused.push({ eventKey: ev.key, selectionId: null, why: 'over ' + ENGINE_V2_LIMITS.playbackSystems + ' playback systems, or a key or name over its bound' }); return; }
-      var sels = [], target = eventPlaysOn(M, ev), bd = target && M.boardByKey ? M.boardByKey[target] : null;
+      var sels = [], vids = [], target = eventPlaysOn(M, ev), bd = target && M.boardByKey ? M.boardByKey[target] : null;
       var nameOf = function (k) { var b = k && M.boardByKey ? M.boardByKey[k] : null; return k ? (b ? b.name : null) : null; };
       // v2 (section 2.4): an event's own media goes to each Engine system it plays on (mediaPlaysOn: what he dragged, else the defaults by
       // kind); only an event with no playback system at all keeps version 1's unresolved form (no target).
@@ -557,8 +557,10 @@
         var targets = targetsOf(g.files), all = g.files;
         g.files = engineNoDecks(g.files, drawn);
         g.files.sort(function (x, y) { return x.name.localeCompare(y.name, undefined, { numeric: true }) || x.key.localeCompare(y.key); });
+        var movie = v2 && cat.playbackSystems.length && mediaKindIn(M, { files: all }) === 'video' ? videoPlayOf(all) : null;
         targets.forEach(function (tk) {
           var tuple = [year, ev.key, tk, 'event', g.norm];
+          if (movie) { vids.push({ videoId: videoId(tuple), systemKey: tk, label: g.label, output: mediaOutput(all, tk), end: movie.end, sound: movie.sound, driveId: str(all[0].row['Drive ID']) }); return; }  // VIDEOS_1.md: in a list of their own
           sels.push({ selectionId: engineSelectionId(tuple), identityTuple: tuple, origin: 'event', event: evBlock,
             board: { boardKey: tk || null, displayName: tk ? (v2 ? nameOf(tk) : bd ? bd.name : null) : null },
             button: { origin: 'event', displayLabel: g.label, normalizedLabel: g.norm, templateButtonKey: null },
@@ -570,7 +572,10 @@
       // Season buttons: one selection per fitting button on its own board (never Events.Board; 2.3).
       // v2: on each Engine system that is its board or serves it (section 4: a machine keeps only what targets its own systems); none: not sent.
       (M.boardButtons || []).filter(function (b) { return b.board && engineSeasonFits(M, b, ev); }).forEach(function (b) {
-        (v2 ? engKeys.filter(function (k) { return k === b.board || boardServes(M, k).indexOf(b.board) >= 0; }) : [b.board]).forEach(function (tk) {
+        var movie = v2 && mediaKindIn(M, { files: [{ key: b.key, name: b.name || b.label, driveId: b.driveId, row: b.row }] }) === 'video';
+        var dak = movie && playbackLoaders(M, b.board).some(function (s) { return boardKindOf(s.kind) === 'Daktronics Playback'; });  // it plays there
+        (v2 ? engKeys.filter(function (k) { return k === b.board || !dak && boardServes(M, k).indexOf(b.board) >= 0; }) : [b.board]).forEach(function (tk) {
+        if (movie) { vids.push({ videoId: videoId([year, ev.key, tk, 'season', b.key]), systemKey: tk, label: b.label, output: 1, end: 'black', sound: true, driveId: b.driveId }); return; }
         var tuple = [year, ev.key, tk, 'season', b.key], sb = M.boardByKey[tk];
         sels.push({ selectionId: engineSelectionId(tuple), identityTuple: tuple, origin: 'season', event: evBlock,
           board: { boardKey: tk, displayName: sb ? sb.name : null },
@@ -599,7 +604,8 @@
       });
       sels.sort(function (a, b) { return (a.origin === b.origin ? 0 : a.origin === 'event' ? -1 : 1) || str(a.identityTuple[2]).localeCompare(str(b.identityTuple[2])) || a.button.normalizedLabel.localeCompare(b.button.normalizedLabel) || a.selectionId.localeCompare(b.selectionId); });
       if (sels.length > L.selectionsPerEvent) { out.refused.push({ eventKey: ev.key, selectionId: null, why: 'over ' + L.selectionsPerEvent + ' selections' }); return; }
-      out.events.push({ eventKey: ev.key, event: cat, selections: sels });
+      vids = vids.filter(function (v) { return v.label.length <= L.label && v.systemKey.length <= L.key; });
+      out.events.push({ eventKey: ev.key, event: cat, selections: sels, videos: vids });
     });
     if (out.events.length > L.events) throw new Error('over ' + L.events + ' events: the previous catalog stays');
     return out;
@@ -792,6 +798,7 @@
     // GRAPHICS_1.md 5.4 and 6: counted beside the others, only once graphics were published
     if (Object.keys(x).length) { out.graphicsGeneration = {}; Object.keys(x).forEach(function (k) { out.graphicsGeneration[k] = +x[k] || 0; }); }
     if (+c.graphicsCatalogSequence) out.graphicsCatalogSequence = +c.graphicsCatalogSequence;
+    if (+c.videosSequence) out.videosSequence = +c.videosSequence;  // VIDEOS_1.md section 3
     return out;
   }
   /** Max-merge (4.6a): a value can go up, never down. */
@@ -800,7 +807,7 @@
     Object.keys(b.generationSequence).forEach(function (k) { g[k] = Math.max(g[k] || 0, b.generationSequence[k]); });
     var x = Object.assign({}, a.graphicsGeneration), y = b.graphicsGeneration || {}; Object.keys(y).forEach(function (k) { x[k] = Math.max(x[k] || 0, y[k]); });
     return engineCounters({ epoch: Math.max(a.epoch, b.epoch), fence: Math.max(a.fence, b.fence), catalogSequence: Math.max(a.catalogSequence, b.catalogSequence), generationSequence: g,
-      graphicsGeneration: x, graphicsCatalogSequence: Math.max(a.graphicsCatalogSequence || 0, b.graphicsCatalogSequence || 0) });
+      graphicsGeneration: x, graphicsCatalogSequence: Math.max(a.graphicsCatalogSequence || 0, b.graphicsCatalogSequence || 0), videosSequence: Math.max(a.videosSequence || 0, b.videosSequence || 0) });
   }
   /** A copy of a publisher state, deep enough that changing the copy never changes the original. */
   function engineState(st) {
@@ -843,6 +850,7 @@
         c.graphicsCatalogSequence = Math.max(c.graphicsCatalogSequence || 0, +d.graphicsCatalogSequence || 0); c.epoch = Math.max(c.epoch, +d.epoch || 0);
         (d.events || []).forEach(function (e) { (e.lineups || []).forEach(function (x) { if (/^gfx_[0-9a-f]{32}$/.test(str(x.lineupId))) up(x.lineupId, x); }); });
       }
+      if (p === 'videos/catalog.json' && (d = engineReadJson(tree, p))) { c.videosSequence = Math.max(c.videosSequence || 0, +d.videosSequence || 0); c.epoch = Math.max(c.epoch, +d.epoch || 0); }
     });
     return engineCounters(c);
   }
@@ -866,14 +874,14 @@
     return { ok: true, st: s, lease: Object.assign({}, s.lease) };
   }
   /** 4.2 step 4 / 4.6a: reserve the next generationSequence of a selection (o.selectionId) or the next catalogSequence (o.catalog),
-   * or a graphics lineup's (o.lineupId) or the graphics catalog's (o.graphicsCatalog), after
+   * or a graphics lineup's (o.lineupId) or the graphics catalog's (o.graphicsCatalog) or the videos list's (o.videos), after
    * checking the lease's owner and fence; the journal goes up before the number is used. A stale holder reserves nothing. */
   function engineReserve(st, o) {
     var s = engineState(st);
     if (!engineOwns(s, o.owner, o.fence)) return engineRefuse(s, 'reserve', o);
-    var c = engineRecover(s), n = (o.catalog ? c.catalogSequence : o.graphicsCatalog ? c.graphicsCatalogSequence || 0 : o.lineupId ? (c.graphicsGeneration || {})[o.lineupId] || 0 : c.generationSequence[o.selectionId] || 0) + 1, up = { generationSequence: {} };
+    var c = engineRecover(s), n = (o.catalog ? c.catalogSequence : o.graphicsCatalog ? c.graphicsCatalogSequence || 0 : o.videos ? c.videosSequence || 0 : o.lineupId ? (c.graphicsGeneration || {})[o.lineupId] || 0 : c.generationSequence[o.selectionId] || 0) + 1, up = { generationSequence: {} };
     if (n > ENGINE_SEQ_MAX) return { ok: false, st: s, why: 'sequence exhausted' };
-    if (o.catalog) up.catalogSequence = n; else if (o.graphicsCatalog) up.graphicsCatalogSequence = n; else if (o.lineupId) { up.graphicsGeneration = {}; up.graphicsGeneration[o.lineupId] = n; } else up.generationSequence[o.selectionId] = n;
+    if (o.catalog) up.catalogSequence = n; else if (o.graphicsCatalog) up.graphicsCatalogSequence = n; else if (o.videos) up.videosSequence = n; else if (o.lineupId) { up.graphicsGeneration = {}; up.graphicsGeneration[o.lineupId] = n; } else up.generationSequence[o.selectionId] = n;
     engineBump(s, up);
     return { ok: true, st: s, n: n };
   }
@@ -1224,7 +1232,7 @@
   function engineCadence(M, sels, now) {
     now = str(now).slice(0, 16); var until = '';
     ((sels && sels.events) || []).forEach(function (e) {
-      if (!e.selections || !e.selections.length) return;
+      if (!(e.selections && e.selections.length) && !(e.videos && e.videos.length)) return;
       var ev = M && M.eventByKey ? M.eventByKey[e.eventKey] : null;
       if (!ev || ev.cancelled || !isDate(ev.date)) return;
       var from = addMin(ev.date + 'T06:00', -15), fin = engineFinish(ev), to = fin ? addMin(fin, 60) : '';
@@ -1234,7 +1242,7 @@
   }
   /** A problem code (5.2) in his words, for Settings › General › Event feed. */
   var ENGINE_WORDS = {
-    UNSUPPORTED_KIND: { video: 'a video (only pictures play)', pdf: 'a PDF (only pictures play)', slides_deck_not_converted: 'a slide deck not turned into pictures', link: 'a web link, not a file in Drive', other: 'a file that isn’t a picture' },
+    UNSUPPORTED_KIND: { video: 'a video in a slideshow (put it on the game by itself)', pdf: 'a PDF (only pictures play)', slides_deck_not_converted: 'a slide deck not turned into pictures', link: 'a web link, not a file in Drive', other: 'a file that isn’t a picture' },
     UNSUPPORTED_IMAGE: { apng: 'an animated PNG', interlaced_png: 'an interlaced PNG', jpeg_restart_markers: 'a JPEG the Engine can’t read (restart markers)', not_png_or_jpeg: 'a picture that isn’t a PNG or JPG', too_large: 'a picture over 20 MB' },
     MISSING_FILE: { no_drive_id: 'a row with no file', trashed: 'a file in Drive’s trash', no_access: 'a file the app can’t open', not_found: 'a file Drive can’t find' },
     BOARD_UNRESOLVED: { '': 'no display picked for the event' },

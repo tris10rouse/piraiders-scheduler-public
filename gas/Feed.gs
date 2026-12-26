@@ -82,7 +82,7 @@ function feedMini_(T, paths) { var t = {}; paths.forEach(function (p) { var v = 
 /** Write what a pure function changed, in this order: the journal first (before a number it holds is used, 4.6), then each current.json,
  * then catalog.json (4.2 step 5.4), and the graphics catalog just after it. Files it didn't change are left alone. */
 function feedFlush_(T, before, after) {
-  var rank = function (p) { return p === Core.ENGINE_JOURNAL ? 0 : p === 'graphics/catalog.json' ? 4 : p === 'catalog.json' ? 3 : /\/current\.json$/.test(p) ? 1 : 2; };
+  var rank = function (p) { return p === Core.ENGINE_JOURNAL ? 0 : p === 'graphics/catalog.json' || p === 'videos/catalog.json' ? 4 : p === 'catalog.json' ? 3 : /\/current\.json$/.test(p) ? 1 : 2; };
   Object.keys(after).filter(function (p) { return after[p] !== before[p]; }).sort(function (a, b) { return rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0); })
     .forEach(function (p) { T.write(p, after[p]); });
 }
@@ -101,7 +101,7 @@ function feedStateWrite_(ex, st) {
  * folders and its current.json still give every sequence back (4.6 recovery takes the max of all of them). */
 function feedSetCounters_(c) {
   var v = Core.engineMaxMerge(c, {});
-  if (JSON.stringify(v).length > FEED_DIRTY_MAX_) v = { epoch: v.epoch, fence: v.fence, catalogSequence: v.catalogSequence, generationSequence: {}, graphicsCatalogSequence: v.graphicsCatalogSequence };
+  if (JSON.stringify(v).length > FEED_DIRTY_MAX_) v = { epoch: v.epoch, fence: v.fence, catalogSequence: v.catalogSequence, generationSequence: {}, graphicsCatalogSequence: v.graphicsCatalogSequence, videosSequence: v.videosSequence };
   feedSet_(FEED_P_.counters, v);
 }
 function feedLocked_(fn) { var lk = dbLock_(); try { return fn(); } finally { lk.releaseLock(); } }
@@ -440,6 +440,12 @@ function feedRun_(o) {
     out = { ok: false, message: (e && e.lost ? '' : 'Couldn’t publish: ') + String((e && e.message) || e) };
     console.warn('Event feed: ' + out.message);
   } finally {
+    // The videos last (gas/Videos.gs): a long copy never holds the pictures or the graphics back.
+    if (out.ok && X) try {
+      var V = videosRun_(T, run, X, st, { feedId: feedId, epoch: epoch, today: today, late: function (ms) { return Date.now() - stopFrom > ms; } });
+      if (V && V.published) { out.videos = true; out.message = (out.published || out.graphics || out.catalogError || out.stopped ? out.message + ' ' : '') + 'Published the list of videos.'; }
+      if (V && V.waiting) out.message += ' Some videos are still being copied.';
+    } catch (e) { console.warn('Videos: ' + ((e && e.message) || e)); }
     feedRelease_(run.owner, run.fence);
     var L = Function('return this')().__PRU_LOADED || null, loadMs = o.why === 'timed' && L ? (+L.readMs || 0) + (+L.runMs || 0) : 0;
     st.health = Core.engineHealthAdd(st.health || {}, { at: nowLocal, ms: Date.now() - t0, abandoned: run.abandoned, assets: run.assets, slow: run.slow, lockMs: run.lockMs, loadMs: loadMs, error: !out.ok });
@@ -567,6 +573,7 @@ function feedStatus_(S) {
   out.problems = live.filter(function (e) { return e.state === 'incomplete' && String(e.date || '') >= today; })
     .sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.label).localeCompare(String(b.label)); })
     .map(function (e) { return { event: e.eventKey, eventName: e.eventName, date: e.date, label: e.label, board: e.board, words: (e.problems || []).map(function (p) { return (p.n > 1 && p.code !== 'BOARD_UNRESOLVED' && p.code !== 'LIMIT_EXCEEDED' ? p.n + ' × ' : '') + p.words; }) }; });
+  out.problems = out.problems.concat(((st.videos && st.videos.problems) || []).filter(function (p) { return String(p.date || '') >= today; }));  // gas/Videos.gs
   var busy = feedGet_(FEED_P_.busy) || {}, days = Object.assign({}, st.health || {});
   if (busy.day && days[busy.day]) days[busy.day] = Object.assign({}, days[busy.day], { busy: (+days[busy.day].busy || 0) + (+busy.n || 0) });
   out.health = Core.engineHealthRows(days, today);
@@ -979,6 +986,7 @@ function machinesStatus_(S, F) {
       said: !!k && !!caps[x.id] && caps[x.id].keyId === k.keyId,  // its signed capabilities file was read, whatever it lists
       catalog2: reads(x, k, Core.ENGINE_CATALOG_2),  // Q-096: it gets its venue's games
       catalog3: reads(x, k, Core.ENGINE_CATALOG_3),  // Q-108: its Outputs 2 and 3 work
+      videos: reads(x, k, Core.VIDEO_CONTRACT),  // VIDEOS_1.md: it plays videos
       graphics: k && caps[x.id] && caps[x.id].keyId === k.keyId && caps[x.id].graphics || null,  // GRAPHICS_1.md section 8: it plays graphics
       upd: !k ? null : EP.kinds.indexOf(kinds[String(x.board || '')]) >= 0 ? engUpdFacts_(S, x, ust, urs, EP) : courRow(x) ? engUpdFacts_(S, x, cst, urs, CP) : null,  // Q-079; Q-095
       newButtons: fresh(x.board), held: held(x.board), files: served && Core.boardOwnList(kinds[String(x.board || '')]) ? Core.courierOwnCopied(served.st.boards[x.board], served.copied[x.board]) : null, health: feedHealth_(served, x, status),

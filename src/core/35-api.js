@@ -181,6 +181,7 @@ tintColor: tintColor, hexColor: hexColor, postCards: postCards, postCardsHtml: p
     GRAPHIC_KEY: GRAPHIC_KEY, GRAPHIC_ON_KEY: GRAPHIC_ON_KEY, graphicOnValue: graphicOnValue, graphicAssigned: graphicAssigned, graphicReaches: graphicReaches, graphicTrouble: graphicTrouble, graphicPlaysOn: graphicPlaysOn, graphicList: graphicList, graphicOn: graphicOn, graphicValue: graphicValue, graphicSystems: graphicSystems, graphicGames: graphicGames, graphicsAt: graphicsAt, graphicPlace: graphicPlace, graphicPut: graphicPut,  // OGraf graphics (docs/engine/GRAPHICS_1.md)
     standingsOf: standingsOf, standingsRead: standingsRead, standingsValue: standingsValue, STANDINGS_KEY: STANDINGS_KEY, STANDINGS_TEAMS: STANDINGS_TEAMS, standingsRecord: standingsRecord, standingsMonday: standingsMonday, standingsGameWhy: standingsGameWhy, standingsNewId: standingsNewId, standingsFromEvents: standingsFromEvents,  // Library › Standings
     standingsMissing: standingsMissing, standingsTable: standingsTable, standingsFields: standingsFields, standingsTodo: standingsTodo, standingsDay: standingsDay,
+    videoPlayOf: videoPlayOf, videoPlayData: videoPlayData, videoAble: videoAble, VIDEO_ENDS: VIDEO_ENDS, VIDEO_CONTRACT: VIDEO_CONTRACT, byEventVideo: byEventVideo, byEventRuleVideo: byEventRuleVideo,  // VIDEOS_1.md
     graphicAble: graphicAble, GRAPHIC_CONTRACT_2: GRAPHIC_CONTRACT_2, graphicWordsOf: graphicWordsOf, graphicTodo: graphicTodo, graphicStudent: graphicStudent, graphicTextProblem: graphicTextProblem,
     fromSerial: null, clockMin: null, clockRange: null, importOverview: null, importSummary: null
   };
@@ -198,6 +199,8 @@ tintColor: tintColor, hexColor: hexColor, postCards: postCards, postCardsHtml: p
   api.engineRecover = engineRecover; api.engineMaxMerge = engineMaxMerge; api.engineLeaseTake = engineLeaseTake; api.engineLeaseRenew = engineLeaseRenew; api.engineReserve = engineReserve;
   api.engineWriteManifest = engineWriteManifest; api.engineAssetCheck = engineAssetCheck; api.engineWriteAsset = engineWriteAsset; api.engineRepairAsset = engineRepairAsset;
   api.engineMarkDirty = engineMarkDirty; api.engineClearDirty = engineClearDirty; api.engineSourceToken = engineSourceToken; api.engineCommit = engineCommit; api.engineResetEpoch = engineResetEpoch;
+  // VIDEOS_1.md: the videos list (gas/Videos.gs).
+  api.VIDEO_LIMITS = VIDEO_LIMITS; api.videoType = videoType; api.videoPath = videoPath; api.videoEvents = videoEvents; api.videoCatalog = videoCatalog; api.videoCatalogSame = videoCatalogSame; api.videoProblems = videoProblems; api.videoFileNames = videoFileNames; api.videoId = videoId;
   // R-176 part 1b: the server's publisher (gas/Feed.gs).
   api.engineSized = engineSized; api.engineFinish = engineFinish; api.engineCadence = engineCadence; api.ENGINE_WORDS = ENGINE_WORDS; api.engineProblemWords = engineProblemWords;
   api.engineProblemSummary = engineProblemSummary; api.engineHealthRows = engineHealthRows; api.engineHealthAdd = engineHealthAdd; api.ENGINE_RE = ENGINE_RE;

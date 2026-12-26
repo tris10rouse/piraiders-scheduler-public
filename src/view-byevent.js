@@ -18,12 +18,24 @@ const OUTS = {
     return '<select class="sel sm out-pick" data-change="mediaOutput" data-event="' + esc(ev) + '" data-key="' + esc(key) + '" data-sys="' + esc(sys) + '" aria-label="' + esc((pl ? 'Player for ' : 'Output for ') + x.label + ' on ' + sysName) + '" title="' + esc('Which ' + (pl ? 'player' : 'output') + ' of ' + sysName + ' it plays on' + (ev && x.rule ? ', at this game only' : '')) + '" data-fid="' + esc('out-' + (ev || 'rule') + '-' + sys + '-' + (ev ? C.norm(x.label) : key)) + '">' +
       (pl ? '<option value="default"' + (auto ? ' selected' : '') + '>Default (' + esc(C.mediaOutName(C.mediaPlayerDefault(App.M.settings, sys, x.kind))) + ')</option>' : '') +
       list.map(v => '<option value="' + v + '"' + (v === n && !auto ? ' selected' : '') + '>' + esc(C.mediaOutName(v)) + '</option>').join('') + '</select>' +
-      (pl && x.kind === 'video' && /^gfx/.test(n) ? '<span class="muted" data-gfx-video>Check that this plays: a GFX player may only show pictures and titles.</span>' : '');
+      (pl && x.kind === 'video' && /^gfx/.test(n) ? '<span class="muted" data-gfx-video>Check that this plays: a GFX player may only show pictures and titles.</span>' : '') +
+      (!pl && x.video ? OUTS.video(x, sys, ev, key) : '');
+  },
+  /** VIDEOS_1.md: a video's two choices on an NDI Playback Engine. */
+  video(x, sys, ev, key) {
+    const one = (what, name, v, L) => '<select class="sel sm out-pick" data-change="mediaVideo" data-what="' + what + '" data-event="' + esc(ev) + '" data-key="' + esc(key) + '" aria-label="' + esc(name + ', ' + x.label) + '" title="' + esc(name + (ev && x.rule ? ', at this game only' : '')) + '" data-fid="' + esc('vid-' + what + '-' + (ev || 'rule') + '-' + sys + '-' + (ev ? C.norm(x.label) : key)) + '">' +
+      L.map(([k, w]) => '<option value="' + k + '"' + (k === v ? ' selected' : '') + '>' + esc(w) + '</option>').join('') + '</select>';
+    return one('end', 'When it ends', x.video.end, C.VIDEO_ENDS.map(([k, w]) => [k, 'At the end: ' + w.toLowerCase()])) + one('sound', 'Sound', x.video.sound ? 'on' : 'off', [['on', 'Sound on'], ['off', 'Sound off']]);
   },
   /** One quiet line while something here is on Output 2 or 3 and a paired Engine can't read outputs yet. sys: '' for any system. */
   note(items, sys) {
     const L = MACH.list(), moved = items.some(x => Object.keys(x.outputs || {}).some(k => (!sys || k === sys) && x.outputs[k] > 1));
     return !moved || !L || C.enginePagePlan(App.M, L).version === 3 ? '' : '<p class="muted ds-2" data-out-note>Plays on Output 1 for now. Outputs 2 and 3 start once every paired Engine is up to date.</p>';
+  },
+  /** One quiet line while a video is on an Engine whose computer can't play videos yet. */
+  videoNote(items, sys) {
+    const L = MACH.list(), b = App.M.boardByKey[sys];
+    return !L || !b || C.boardKindOf(b.kind) !== 'NDI Playback Engine' || !items.some(x => x.kind === 'video') || C.videoAble(sys, L.filter(m => m.paired)) ? '' : '<p class="muted ds-2" data-video-note>Videos start playing here once this playback computer is up to date.</p>';
   }
 };
 const BYEV = {
@@ -223,7 +235,7 @@ const BYEV = {
     const ev = G.ev, ro = App.readOnly();
     const cols = G.systems.map(s => '<div class="byev-sys" data-byev-sys="' + esc(s.key) + '"><div class="byev-sh"><span class="pbs-shk"><b>' + esc(s.kind) + '</b>' +
       MACH.hand(s) + '</span><span>' + esc(s.name) + '</span></div>' +
-      '<ul class="byev-fl">' + (s.media.map(x => BYEV.item(x, ev.key, s.key, s.name)).join('') || '<li class="muted byev-none">Nothing here.</li>') + '</ul>' + OUTS.note(s.media, s.key) +
+      '<ul class="byev-fl">' + (s.media.map(x => BYEV.item(x, ev.key, s.key, s.name)).join('') || '<li class="muted byev-none">Nothing here.</li>') + '</ul>' + OUTS.note(s.media, s.key) + OUTS.videoNote(s.media, s.key) +
       (ro ? '' : BYEV.zone('sys|' + ev.key + '|' + s.key, 'Drop here')) + '</div>').join('');
     const rest = G.resting.length ? '<div class="byev-rest" data-byev-rest><h3 class="byev-h3">On this game, not playing</h3><p class="muted">Kept on the game. Drag one onto a playback system to play it.</p><ul class="byev-fl">' + G.resting.map(x => BYEV.item(x, ev.key, '', '')).join('') + '</ul></div>' : '';
     const unfold = BYEV.st().unfold === ev.key && UI.inputKind !== 'key' ? ' pbs-panel unfold' : '';  // Q-075 part 2: it unfolds once (a key: just there, § 9)
@@ -533,6 +545,14 @@ Object.assign(Act, {
     BYEV.save(where + ': ' + plan.label, plan, d.event || ''); UI.render();
     UI.toast(plan.label + ' plays on ' + where + (plan.own ? ' at this game only.' : plan.group ? ' at every ' + plan.group.name + ' game it reaches.' : '.'), '', 6000, { label: 'Undo', run: () => Store.undoStep() });
   },
+  /** VIDEOS_1.md: what a video does at its end, or its sound: for one game, or every game a group's video reaches (no data-event). */
+  mediaVideo(el) {
+    const d = el.dataset, set = d.what === 'sound' ? { sound: el.value !== 'off' } : { end: el.value }, plan = d.event ? C.byEventVideo(App.M, d.event, d.key, set) : C.byEventRuleVideo(App.M, d.key, set);
+    if (!plan.ok) { UI.toast(plan.msg, 'err'); UI.render(); return; }
+    const w = el.options[el.selectedIndex].text;
+    BYEV.save(w + ': ' + plan.label, plan, d.event || ''); UI.render();
+    UI.toast(plan.label + ' · ' + w + (plan.own ? ', at this game only.' : plan.group ? ', at every ' + plan.group.name + ' game it reaches.' : '.'), '', 6000, { label: 'Undo', run: () => Store.undoStep() });
+  },
   /** Q-073 part 6: stop a group's rule: off every game it reached; a game's own copy stays. */
   byevStop(el) {
     const plan = C.byEventRuleStop(App.M, el.dataset.id);
@@ -561,7 +581,7 @@ Object.assign(Act, {
     const b = $('[data-fid="byev-clear"]'); if (b) b.focus();
   }
 });
-['mediaOutput', 'byevPlace', 'byevOff', 'byevStop', 'byevRest', 'byevSelOff'].forEach(a => EDIT_ACTS.add(a));
+['mediaOutput', 'mediaVideo', 'byevPlace', 'byevOff', 'byevStop', 'byevRest', 'byevSelOff'].forEach(a => EDIT_ACTS.add(a));
 /* Dragging media (from the list, or from a game's column) onto a game's bubble, a system's column or the game's box. */
 document.addEventListener('dragstart', e => {
   const el = e.target && e.target.closest && e.target.closest('[data-byev-media]'); if (!el || !BYEV.on()) return;

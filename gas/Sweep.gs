@@ -100,6 +100,9 @@ function sweepRun_(o) {
     ['assets', 'graphics/packages'].forEach(function (p) { var ad = T.dir(p, false); if (ad) sweepLive_(ad.getFiles()).forEach(function (f) { var n = String(f.getName()); objs['a:' + n] = f; assets.push({ name: n, created: sweepMs_(f) }); }); });
     var catText = T.read('catalog.json'), gfxText = T.read('graphics/catalog.json'), named = catText === null ? undefined : Core.engineSweepCatalog(catText), gfxNamed = gfxText === null ? undefined : Core.engineSweepCatalog(gfxText);  // Q-091: a generation the catalog names always stays (the Engine's condition); unreadable: none moves
     var plan = Core.engineSweepPlan({ sels: sels, refs: refs, assets: assets, now: Date.now(), graceDays: SWEEP_GRACE_DAYS_, catalog: named === null || gfxNamed === null ? null : named || gfxNamed ? Object.assign({}, named, gfxNamed) : undefined });
+    // Videos (VIDEOS_1.md section 5): one the list doesn't name any more, 7 days after it came. A list that can't be read moves none.
+    var vd = T.dir('videos/files', false), vText = vd ? T.read('videos/catalog.json') : null, vNames = vText === null ? null : Core.videoFileNames(vText);
+    if (vNames) sweepLive_(vd.getFiles()).forEach(function (f) { var n = String(f.getName()); if (!vNames[n] && sweepMs_(f) + SWEEP_GRACE_DAYS_ * 86400000 <= Date.now()) { objs['a:' + n] = f; plan.assets.push(n); } });
     var leaves = [], fromPlan = [];
     if (SWEEP_FROM_ON_) {
       leaves = sweepFromLeaves_(F);

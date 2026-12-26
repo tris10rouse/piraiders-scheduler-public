@@ -15,6 +15,7 @@ const COURIER_KINDS = ['board-list', 'report-2', 'colours', 'report-3'];  // Q-0
 // Graphics (docs/engine/GRAPHICS_1.md, and GRAPHICS_2.md's one lineup schema): written here, copied by the Engine byte for byte.
 const GRAPHICS_DIR = path.join(__dirname, '..', 'docs', 'engine', 'graphics-1');
 const GRAPHICS_KINDS = ['graphics-lineup', 'graphics-current', 'graphics-catalog', 'engine-capabilities-1', 'graphics-package'];
+const VIDEOS_DIR = path.join(__dirname, '..', 'docs', 'engine', 'videos-1');  // docs/engine/VIDEOS_1.md
 const GRAPHICS_2_DIR = path.join(__dirname, '..', 'docs', 'engine', 'graphics-2');
 
 function realDate(y, m, d) { const t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d; }
@@ -56,6 +57,7 @@ function load() {
   COURIER_KINDS.forEach(k => ajv.addSchema(noContains(require(path.join(COURIER_DIR, k + '.schema.json')))));
   GRAPHICS_KINDS.forEach(k => ajv.addSchema(noContains(require(path.join(GRAPHICS_DIR, k + '.schema.json')))));
   ajv.addSchema(noContains(require(path.join(GRAPHICS_2_DIR, 'graphics-lineup-2.schema.json'))));
+  ajv.addSchema(noContains(require(path.join(VIDEOS_DIR, 'videos-catalog.schema.json'))));
   return ajv;
 }
 /** Schema messages for one document of kind selection, current, feed, catalog or report; [] when it fits. */

@@ -102,6 +102,7 @@ T('Q-079: his switch starts on Fast and stays where he puts it; the row says whi
   assert.equal(w({ mode: 'fast', running: '1.4.2', fetching: { version: '1.4.3', done: 5, total: 12 } }).line, 'Engine 1.4.2 · getting 1.4.3 (5 of 12 parts)', 'no claim while a newer one is copied');
   assert.equal(w({ mode: 'fast', running: '1.4.2', newest: { version: '1.4.2' }, fetching: { version: '1.4.3', done: 5, total: 12 } }).line, 'Engine 1.4.2 · getting 1.4.3 (5 of 12 parts)');
   assert.equal(w({ mode: 'fast', running: '1.4.2' }).line, 'Engine 1.4.2', 'nothing to compare with');
+  assert.equal(w({ mode: 'fast', running: '1.4.1', newest: { version: '1.4.0-build.500' }, fetching: { version: '1.4.1-build.535', done: 5, total: 12 } }).line, 'Engine 1.4.1 · getting 1.4.1-build.535 (5 of 12 parts)');
   const bare = 'Engine 1.4.1 · it doesn’t say which build, so it may be out of date · 1.4.1-build.535 ready in Drive';
   for (const now of [false, true]) assert.equal(w({ mode: 'fast', now, running: '1.4.1', newest: { version: '1.4.1-build.535' } }).line, bare);
   assert.equal(w({ mode: 'fast', running: '1.4.1-build.534', newest: { version: '1.4.1-build.535' } }).line, 'Engine 1.4.1-build.534 · 1.4.1-build.535 installs in the next few minutes');

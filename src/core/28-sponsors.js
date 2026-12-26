@@ -1232,9 +1232,10 @@
       '</tbody></table></td></tr></tbody></table></body></html>';
     return head + body;
   }
-  /** Pasted rows (2715): one school a line, "School, Mascot, Shorthand" with commas, tabs (from a spreadsheet) or " · ". A header line is skipped.
-   * Each line is new (no school by that name), a change (Mascot or Shorthand differs; a blank pasted value never clears one), the same, or
-   * a problem (no school name, or the same school twice). */
+  /** Pasted rows (2715): one school a line, "School, Mascot, Shorthand, Primary, Secondary" (the two colours are #RRGGBB and may be left out)
+   * with commas, tabs (from a spreadsheet) or " · ". A header line is skipped. Each line is new (no school by that name), a change (a value
+   * differs; a blank pasted value never clears one), the same, or a problem (no school name, the same school twice, or a colour that isn't a
+   * colour code, so a mistyped one is never dropped silently). */
   function schoolPastePlan(M, text) {
     var out = [], seen = {};
     str(text).split(/\r?\n/).forEach(function (line, i) {
@@ -1243,18 +1244,21 @@
       parts = parts.map(function (x) { return x.replace(/\s+/g, ' ').trim(); });
       var school = parts[0] || '', mascot = parts[1] || '', code = parts[2] || '';
       if (!out.length && !Object.keys(seen).length && /^school/i.test(school) && /mascot|short|code/i.test(parts.slice(1).join(' '))) return;  // his header row
-      var r = { line: i + 1, school: school.slice(0, SCHOOL_TEXT_MAX), mascot: mascot.slice(0, SCHOOL_TEXT_MAX), code: code.slice(0, 12) };
+      var r = { line: i + 1, school: school.slice(0, SCHOOL_TEXT_MAX), mascot: mascot.slice(0, SCHOOL_TEXT_MAX), code: code.slice(0, 12), primary: colourHex(parts[3]), secondary: colourHex(parts[4]) };
       var sp = schoolSpellings(school), cur = sp.length ? schoolFor(M, school) : null;
       if (!sp.length) { r.kind = 'problem'; r.why = 'No school name'; out.push(r); return; }
       var ids = cur ? ['key:' + cur.key] : sp, dup = null;  // the same school written two ways (Garland, Garland HS) is one school (bug-check)
       ids.forEach(function (x) { if (seen[x] && !dup) dup = seen[x]; });
       if (dup) { r.kind = 'problem'; r.why = 'Already on line ' + dup; out.push(r); return; }
+      var bad = [parts[3], parts[4]].filter(function (c) { return c && !colourHex(c); })[0];
+      if (bad) { r.kind = 'problem'; r.why = '“' + bad.slice(0, 20) + '” isn’t a colour code like #C8102E'; out.push(r); return; }
       ids.forEach(function (x) { seen[x] = r.line; });
       if (!cur) { r.kind = 'new'; out.push(r); return; }
-      r.key = cur.key; r.was = { mascot: cur.mascot, code: cur.code };
+      r.key = cur.key; r.was = { Mascot: cur.mascot, Shorthand: cur.code, 'Primary Colour': colourHex(cur.primary), 'Secondary Colour': colourHex(cur.secondary) };
       r.patch = {};
       if (r.mascot && r.mascot !== cur.mascot) r.patch.Mascot = r.mascot;
       if (r.code && r.code !== cur.code) r.patch.Shorthand = r.code;
+      ['primary', 'secondary'].forEach(function (k) { var f = k === 'primary' ? 'Primary Colour' : 'Secondary Colour'; if (r[k] && r[k] !== r.was[f]) r.patch[f] = r[k]; });
       r.kind = Object.keys(r.patch).length ? 'change' : 'same';
       out.push(r);
     });

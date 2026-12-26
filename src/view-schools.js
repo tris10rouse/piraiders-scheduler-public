@@ -328,7 +328,7 @@ Object.assign(Act, {
     Store.commit('Add school: ' + row.School, tx => tx.put('Schools', row));
     UI.closeModal(); UI.toast('Added ' + row.School + '.', '', 6000, { label: 'Undo', run: () => Store.undoStep() });
   },
-  /** Paste rows… (2715): School, Mascot, Shorthand a line; new ones are added, a different Mascot or Shorthand changes, a blank never clears. */
+  /** Paste rows… (2715): School, Mascot, Shorthand and the two colours a line; new ones are added, a different value changes, a blank never clears. */
   scPaste() {
     if (App.readOnly()) return;
     App.tmp.scPaste = { text: '' }; SCH.pasteDraw();
@@ -338,7 +338,7 @@ Object.assign(Act, {
     const t = App.tmp.scPaste; if (!t) return;
     const plan = C.schoolPastePlan(App.M, t.text), adds = plan.filter(r => r.kind === 'new'), chg = plan.filter(r => r.kind === 'change');
     if (!adds.length && !chg.length) return;
-    const used = [], rows = adds.map(r => { const key = H.newKey('Schools', used); used.push(key); return C.schoolRow({ key, school: r.school, mascot: r.mascot, code: r.code, now: App.now() }); });
+    const used = [], rows = adds.map(r => { const key = H.newKey('Schools', used); used.push(key); return C.schoolRow({ key, school: r.school, mascot: r.mascot, code: r.code, primary: r.primary, secondary: r.secondary, now: App.now() }); });
     Store.commit('Paste schools: ' + [adds.length ? plural(adds.length, 'new school') : '', chg.length ? plural(chg.length, 'change') : ''].filter(Boolean).join(', '), tx => {
       rows.forEach(r => tx.put('Schools', r)); chg.forEach(r => tx.patch('Schools', r.key, Object.assign({}, r.patch, { 'Updated At': App.now() })));
     });
@@ -351,8 +351,8 @@ Object.assign(SCH, {
   pasteWords(a, c) { return [a ? 'Add ' + plural(a, 'school') : '', c ? (a ? 'change ' : 'Change ') + plural(c, 'school') : ''].filter(Boolean).join(' and '); },
   pasteDraw() {
     UI.modal('<div class="modal-h"><div class="modal-t">Paste schools</div><button class="icon-btn" data-act="closeModal" aria-label="Close">' + icon('x') + '</button></div>' +
-      '<div class="modal-b stack" data-sc-paste><label class="field">One school a line: School, Mascot, Shorthand (straight from a spreadsheet works too)' +
-      '<textarea class="inp" rows="6" data-input="scPasteType" data-fid="sc-paste-box" spellcheck="false" placeholder="Allen, Eagles, ALN"></textarea></label><div data-sc-paste-check></div></div>' +
+      '<div class="modal-b stack" data-sc-paste><label class="field">One school a line: School, Mascot, Shorthand, Primary colour, Secondary colour (straight from a spreadsheet works too; leave out what you don’t have)' +
+      '<textarea class="inp" rows="6" data-input="scPasteType" data-fid="sc-paste-box" spellcheck="false" placeholder="Sample High, Hawks, SMP, #C8102E, #FFFFFF"></textarea></label><div data-sc-paste-check></div></div>' +
       '<div class="modal-f"><span class="grow muted" data-sc-paste-why>Paste a line to see what it adds.</span><button class="btn" data-act="closeModal">Cancel</button><button class="btn primary" data-act="scPasteGo" data-fid="sc-paste-go" disabled>Add</button></div>', { wide: true, sticky: true });
   },
   /** The check under the box: counts on top, problems first, each line's outcome. */
@@ -360,7 +360,7 @@ Object.assign(SCH, {
     const t = App.tmp.scPaste, box = $('#overlay [data-sc-paste-check]'), go = $('#overlay [data-fid="sc-paste-go"]'), why = $('#overlay [data-sc-paste-why]'); if (!t || !box) return;
     const plan = C.schoolPastePlan(App.M, t.text), n = k => plan.filter(r => r.kind === k).length, a = n('new'), c = n('change');
     const order = { problem: 0, new: 1, change: 2, same: 3 }, label = { problem: ['Left out', 'bad'], new: ['New', 'ok'], change: ['Change', 'warn'], same: ['Same', 'outline'] };
-    const what = r => r.kind === 'problem' ? r.why : r.kind === 'change' ? Object.keys(r.patch).map(f => f + ': ' + (f === 'Mascot' ? r.was.mascot : r.was.code || 'blank') + ' → ' + r.patch[f]).join(' · ') : [r.mascot || 'no mascot yet', r.code || 'no Shorthand yet'].join(' · ');
+    const what = r => r.kind === 'problem' ? r.why : r.kind === 'change' ? Object.keys(r.patch).map(f => f + ': ' + (r.was[f] || 'blank') + ' → ' + r.patch[f]).join(' · ') : [r.mascot || 'no mascot yet', r.code || 'no Shorthand yet', r.primary, r.secondary].filter(Boolean).join(' · ');
     box.innerHTML = plan.length ? '<div class="muted">' + esc([plural(a, 'new school'), plural(c, 'change'), n('same') + ' the same', n('problem') ? n('problem') + ' left out' : ''].filter(Boolean).join(' · ')) + '</div>' +
       '<table class="tbl"><thead><tr><th>Line</th><th>School</th><th></th><th>What happens</th></tr></thead><tbody>' + plan.slice().sort((x, y) => order[x.kind] - order[y.kind] || x.line - y.line).map(r =>
         '<tr><td class="tnum">' + r.line + '</td><td>' + esc(r.school || '–') + '</td><td>' + tag(label[r.kind][0], label[r.kind][1]) + '</td><td>' + esc(what(r)) + '</td></tr>').join('') + '</tbody></table>' : '';

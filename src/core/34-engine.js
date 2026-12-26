@@ -86,7 +86,7 @@
     if (!run) line = who + ' version not reported yet' + (nw ? ' · ' + nw + ' ready in Drive' : '');
     else if (nw && engineBuildUnknown(run, nw)) line = who + ' ' + run + ' · it doesn’t say which build, so it may be out of date · ' + nw + ' ready in Drive';
     else if (nw && engineVerCmp(nw, run) > 0) line = who + ' ' + run + ' · ' + nw + (mode === 'fast' || u.now ? ' installs in the next few minutes' : ' waiting for tonight');
-    else if (!nw || (u.fetching && engineVerCmp(str(u.fetching.version), run) > 0)) line = who + ' ' + run;
+    else if (!nw || (u.fetching && (engineBuildUnknown(run, u.fetching.version) || engineVerCmp(str(u.fetching.version), run) > 0))) line = who + ' ' + run;
     else line = who + ' ' + run + ' · up to date';
     var f = u.fetching; if (f && str(f.version)) line += ' · getting ' + str(f.version) + (+f.total ? ' (' + (+f.done || 0) + ' of ' + plural(+f.total, 'part') + ')' : '');
     var code = u.error && str(u.error.code);

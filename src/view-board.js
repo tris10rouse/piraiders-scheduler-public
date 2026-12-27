@@ -165,7 +165,7 @@ const BOARD = {
   card(ev, w, b, o) {
     const M = App.M, ro = App.readOnly(), dis = ro ? ' disabled' : '', gym = C.boardStillsOnly(M, ev);  // Q-070: a slideshow is nothing to load
     const keys = b => esc(b.keys.join(',')), noFile = '<span class="tag warn" title="Copied from last year: add this year’s file">No file yet</span>';
-    const kindOf = b => b.files.length > 1 ? 'Slideshow · ' + plural(b.files.length, 'picture') + ', in play order' : /\.(mp4|mov|m4v|avi|webm)$/i.test(b.file.name) || /video/i.test(b.file.row.Mime || '') ? 'Video' : C.slideDeckLike(b.file) ? 'Slide deck' : b.slideshow ? 'Slideshow · 1 picture' : 'Picture';
+    const kindOf = b => b.files.length > 1 ? 'Slideshow · ' + plural(b.files.length, 'picture') + ', in play order' : C.mediaKindIn(M, b) === 'video' ? 'Video' : C.slideDeckLike(b.file) ? 'Slide deck' : b.slideshow ? 'Slideshow · 1 picture' : 'Picture';
     const quiet = C.boardSlideshowWords(M, ev);
     const eng = b => ENG.tag(ev.key, b);
     const many = b.files.length > 1, thumb = BOARD.thumb(b.file, b.label);
@@ -267,7 +267,7 @@ Object.assign(BOARD, {
   /** A set button (a recurring button) as a card: its picture, its name big, what it is, the board check, one Loaded tick (this school year). */
   setCard(b) {
     const M = App.M, ro = App.readOnly(), on = b.loadedFor === M.year, has = !!(b.url || b.driveId), upd = C.boardSetUpdated(M, b);
-    const kind = !has ? 'No file yet' : /\.(mp4|mov|m4v|avi|webm)$/i.test(b.name) ? 'Video' : C.slideDeckLike({ url: b.url, name: b.name }) ? 'Slide deck' : 'Picture';
+    const kind = !has ? 'No file yet' : C.mediaKindIn(M, { files: [{ key: b.key, name: b.name, driveId: b.driveId, url: b.url, row: b.row }] }) === 'video' ? 'Video' : C.slideDeckLike({ url: b.url, name: b.name }) ? 'Slide deck' : 'Picture';
     return '<div class="bd-card' + (on ? ' is-on' : '') + '" data-bd-set-btn="' + esc(b.key) + '">' + BOARD.thumb({ driveId: b.driveId, name: b.name }, b.label) +
       '<div class="bd-card-main"><div class="bd-name" title="The media’s name, as the playback system shows it">' + esc(b.label) + '</div>' +
         '<div class="muted bd-kind">' + esc(kind) + (b.name ? ' · <span class="bd-file" title="' + esc(b.name) + '">' + esc(b.name) + '</span>' : '') + (b.types.length ? '' : ' · <span data-bd-allsports title="No Event types: it plays at every sport’s games at this display, loaded once">all sports</span>') + '</div>' +

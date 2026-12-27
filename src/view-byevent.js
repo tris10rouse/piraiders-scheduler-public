@@ -23,9 +23,10 @@ const OUTS = {
   },
   /** VIDEOS_1.md: a video's two choices on an NDI Playback Engine. */
   video(x, sys, ev, key) {
+    const ends = { black: 'Ends on black', hold: 'Ends on last frame', loop: 'Starts again' };  // short: a venue with several systems has narrow columns
     const one = (what, name, v, L) => '<select class="sel sm out-pick" data-change="mediaVideo" data-what="' + what + '" data-event="' + esc(ev) + '" data-key="' + esc(key) + '" aria-label="' + esc(name + ', ' + x.label) + '" title="' + esc(name + (ev && x.rule ? ', at this game only' : '')) + '" data-fid="' + esc('vid-' + what + '-' + (ev || 'rule') + '-' + sys + '-' + (ev ? C.norm(x.label) : key)) + '">' +
       L.map(([k, w]) => '<option value="' + k + '"' + (k === v ? ' selected' : '') + '>' + esc(w) + '</option>').join('') + '</select>';
-    return one('end', 'When it ends', x.video.end, C.VIDEO_ENDS.map(([k, w]) => [k, 'At the end: ' + w.toLowerCase()])) + one('sound', 'Sound', x.video.sound ? 'on' : 'off', [['on', 'Sound on'], ['off', 'Sound off']]);
+    return one('end', 'When it ends', x.video.end, C.VIDEO_ENDS.map(([k]) => [k, ends[k]])) + one('sound', 'Sound', x.video.sound ? 'on' : 'off', [['on', 'Sound on'], ['off', 'Sound off']]);
   },
   /** One quiet line while something here is on Output 2 or 3 and a paired Engine can't read outputs yet. sys: '' for any system. */
   note(items, sys) {

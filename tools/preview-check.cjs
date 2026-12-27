@@ -27,6 +27,16 @@ async function verify(browser, file) {
       document.querySelector('[data-pbs-un="UNCHECK"] button').click();
       return [seen, App.ui.tab, App.ui.pbsGame, !!document.querySelector('[data-bd-detail="UNCHECK"]')];
     }), [[true,true,true,true],'e-byevent','UNCHECK',true]);
+    // Media marked to stay on the playback computers: ticked on the pressed media, listed below it, and taken off there
+    assert.deepEqual(await page.evaluate(() => {
+      Store.commit('check', tx => { tx.put('Boards', C.boardRow({ key:'STCHECK', name:'Check Engine', kind:'NDI Playback Engine', venue:'Check Hall' }));
+        tx.put('Event Files', { 'File Key':'STFILE', 'School Year':App.M.year, Kind:'Media', Name:'Stay check.png', 'Drive ID':'fake-stay' }); });
+      UI.goTo({ tab:'e-byevent', ui:{ byevSort:'playback' } }); document.querySelector('[data-pbs-media="id:fake-stay"]').click();
+      document.querySelector('[data-fid="stay-mark"]').click();
+      const on = [document.querySelector('[data-fid="stay-mark"]').checked, C.stayList(App.M.settings).map(x => x.label), /Stays on the computers · 1/.test(document.querySelector('[data-stay-list]').textContent)];
+      document.querySelector('[data-act="stayOff"]').click(); const off = [document.querySelector('[data-fid="stay-mark"]').checked, !!document.querySelector('[data-stay-list]')];
+      Store.undoStep(); Store.undoStep(); Store.undoStep(); return [on, off, C.stayList(App.M.settings).length];
+    }), [[true, ['Stay check.png'], true], [false, false], 0]);
     // A Band video found in the Hype Videos folder goes to its school's home football games, and its program says so
     assert.deepEqual(await page.evaluate(() => {
       const year = App.M.year, plays = () => { UI.goTo({ tab:'e-hype' }); HYPEP.open('HVCHECK'); return document.querySelector('[data-hp-plays]').textContent; };

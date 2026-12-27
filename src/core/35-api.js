@@ -182,6 +182,7 @@ tintColor: tintColor, hexColor: hexColor, postCards: postCards, postCardsHtml: p
     standingsOf: standingsOf, standingsRead: standingsRead, standingsValue: standingsValue, STANDINGS_KEY: STANDINGS_KEY, STANDINGS_TEAMS: STANDINGS_TEAMS, standingsRecord: standingsRecord, standingsMonday: standingsMonday, standingsGameWhy: standingsGameWhy, standingsNewId: standingsNewId, standingsFromEvents: standingsFromEvents,  // Library › Standings
     standingsMissing: standingsMissing, standingsTable: standingsTable, standingsFields: standingsFields, standingsTodo: standingsTodo, standingsDay: standingsDay,
     videoPlayOf: videoPlayOf, videoPlayData: videoPlayData, videoAble: videoAble, VIDEO_ENDS: VIDEO_ENDS, VIDEO_CONTRACT: VIDEO_CONTRACT, byEventVideo: byEventVideo, byEventRuleVideo: byEventRuleVideo,  // VIDEOS_1.md
+    STAY_KEY: STAY_KEY, stayOn: stayOn, staySet: staySet, stayList: stayList, stayKeysOf: stayKeysOf, stayBroken: stayBroken,  // media that stays on the playback computers
     graphicAble: graphicAble, GRAPHIC_CONTRACT_2: GRAPHIC_CONTRACT_2, graphicWordsOf: graphicWordsOf, graphicTodo: graphicTodo, graphicStudent: graphicStudent, graphicTextProblem: graphicTextProblem,
     fromSerial: null, clockMin: null, clockRange: null, importOverview: null, importSummary: null
   };
@@ -214,6 +215,7 @@ tintColor: tintColor, hexColor: hexColor, postCards: postCards, postCardsHtml: p
   api.COURIER_LIST = COURIER_LIST; api.COURIER_COLOURS = COURIER_COLOURS; api.COURIER_LIMITS = COURIER_LIMITS; api.cpLen = cpLen; api.cpCut = cpCut; api.courierEntryShape = courierEntryShape;
   api.courierListShape = courierListShape; api.courierColoursShape = courierColoursShape; api.courierListRead = courierListRead; api.courierSeveral = courierSeveral; api.courierSavedAs = courierSavedAs;
   api.courierFileSafe = courierFileSafe; api.courierExt = courierExt; api.courierSchools = courierSchools; api.courierColours = courierColours; api.courierSchoolNames = courierSchoolNames; api.courierSchoolNamesShape = courierSchoolNamesShape; api.courierDataName = courierDataName; api.COURIER_SCHOOLS = COURIER_SCHOOLS; api.courierWindow = courierWindow;
+  api.courierStay = courierStay; api.courierStayOlder = courierStayOlder; api.courierStayDoc = courierStayDoc; api.courierStayRead = courierStayRead;
   api.courierBoardList = courierBoardList; api.courierListBare = courierListBare;
   api.courierEngineBoard = courierEngineBoard; api.courierLogoSchools = courierLogoSchools;  // Q-083: every school's logo on a board the Engine serves
   api.ENGINE_REPORT_3 = ENGINE_REPORT_3; api.engineButtonCheckOver = engineButtonCheckOver; api.courierHealth = courierHealth; api.engineReportPin = engineReportPin;  // Q-057 (contract 1.1, decision J)

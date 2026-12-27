@@ -67,7 +67,7 @@ const PBS = {
     const ro = App.readOnly();
     const rm = sys && !ro ? '<button class="icon-btn sm" data-act="pbsOff" data-event="' + esc(ev) + '" data-key="' + esc(x.key) + '" data-sys="' + esc(sys) + '" aria-label="' + esc('Remove ' + x.label + ' from ' + sysName) + '" title="' + esc('Remove from ' + sysName + ' (it stays on the game)') + '" data-fid="pbs-off-' + esc(sys) + '-' + esc(x.key) + '">−</button>' : '';
     return '<li class="byev-f" draggable="' + !ro + '" data-pbs-media="' + esc(x.id) + '" data-pbs-item="' + esc(x.key) + '"><span class="ef-look fk-board" role="img" aria-label="' + esc(BYEV.word(x)) + '">' + icon(BYEV.ico(x), 'ico-sm') + '</span>' +
-      '<span class="byev-fn"><b' + MEDIAGO.attr(x.id) + '>' + esc(x.label) + '</b><span>' + esc(BYEV.word(x) + (x.n > 1 ? ' · ' + plural(x.n, 'picture') : '') + (x.rule ? ' · Every ' + x.rule.name + ' game' : '')) + '</span>' + OUTS.pick(x, sys, sysName, ev) + '</span>' + rm + '</li>';
+      '<span class="byev-fn"><b' + MEDIAGO.attr(x.id) + '>' + esc(x.label) + '</b><span>' + esc(BYEV.word(x) + (x.n > 1 ? ' · ' + plural(x.n, 'picture') : '') + (x.rule ? ' · Every ' + x.rule.name + ' game' : '') + STAY.word(x)) + '</span>' + OUTS.pick(x, sys, sysName, ev) + '</span>' + rm + '</li>';
   },
   zone(zone, words, extra) { return '<button class="byev-dz" data-act="pbsPlace" data-zone="' + esc(zone) + '" data-pbs-drop="' + esc(zone) + '" data-fid="pbs-dz-' + esc(zone.replace(/\|/g, '-')) + '"' + (extra || '') + '>' + esc(words) + '</button>'; },
   /** A system unfolded: its head (kind, name, venue, health, Pair…), its game days and what is on it for the coming games, and its drop box. */
@@ -281,14 +281,14 @@ const PBS = {
       '<button class="btn xs' + (s.off ? ' on' : '') + '" data-act="pbsOffOnly" aria-pressed="' + s.off + '" data-fid="pbs-offonly">Not on a game <span class="pbs-n">' + nOff + '</span></button>' +
       '<button class="btn xs' + (s.only && b ? ' on' : '') + '" data-act="pbsOnly" aria-pressed="' + !!(s.only && b) + '" data-fid="pbs-only"' + (b ? '' : ' disabled title="Pick a venue, a playback system or a game first"') + '>' + esc(b ? 'Only ' + b.name : 'Only the picked bubble') + '</button></div>';
     const li = x => '<li><div class="byev-m' + (s.sel === x.id ? ' sel' : '') + '" role="button" tabindex="0" draggable="' + !ro + '" data-pbs-media="' + esc(x.id) + '" data-act="pbsSel" data-enter="pbsSel" data-id="' + esc(x.id) + '" aria-pressed="' + (s.sel === x.id) + '" data-fid="pbs-m-' + esc(x.id) + '">' +
-      '<span class="ef-look fk-board" aria-hidden="true">' + icon(BYEV.ico(x), 'ico-sm') + '</span><span class="byev-fn"><b' + MEDIAGO.attr(x.id) + '>' + esc(x.label) + '</b><span>' + esc(BYEV.word(x) + BYEV.adLine(x) + ' · ' + (x.games.length ? 'on ' + plural(x.games.length, 'game') : 'Not on a game yet')) + '</span></span></div></li>';
+      '<span class="ef-look fk-board" aria-hidden="true">' + icon(BYEV.ico(x), 'ico-sm') + '</span><span class="byev-fn"><b' + MEDIAGO.attr(x.id) + '>' + esc(x.label) + '</b><span>' + esc(BYEV.word(x) + BYEV.adLine(x) + ' · ' + (x.games.length ? 'on ' + plural(x.games.length, 'game') : 'Not on a game yet') + STAY.word(x)) + '</span></span></div></li>';
     const sel = s.sel ? C.byEventFind(all, s.sel) : null;
-    const how = sel ? '<p class="note" role="status" data-pbs-selnote>Now press where <b>' + esc(sel.label) + '</b> goes: a playback system, a game’s column or its box. Esc to stop.</p>' : '';
+    const how = sel ? '<p class="note" role="status" data-pbs-selnote>Now press where <b>' + esc(sel.label) + '</b> goes: a playback system, a game’s column or its box. Esc to stop.</p>' + STAY.tick(sel) : '';
     return '<aside class="panel byev-aside" aria-label="Media"><div class="panel-b stack" style="gap:8px"><h2 class="ds-h2">Media</h2>' +
       '<p class="muted">' + esc(ro ? 'This school year is closed.' : 'Drag onto a playback system or into a game. Or press media, then press where it goes.') + '</p>' +
       '<input class="inp" type="search" placeholder="Find media" aria-label="Find media" data-input="pbsQ" data-fid="pbs-q" value="' + esc(s.q) + '">' + kinds + where + how +
       '<ul class="byev-ml" data-pbs-list>' + (L.map(li).join('') || '<li class="muted">' + esc(all.length ? 'Nothing matches.' : 'No media on a game yet. Add some on a game’s Display tab, or with Import media and scripts… on Library › Media.') + '</li>') + '</ul>' +
-      '<p class="muted" style="font-size:12px">' + esc(L.length + ' of ' + plural(all.length, 'media', 'media')) + '</p></div></aside>';
+      '<p class="muted" style="font-size:12px">' + esc(L.length + ' of ' + plural(all.length, 'media', 'media')) + '</p>' + STAY.list() + '</div></aside>';
   },
   /** A zone → the game and system it means; 'pick|<system>' is the game picked under its drop box, else its next coming game. */
   resolve(zone) {

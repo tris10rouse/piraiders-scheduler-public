@@ -1266,6 +1266,7 @@ function feedBoardsDrive_(rootId, ledger, known, stopAt) {
         out = { size: +f.size, md5: md5, mime: mime, name: p.path.split('/').pop(), path: p.path, sha256: L && L.md5 === md5 && /^[0-9a-f]{64}$/.test(String(L.sha256 || '')) ? String(L.sha256) : null };
       }
     }
+    if (out.why && f.md5Checksum) out.md5 = String(f.md5Checksum);  // no list takes it, but a mark to stay still names it
     return out;
   };
   return function (id, later) {
@@ -1287,6 +1288,36 @@ function feedBoardsOwn_(run) { var l = feedGet_(FEED_P_.lease); return !!(l && l
 function feedBoardsHypeOutside_(S, year, rootId) {
   var id = String(S[Core.hypeKey('folder', year)] || ''); if (!id) return false;
   try { var p = feedBoardsPath_(DriveApp.getFolderById(id), rootId, {}); return !!p.why && !/same name/.test(p.why); } catch (e) { return false; }
+}
+/** stay.json beside every list ever written (docs/engine/courier/stay.md): the files marked to stay, the same for each computer. None is written
+ * before the first mark; after that one is there even when it names nothing, so taking a mark off reaches the couriers too. Drive is only
+ * looked at when something changed, and once a day. */
+function feedBoardsStay_(run, M, st, top, drive, nowMs) {
+  if (Core.stayBroken(M.settings)) { console.warn('Marked to stay: the setting can’t be read, so the couriers keep the marks they have.'); return; }
+  var keys = Object.keys(st.boards).filter(function (k) { return +st.boards[k].seq > 0; }).sort(), day = feedLocalOf_(nowMs).slice(0, 10), marked = Core.stayList(M.settings).length > 0, was = st.stay || null;
+  if (!was && !marked && st.stayNone === day) return;
+  if (was) (was.boards || []).forEach(function (k) { if (keys.indexOf(k) < 0) keys.push(k); }); keys.sort();
+  var older = Core.courierStayOlder(M, st.boards), r = was ? Core.courierStay(M, was, [], drive, older) : null, sum = function (x) { return day + '|' + keys.join() + '|' + x.files.join(); };
+  if (r && was.sum === sum(r)) { st.stay = Object.assign(r.state, { sum: was.sum, boards: was.boards || [] }); return; }
+  if (!was) { var it = top.getFolders(); while (it.hasNext()) { var g = it.next(); if (!importsTrashed_(g) && keys.indexOf(g.getName()) < 0 && feedBoardsFileIn_(g, 'list.json')) keys.push(g.getName()); } keys.sort(); }  // the state was lost: a display turned off isn’t in the new one
+  var dirs = keys.map(function (k) {
+    feedRenew_(run); var d = feedBoardsChild_(top, k, false), f = d && feedBoardsFileIn_(d, 'stay.json');
+    return { key: k, dir: d, file: f, was: f ? Core.courierStayRead(f.getBlob().getDataAsString('UTF-8')) : null };
+  }).filter(function (x) { return x.dir; });
+  if (!r) {
+    if (!marked && !dirs.some(function (x) { return x.file; })) { st.stayNone = day; return; }
+    r = Core.courierStay(M, null, dirs.reduce(function (a, x) { return a.concat(x.was ? x.was.files : []); }, []), drive, older);
+  }
+  dirs.forEach(function (x) {
+    if (x.was && x.was.files.join() === r.files.join()) return;
+    feedLocked_(function () {
+      if (!feedBoardsOwn_(run)) throw Object.assign(new Error('Another run took over publishing.'), { lost: true });
+      // The number is the time in seconds, so it goes up even after the state and the file on Drive were both lost.
+      var text = Core.engineJson(Core.courierStayDoc(x.key, Math.max(Math.floor(nowMs / 1000), x.was ? x.was.seq + 1 : 1), r.files));
+      if (x.file) x.file.setContent(text); else x.dir.createFile('stay.json', text, 'application/json');
+    });
+  });
+  st.stay = Object.assign(r.state, { sum: sum(r), boards: keys });
 }
 /** One pass over every board (Boards rows of Kind Board): build each list, and write it (colours.json first) when it changed, when the day
  * changed, or when Drive has no list.json. only: just this row's (pairing it). → { written, boards } or null (the feed is off, no PiRaiders folder, or the lease is busy). */
@@ -1361,6 +1392,7 @@ function feedBoardsRun_(nowMs, only) {
         st.boards[bd.key] = b; out.written++;
       });
     });
+    feedBoardsStay_(run, M, st, top, function (id) { return drive(id, true); }, nowMs);
     if (!only) Object.keys(known).forEach(function (id) { if (!asked[id]) delete known[id]; });  // files no list asks for any more
     // Q-056: drop the presses that no longer count; a press he made during this run (another at) stays.
     if (stale.length) feedLocked_(function () {

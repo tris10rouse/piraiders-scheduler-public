@@ -112,11 +112,11 @@ test('a game pinned to a Switcher is loaded by hand; one pinned to a Daktronics 
   assert.deepEqual(C.playbackLoad(M, 'DAK').flatMap(g => g.games.map(x => x.ev.key)), ['G2']);
 });
 
-test('an Engine loads stills on an uncovered board, not videos or slideshows', () => {
+test('an Engine loads stills and videos on an uncovered board, not slideshows', () => {
   const M = build({ boards:[board('SB','Board'), board('NDI','NDI Playback Engine',{Serves:'SB'})],
     files:[file('Still','G1'), file('Clip','G1',{Name:'Clip.mp4'}), file('P1','G1',{Button:'Show'}), file('P2','G1',{Button:'Show'})] });
   const w = C.playbackLoadWork(M, M.eventByKey.G1, 'NDI');
-  assert.deepEqual(w.buttons.map(b => b.label), ['Still']); assert.equal(w.other, 1);
+  assert.deepEqual(w.buttons.map(b => b.label), ['Clip', 'Still']); assert.equal(w.other, 0);
 });
 
 test('Mark all loaded on the Board leaves media put only on a Switcher, and the game’s old tick with it', () => {

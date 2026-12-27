@@ -14,7 +14,7 @@ const put = (db, plan, event) => plan.add.forEach((a, i) => db['Event Files'].pu
 
 T('Q-075 part 2: the drop preview on a sport counts its coming games and names the kinds that will play it', () => {
   const M = model(db0()), w = C.byEventDropWords(M, 'grp|Football', spotOf(M));
-  assert.deepEqual(w, { state: 'add', title: 'All Football games', n: 3, sub: '3 coming games · plays on Daktronics Playback' }, 'a video: the Engine plays no videos');
+  assert.deepEqual(w, { state: 'add', title: 'All Football games', n: 3, sub: '3 coming games · plays on Daktronics Playback' }, 'a video plays on the Daktronics where there is one');
 });
 
 T('Q-075 part 2: the drop preview counts the games that already have it; once a rule covers it: Already here, nothing will change', () => {
@@ -31,7 +31,7 @@ T('Q-075 part 2: the drop preview counts the games that already have it; once a 
 T('Q-075 part 2: the drop preview on a game or one of its systems is the Playback Systems card’s; a place that is gone says so', () => {
   const M = model(db0()), spot = spotOf(M);
   assert.deepEqual(C.byEventDropWords(M, 'game|EV9701', spot), { state: 'add', title: 'Just this game', sub: 'Oct 23 · plays on Daktronics Playback', n: 1 });
-  assert.deepEqual(C.byEventDropWords(M, 'sys|EV9701|BD0011', spot), { state: 'no', title: 'Can’t go here', sub: 'NDI Playback Engine can’t play videos.', n: 0 });
+  assert.deepEqual(C.byEventDropWords(M, 'sys|EV9701|BD0011', spot), { state: 'add', title: 'Just this game, NDI Playback Engine', sub: 'Oct 23 · plays on NDI Playback Engine', n: 1 }, 'put on the Engine by hand, it plays there');
   assert.equal(C.byEventDropWords(M, 'grp|Not a sport', spot).state, 'no', 'Not a sport is no group of its own');
   assert.equal(C.byEventDropWords(M, 'grp|Football', null).state, 'no');
 });

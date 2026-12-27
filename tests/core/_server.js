@@ -146,7 +146,7 @@ function world({ api = true, seed, drive = false } = {}) {
   ctx.FormApp = { ItemType:{}, openById(id) { const f = w.forms[id]; if (!f || f.broken) throw new Error('No item with the given ID could be found.'); return f; } };
   if (api) ctx.Sheets = Sheets;
   if (drive) {
-    const meta = x => { w.asked++; if (w.failDrive) w.failDrive(x); return { id:x.id, name:x.name, mimeType:x.mime || 'text/plain', md5Checksum:x.mime === SHORTCUT ? undefined : hash('md5', raw(x)), size:String(raw(x).length), modifiedTime:x.mod || '2026-10-01T12:00:00.000Z', headRevisionId:x.id + '-r', trashed:x.isTrashed() }; };
+    const meta = x => { w.asked++; if (w.failDrive) w.failDrive(x); return { id:x.id, name:x.name, mimeType:x.mime || 'text/plain', md5Checksum:x.mime === SHORTCUT ? undefined : hash('md5', raw(x)), sha256Checksum:x.mime === SHORTCUT || x.noSha ? undefined : hash('sha256', raw(x)), shortcutDetails:x.target ? { targetId:x.target } : undefined, size:String(raw(x).length), modifiedTime:x.mod || '2026-10-01T12:00:00.000Z', headRevisionId:x.id + '-r', trashed:x.isTrashed() }; };
     const SHORTCUT = 'application/vnd.google-apps.shortcut'; w.asked = 0;
     ctx.Drive = { Files:{ get(id) { const x = w.items[id]; if (!x) throw new Error('File not found: ' + id); return meta(x); },
       list(o) { const m = /^'(\w+)' in parents/.exec(o.q), kids = Object.values(w.items).filter(x => x.kind === 'file' && x.parent === w.items[m[1]] && !x.trashed); const L = kids.map(meta).slice(); L.sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime)); return { files:L }; } } };

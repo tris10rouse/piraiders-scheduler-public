@@ -3041,12 +3041,13 @@
     (o.events || []).forEach(function (k) {
       var ev = M.eventByKey[k]; if (!ev) return; var on = {};
       if (olds.length) olds.forEach(function (a) { sponsorAdOnBoards(M, ev, a.driveId).forEach(function (it) { it.on.forEach(function (s) { on[s] = 1; }); }); });
-      eventSystems(M, ev).filter(function (s) { return systemCanPlay(s, kind); }).forEach(function (s) {
-        var x = by[s.key]; if (!x) { x = by[s.key] = { key: s.key, name: s.name, kind: boardKindOf(s.kind), courier: boardHasCourier(s), games: 0, was: false }; out.push(x); }
+      eventSystems(M, ev).filter(function (s) { return systemCanPlay(s, kind); }).forEach(function (s, i, all) {
+        var x = by[s.key]; if (!x) { x = by[s.key] = { key: s.key, name: s.name, kind: boardKindOf(s.kind), courier: boardHasCourier(s), games: 0, was: false, usual: false }; out.push(x); }
+        if (systemPlaysIt(all, s, kind)) x.usual = true;
         x.games++; if (on[s.key]) { x.was = true; used = true; }
       });
     });
-    out.forEach(function (x) { x.on = used ? x.was : x.courier; delete x.was; });
+    out.forEach(function (x) { x.on = used ? x.was : x.usual; delete x.was; delete x.usual; });
     return out.sort(function (a, b) { return PLAYBACK_ORDER.indexOf(a.kind) - PLAYBACK_ORDER.indexOf(b.kind) || a.name.localeCompare(b.name) || a.key.localeCompare(b.key); });
   }
   /** Putting an ad (its Ad Key) on the picked playback systems at these games: byEventDrop's plans, for one save. → { plans: [{ ev, plan }], n
@@ -3058,7 +3059,7 @@
       var ev = M.eventByKey[k]; if (!ev) return;
       var can = eventSystems(M, ev).filter(function (s) { return systemCanPlay(s, media.kind); }), pick = can.filter(function (s) { return systems.indexOf(s.key) >= 0; }).map(function (s) { return s.key; });
       if (!pick.length) return;
-      var usual = can.filter(boardHasCourier).map(function (s) { return s.key; }), same = usual.length === pick.length && usual.every(function (s) { return pick.indexOf(s) >= 0; });
+      var usual = can.filter(function (s) { return systemPlaysIt(can, s, media.kind); }).map(function (s) { return s.key; }), same = usual.length === pick.length && usual.every(function (s) { return pick.indexOf(s) >= 0; });
       var p = byEventDrop(M, k, media, '');
       if (!p.ok) { out.no++; if (!out.why) out.why = p.msg; return; }
       out.n++; if (p.already || !p.add.length) return;  // on this game's systems already: what he set there stays

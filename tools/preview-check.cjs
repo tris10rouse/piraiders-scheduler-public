@@ -37,6 +37,17 @@ async function verify(browser, file) {
       document.querySelector('[data-act="stayOff"]').click(); const off = [document.querySelector('[data-fid="stay-mark"]').checked, !!document.querySelector('[data-stay-list]')];
       Store.undoStep(); Store.undoStep(); Store.undoStep(); return [on, off, C.stayList(App.M.settings).length];
     }), [[true, ['Stay check.png'], true], [false, false], 0]);
+    // A video on an Engine beside two other systems: its choice at the end reads in full, and its card calls it a Video with no ending in its name
+    assert.deepEqual(await page.evaluate(() => {
+      const ev = App.M.events.find(e => e.date >= App.M.now.slice(0, 10));
+      Store.commit('check', tx => { [['VCENG', 'NDI Playback Engine'], ['VCDAK', 'Daktronics Playback'], ['VCSW', 'Switcher']].forEach(([key, kind]) => tx.put('Boards', C.boardRow({ key, name:key, kind, venue:ev.venueName || ev.venue })));
+        tx.put('Event Files', { 'File Key':'VCFILE', 'School Year':App.M.year, Kind:'Board', Name:'Made-up intro', Button:'Made-up intro', 'Drive ID':'fake-vc', 'Event Key':ev.key, 'Plays As':'Video', Data:JSON.stringify({ [C.MEDIA_PLAYS_KEY]:['VCENG'] }) }); });
+      UI.goTo({ tab:'e-byevent', ui:{ byevSort:'playback', pbsGame:ev.key } });
+      const s = document.querySelector('[data-what="end"]'), wide = s.cloneNode(true); wide.style.maxWidth = 'none'; s.after(wide);
+      const out = [[...s.options].map(o => o.text), s.offsetWidth >= wide.offsetWidth]; wide.remove();
+      const box = document.createElement('div'); box.innerHTML = BOARD.card(App.M.eventByKey[ev.key], {}, C.boardWork(App.M, App.M.eventByKey[ev.key]).buttons[0], {}); out.push(box.querySelector('.bd-kind').textContent.trim().split(' · ')[0]);
+      Store.undoStep(); return out;
+    }), [['Ends on black', 'Ends on last frame', 'Starts again'], true, 'Video']);
     // A Band video found in the Hype Videos folder goes to its school's home football games, and its program says so
     assert.deepEqual(await page.evaluate(() => {
       const year = App.M.year, plays = () => { UI.goTo({ tab:'e-hype' }); HYPEP.open('HVCHECK'); return document.querySelector('[data-hp-plays]').textContent; };

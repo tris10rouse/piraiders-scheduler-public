@@ -1,3 +1,7 @@
+## [2.298.1] – 2026-12-27
+
+**For you:** In the Media Router, what a video does at its end reads in full: Ends on black, Ends on last frame or Starts again. Edit the media calls a video a Video, also when its name has no .mp4 or .mov.
+
 ## [2.298.0] – 2026-12-27
 
 **For you:** Media can stay on the playback computers after a season rollover. In the Media Organizer, press a piece of media and tick “Keep on the playback computers after a season rollover”. Everything you marked is listed under the media list, where you can take the mark off. A computer never offers marked media when you clear out old files.

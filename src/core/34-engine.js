@@ -1393,6 +1393,17 @@
     for (var i = 15; i >= 0; i -= 5) last += ENGINE_B32.charAt((bits >> i) & 31);
     return (body + last).replace(/(.{4})(?=.)/g, '$1 ');
   }
+  /** Contract 8.2, Which PC a code is for: the file From Engine › paired.json, which lets a PC's Setup name the playback systems and tells which
+   * one a typed code belongs to. rows: [{ installationId, boardKey, name, kind, keyId, hex }]. The check is made with the key, which can't be
+   * worked out from it. */
+  var ENGINE_PAIRED = 'piraiders-paired/1';
+  function enginePairedDoc(rows) {
+    var list = (rows || []).filter(function (r) { return ENGINE_LEAF_RE.test(str(r.installationId)) && /^k[0-9]{1,4}$/.test(str(r.keyId)) && /^[0-9a-f]{64}$/.test(str(r.hex)) && str(r.name).trim(); }).map(function (r) {
+      return { installationId: str(r.installationId), boardKey: str(r.boardKey), name: str(r.name).replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 100), kind: str(r.kind), keyId: str(r.keyId),
+        check: engineHmac(engineHexBytes(r.hex), ENGINE_PAIRED + ':' + str(r.installationId) + ':' + str(r.keyId)) };
+    }).sort(function (a, b) { return a.boardKey < b.boardKey ? -1 : a.boardKey > b.boardKey ? 1 : 0; });
+    return { contractVersion: ENGINE_PAIRED, systems: list };
+  }
   /** Strict UTF-8 → a string, or null (a broken sequence, an overlong form, a surrogate, past U+10FFFF). Bytes may be signed (Apps Script). */
   function engineUtf8Strict(bytes) {
     var b = bytes || [], n = b.length, i = 0, s = '';

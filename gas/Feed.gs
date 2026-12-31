@@ -907,10 +907,35 @@ function apiMachinePair(p) {
     feedSet_(FEED_KEYS_, keys);
     feedSet_(FEED_PCS_, { list: pcs.filter(function (q) { return String(q.board || '') !== key; }).concat([{ id: id, email: email, leafId: leaf.getId(), at: at, made: made, board: key, same: same, mode: 'B', keyN: 1 }]) });
   });
+  feedPairedTry_(F);
   // a playback system's own list is there before its courier's Setup looks for it (the feed off or busy: the next timed run writes it)
   try { feedBoardsRun_(0, key); } catch (e) { console.warn('Its first list waits for the next run: ' + e.message); }
   return { code: Core.enginePairingCode(s.bytes, 'k1'), secret: s.text, keyId: 'k1', id: id, made: made, folder: FEED_FROM_ + ' › ' + id, url: leaf.getUrl(), email: email, same: same, kept: false, machines: machinesStatus_(S, F) };
 }
+/** Contract 8.2, Which PC a code is for: From Engine › paired.json names each paired playback system and its folder. Written when it changed,
+ * by a pairing and by every board lists run (so a renamed row, and the machines paired before this, are in it too). Never a key. */
+var FEED_PAIRED_FILE_ = 'paired.json', FEED_P_PAIRED_ = 'PR_FEED_PAIRED';
+function feedPairedText_(rows) {
+  var keys = feedKeys_(), by = {}; Core.boardList({ Boards: rows }).forEach(function (b) { by[b.key] = b; });
+  return Core.engineJson(Core.enginePairedDoc(feedPcs_().filter(function (q) { return keys[q.id] && by[String(q.board || '')]; }).map(function (q) {
+    var b = by[String(q.board)]; return { installationId: q.id, boardKey: b.key, name: b.name, kind: b.kind, keyId: keys[q.id].keyId, hex: keys[q.id].hex };
+  })));
+}
+/** timed: Drive is only looked at when the text changed, and once a day. The save lock is held for the write alone. */
+function feedPairedWrite_(F, boardsDb, timed) {
+  var rows = boardsDb || dbRead_(['Boards']).Boards || [], sum = function (t) { return feedLocalOf_(Date.now()).slice(0, 10) + '|' + Core.engineSha256(t); }, text = feedPairedText_(rows);
+  if (timed && feedGet_(FEED_P_PAIRED_) === sum(text)) return;
+  var it = F.exchange.getFoldersByName(FEED_FROM_), from = null; while (it.hasNext()) { var x = it.next(); if (!importsTrashed_(x)) { from = x; break; } }
+  if (!from) return;
+  var have = feedBoardsFileIn_(from, FEED_PAIRED_FILE_);
+  if (!have || have.getBlob().getDataAsString('UTF-8') !== text) feedLocked_(function () {
+    text = feedPairedText_(rows);  // a pairing pressed meanwhile counts
+    if (have) have.setContent(text); else from.createFile(FEED_PAIRED_FILE_, text, 'application/json');
+  });
+  feedSet_(FEED_P_PAIRED_, sum(text));
+}
+/** The same after a press: the pairing itself stands even when Drive won't take the file now (the next run writes it). */
+function feedPairedTry_(F, boardsDb) { try { feedPairedWrite_(F, boardsDb, !!boardsDb); } catch (e) { console.warn('The list of paired machines waits for the next run: ' + e.message); } }
 function feedFromFolder_(F) {
   var it = F.exchange.getFoldersByName(FEED_FROM_);
   while (it.hasNext()) { var x = it.next(); if (!importsTrashed_(x)) return x; }
@@ -940,6 +965,7 @@ function machineRepair_(S, F, key, kept) {
     feedSet_(FEED_KEYS_, keys);
     feedSet_(FEED_PCS_, { list: pcs.filter(function (q) { return String(q.board || '') !== key || q.id === pc.id; }).map(function (q) { return q.id === pc.id ? Object.assign({}, q, { keyN: n + 1, mode: 'B' }) : q; }) });
   });
+  feedPairedTry_(F);
   return { code: Core.enginePairingCode(s.bytes, keyId), secret: s.text, keyId: keyId, id: pc.id, made: String(pc.made || pc.at || ''), folder: FEED_FROM_ + ' › ' + pc.id, url: leaf.getUrl(), email: pc.email, same: !!pc.same, kept: true, machines: machinesStatus_(S, F) };
 }
 /** Q-071: a folder in From Engine that no paired machine owns any more (an earlier pairing), with the time of its newest report (local), so a
@@ -1085,6 +1111,7 @@ function apiMachineLink(p) {
     if (pcs.some(function (q) { return q.id !== id && String(q.board || '') === key; })) throw new Error('That row already has a paired machine.');
     feedSet_(FEED_PCS_, { list: pcs.map(function (q) { return q.id === id ? Object.assign({}, q, { board: key }) : q; }) });
   });
+  feedPairedTry_(F);
   return { machines: machinesStatus_(S, F) };
 }
 /** Q-055 (decision M, D5): a machine's applied button lists onto its boards' buttons, oldest first: names and file names go to Board Buttons
@@ -1325,6 +1352,7 @@ function feedBoardsRun_(nowMs, only) {
   var db = dbReadAll_(), S = Core.settingsMap(db);
   if (!Core.feedOn(S) || !feedService_()) return null;
   var F = feedFolders_(S), root = F ? driveMainFolder_(S) : null; if (!F || !root) return null;
+  if (!only) feedPairedTry_(F, db.Boards);
   var T = feedTree_(F.to), owner = 'boards-' + Utilities.getUuid(), lease = feedLeaseTake_(T, owner);
   if (!lease) return null;  // a deck run holds it: the next run writes the lists
   var run = { owner: owner, fence: lease.fence, renewed: Date.now() }, out = { written: 0, boards: 0 };

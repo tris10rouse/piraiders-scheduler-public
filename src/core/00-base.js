@@ -3,7 +3,7 @@
 var Core = (function () {
   'use strict';
 
-  var VERSION = '2.298.1';
+  var VERSION = '2.299.0';
   var ANSWERS = { A: 'Available', N: 'Not Available', R: 'No response' };
 
   /* ------------------------------------------------------------------ text */

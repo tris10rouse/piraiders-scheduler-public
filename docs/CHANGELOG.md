@@ -1,3 +1,7 @@
+## [2.299.0] – 2026-12-31
+
+**For you:** Setting up a playback computer is simpler. Its Setup now shows your playback systems by name, and a pairing code only works on the computer it was made for. Needs the newest Engine or Courier on that computer.
+
 ## [2.298.1] – 2026-12-27
 
 **For you:** In the Media Router, what a video does at its end reads in full: Ends on black, Ends on last frame or Starts again. Edit the media calls a video a Video, also when its name has no .mp4 or .mov.

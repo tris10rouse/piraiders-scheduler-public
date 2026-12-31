@@ -359,10 +359,9 @@ Object.assign(Act, {
       ? '<p class="muted" style="margin:0 0 8px">On ' + esc(b.name) + ', enter this new code in the Engine’s (or the courier’s) pairing box. It keeps its folder, so nothing else changes there:</p>' +
         '<p style="margin:0 0 12px" data-mach-made><b>Same folder</b> <span class="muted ds-2">· ' + esc(r.folder) + '</span></p>'
       : '<p style="margin:0 0 8px"><b>Pair one machine at a time: finish this one’s setup before pairing the next.</b></p>' +
-        '<p class="muted" style="margin:0 0 8px">On ' + esc(b.name) + ', enter this code in the Engine’s (or the courier’s) pairing box. If it lists several new folders, pick the one made at this time:</p>' +
-        '<p style="margin:0 0 12px" data-mach-made><b>Folder made ' + esc(MACH.when(r.made)) + '</b> <span class="muted ds-2">· ' + esc(r.folder) + '</span></p>') +
+        '<p class="muted" style="margin:0 0 8px" data-mach-made>On ' + esc(b.name) + ', run Setup first if it is new there. Where it asks which playback system the computer is, choose <b>' + esc(b.name) + '</b>. Then enter this code in the Engine’s (or the courier’s) pairing box:</p>') +
       '<div class="feed-code" aria-label="Pairing code">' + esc(r.code) + '</div><p class="muted ds-2" style="margin:12px 0 0">It is shown only now: when you close this window it is gone. Lost it? Pair again.</p>' +
-      '<details class="muted ds-2" style="margin:8px 0 0" data-mach-older><summary>Does it ask for a key number?</summary><p style="margin:4px 0 0">That computer has an older version. Type <b>' + esc(r.keyId) + '</b> as the key number, and leave the last group (' + esc(r.code.slice(-4)) + ') off the code.</p></details></div>' +
+      '<details class="muted ds-2" style="margin:8px 0 0" data-mach-older><summary>Does it ask for a key number, or list folders?</summary><p style="margin:4px 0 0">That computer has an older version. Pick the folder made ' + esc(MACH.when(r.made)) + ' (' + esc(r.folder) + '). Type <b>' + esc(r.keyId) + '</b> as the key number, and leave the last group (' + esc(r.code.slice(-4)) + ') off the code.</p></details></div>' +
       '<div class="modal-f"><button class="btn" data-act="copyText" data-text="' + esc(r.code) + '" data-label="The pairing code">Copy the code</button><button class="btn primary" data-act="modalNo" autofocus>Done</button></div>');
   },
   async machLink(el) {
